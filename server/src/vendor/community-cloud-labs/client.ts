@@ -234,7 +234,8 @@ export class LabsClient {
         return { status: res.status, data: (text ? JSON.parse(text) : undefined) as T };
       }
       const error = await errorFromResponse(res);
-      const busy = res.status === 429 || res.status === 503;
+      // No room is an answer to show at once: another try seconds later gets the same one.
+      const busy = (res.status === 429 || res.status === 503) && error.code !== "no_capacity";
       if (busy && call.retry !== "never" && attempt < this.#retries) {
         const wait = error.retryAfter === undefined ? this.#backoff(attempt) : error.retryAfter * 1000;
         await sleep(Math.min(this.#maxDelay, wait));
