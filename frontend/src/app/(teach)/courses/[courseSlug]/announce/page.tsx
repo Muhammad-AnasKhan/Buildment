@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import type { CourseSettingsView } from "@/shared/api/teach";
 import type { AnnouncementSummary } from "@/shared/api/course-announcements";
 import { requireTeachSurface } from "@/server/auth/guards";
@@ -8,6 +6,7 @@ import { serverApiFetchCourse } from "@/lib/course-fetch";
 import { AnnouncementComposer } from "@/components/teach/announcements/announcement-composer";
 import { SentAnnouncements } from "@/components/teach/announcements/sent-announcements";
 import { Badge } from "@/components/ui/badge";
+import { CourseNav } from "@/components/teach/course-nav";
 
 export default async function CourseAnnouncePage({ params }: { params: Promise<{ courseSlug: string }> }) {
   const { courseSlug } = await params;
@@ -18,8 +17,8 @@ export default async function CourseAnnouncePage({ params }: { params: Promise<{
 
   return (
     <main className="mx-auto w-full max-w-4xl space-y-7 pb-16">
+      <CourseNav courseSlug={course.slug} active="teach" current="announce" />
       <header className="space-y-5 border-b pb-6">
-        <Link href={`/courses/${course.slug}/edit`} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"><ArrowLeft className="size-4" aria-hidden />Back to curriculum</Link>
         <div className="max-w-3xl">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{course.title}</p>

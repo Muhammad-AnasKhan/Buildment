@@ -1,12 +1,5 @@
 import Link from "next/link";
-import {
-  ArrowLeft,
-  BarChart3,
-  BookOpen,
-  MessageSquareText,
-  ShieldCheck,
-  Users,
-} from "lucide-react";
+import { ArrowLeft, MessageSquareText, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -45,29 +38,11 @@ export function MenteesHeader({ view }: { view: CourseMenteesView }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
-            href={`/courses/${course.slug}/edit`}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-          >
-            <BookOpen /> Course
-          </Link>
-          <Link
             href={`/review?courseId=${course.id}`}
             className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
           >
             <MessageSquareText /> Reviews
             {summary.pendingReviews ? ` (${summary.pendingReviews})` : ""}
-          </Link>
-          <Link
-            href={`/courses/${course.slug}/reports`}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-          >
-            <BarChart3 /> Reports
-          </Link>
-          <Link
-            href={`/courses/${course.slug}/integrity`}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-          >
-            <ShieldCheck /> Integrity
           </Link>
           <a
             href="#invite-mentees"
