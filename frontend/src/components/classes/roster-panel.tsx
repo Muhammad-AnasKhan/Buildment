@@ -18,6 +18,7 @@ import {
 import { apiFetch } from "@/lib/api-client";
 import { ENROLLMENT_LABEL, errorText, percentLabel } from "@/lib/classes";
 import { LocalDate } from "@/components/classes/local-date";
+import { AddLearnersDialog } from "@/components/classes/add-learners-dialog";
 import type { ClassEnrollmentState, TeachClassDetail } from "@/shared/api/classes";
 
 function stateText(state: ClassEnrollmentState, percent: number): string {
@@ -68,6 +69,13 @@ export function RosterPanel({
     return visibleMembers.slice(start, start + pageSize);
   }, [visibleMembers, safePage, pageSize]);
 
+  // Mentors add the organisation's own learners; a teacher's own class still fills through its join link.
+  const canAddLearners =
+    detail.organization !== null && !detail.archived && !(detail.endsAt && new Date(detail.endsAt) <= new Date());
+  const addLearners = canAddLearners && detail.organization ? (
+    <AddLearnersDialog classId={detail.id} organizationName={detail.organization.name} />
+  ) : null;
+
   const remove = async (userId: string) => {
     setBusy(true);
     setError(null);
@@ -90,8 +98,11 @@ export function RosterPanel({
       <div className="rounded-2xl border border-dashed bg-card/50 px-6 py-12 text-center">
         <h2 className="text-base font-semibold">No students yet</h2>
         <p className="mx-auto mt-1 max-w-sm text-sm leading-6 text-muted-foreground">
-          Share the join link at the top of this page. Students appear here when they join.
+          {addLearners
+            ? "Add learners from the organisation, or share the join link at the top of this page."
+            : "Share the join link at the top of this page. Students appear here when they join."}
         </p>
+        {addLearners ? <div className="mt-4 flex justify-center">{addLearners}</div> : null}
       </div>
     );
   }
@@ -131,6 +142,7 @@ export function RosterPanel({
             <option value="active">Active</option>
             <option value="completed">Completed</option>
           </select>
+          {addLearners}
         </div>
       </div>
 
