@@ -18,7 +18,6 @@ import { cn } from "@/lib/utils";
 import { formatStudyHours } from "@/lib/format-study-duration";
 import { AutoSubmitSelect } from "@/components/teach/auto-submit-select";
 import { CourseInsightsTabs } from "@/components/teach/course-insights-tabs";
-import { CourseNav } from "@/components/teach/course-nav";
 import { buttonVariants } from "@/components/ui/button";
 
 export default async function CourseReportsPage({
@@ -42,13 +41,12 @@ export default async function CourseReportsPage({
 
   return (
     <div className="space-y-7 pb-12">
-      <CourseNav courseSlug={course.slug} active="insights" current="reports" />
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             {course.title} · Insights
           </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground">Overview</h1>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground">Reports</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
             See cohort progress, identify where learners stall, and decide what needs attention.
           </p>

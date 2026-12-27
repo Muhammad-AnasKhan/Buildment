@@ -3,10 +3,10 @@ import { redirect } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
+  Settings2,
   Upload,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { CourseNav } from "@/components/teach/course-nav";
 import { buttonVariants } from "@/components/ui/button";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 import { cn } from "@/lib/utils";
@@ -101,10 +101,14 @@ export function CourseHeader({
           >
             Preview draft
           </Link>
+          <Link
+            href={`/courses/${course.slug}/settings`}
+            className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
+          >
+            <Settings2 /> Settings
+          </Link>
         </nav>
       </div>
-
-      <CourseNav courseSlug={course.slug} active="teach" current="edit" />
 
       {publishError ? (
         <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
