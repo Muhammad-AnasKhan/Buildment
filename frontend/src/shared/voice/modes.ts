@@ -38,7 +38,8 @@ export const VOICE_MODE_META: Record<VoiceMode, VoiceModeMeta> = {
     shortLabel: "Interview",
     description: "Practice a spoken mock interview with follow-up probes and structured feedback at the end.",
     openingFallback: "Tell me about one project or feature you owned recently. What was the hardest decision you made?",
-    defaultMaxTurns: 10,
+    // Enough answers to fill the 25 minutes. The call ends at whichever limit comes first.
+    defaultMaxTurns: 20,
     defaultMaxMinutes: 25,
     supportsBoard: false,
     startCta: "Start interview",

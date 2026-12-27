@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { shouldCancelInterviewForSilence } from "@/components/voice/interview-silence";
+import { VOICE_MODE_META } from "@/shared/voice/modes";
+import { VOICE_LIMITS } from "@/shared/voice/schema";
 
 const base = {
   now: 120_000,
@@ -14,6 +16,16 @@ const base = {
   awaitingReply: false,
   opening: false,
 };
+
+describe("mock interview length", () => {
+  it("leaves enough answers to use the full 25 minutes", () => {
+    const { defaultMaxMinutes, defaultMaxTurns } = VOICE_MODE_META.interview;
+    expect(defaultMaxMinutes).toBe(25);
+    // An answer and its follow-up take a bit over a minute.
+    expect(defaultMaxTurns).toBeGreaterThanOrEqual(20);
+    expect(defaultMaxTurns).toBeLessThanOrEqual(VOICE_LIMITS.maxTurns);
+  });
+});
 
 describe("interview silence auto-cancel", () => {
   it("cancels after a full minute with no learner speech", () => {
