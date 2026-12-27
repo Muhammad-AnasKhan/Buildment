@@ -299,6 +299,8 @@ describe("hosted shell labs", () => {
     const start = await request(app).post(`/api/v1/shell-labs/hosted/labs/${hostedSlug}/start`).set(otherAuth).send({});
     expect(start.status).toBe(503);
     expect(start.body).toMatchObject({ code: "LABS_NO_CAPACITY", message: "No lab machine has room right now." });
+    // Asked once: trying again only made the learner wait for the same answer.
+    expect(seen.filter((call) => call.method === "POST" && call.path === "/sessions")).toHaveLength(1);
   });
 
   it("reports a key the Labs API refuses as a setup problem, not as a sign-in error", async () => {

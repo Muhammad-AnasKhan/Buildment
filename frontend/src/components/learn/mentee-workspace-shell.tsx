@@ -163,7 +163,7 @@ export function MenteeWorkspaceShell({
   const home: LearnerNavItem = { label: "Home", href: "/dashboard", icon: Home, active: pathname === "/dashboard" };
   // Only show live / partly-live areas in the primary sidebar so new learners do not hit "Soon" dead ends.
   const areaItems: LearnerNavItem[] = LEARN_AREAS.filter((a) => a.status !== "coming-soon").map((a) => ({
-    label: a.id === "voice" ? a.name : a.short,
+    label: a.id === "voice" || a.id === "interviews" ? a.name : a.short,
     href: a.href,
     icon: AREA_ICON[a.id],
     active: area?.id === a.id && pathname !== "/my-courses",

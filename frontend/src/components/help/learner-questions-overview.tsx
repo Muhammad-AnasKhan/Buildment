@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { HelpThreadSummary } from "@/shared/api/help";
 import { useRouter } from "next/navigation";
+import { useUrlStep } from "@/lib/use-url-step";
 import { cn } from "@/lib/utils";
 import { useRealtimeEvent } from "@/lib/realtime";
 import { LearnerQuestionDrawer } from "./learner-question-drawer";
@@ -54,7 +55,9 @@ export function LearnerQuestionsOverview({
   const [search, setSearch] = useState("");
   const [course, setCourse] = useState(initialCourse ?? "");
   const [chapter, setChapter] = useState(initialChapter ?? "");
-  const [selectedId, setSelectedId] = useState<string | null>(() => threads.some((thread) => thread.id === initialQuestionId) ? initialQuestionId! : null);
+  // The open question is in the address, so the browser's Back closes it and stays on this page.
+  const [questionInUrl, setQuestionInUrl] = useUrlStep("question", initialQuestionId ?? null);
+  const selectedId = threads.some((thread) => thread.id === questionInUrl) ? questionInUrl : null;
   const [drawerIds, setDrawerIds] = useState<string[]>(() => threads.map((thread) => thread.id));
   const rows = useMemo(() => threads.map((thread) => readIds.includes(thread.id) ? { ...thread, unread: false } : thread), [threads, readIds]);
   useRealtimeEvent("help-message", (event) => {
@@ -89,27 +92,17 @@ export function LearnerQuestionsOverview({
     { id: "resolved", label: "Resolved", count: resolvedCount },
   ];
 
-  function setQuestionUrl(id: string | null) {
-    const url = new URL(window.location.href);
-    if (id) url.searchParams.set("question", id);
-    else url.searchParams.delete("question");
-    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-  }
-
   function openQuestion(id: string) {
     setDrawerIds(visible.map((thread) => thread.id));
-    setSelectedId(id);
-    setQuestionUrl(id);
+    setQuestionInUrl(id);
   }
 
   function selectQuestion(id: string) {
-    setSelectedId(id);
-    setQuestionUrl(id);
+    setQuestionInUrl(id);
   }
 
   function closeQuestion() {
-    setSelectedId(null);
-    setQuestionUrl(null);
+    setQuestionInUrl(null);
   }
 
   return (
