@@ -14,7 +14,7 @@ export const VOICE_LIMITS = {
   minTurns: 2,
   maxTurns: 20,
   minMinutes: 2,
-  maxMinutes: 20,
+  maxMinutes: 30,
 } as const;
 
 export const VoiceModeSchema = z.enum(VOICE_MODES);
