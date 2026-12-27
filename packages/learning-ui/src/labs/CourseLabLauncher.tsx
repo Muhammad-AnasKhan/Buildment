@@ -1,28 +1,34 @@
 "use client";
 
 import { useState } from "react";
+import { UiIcon } from "../lab-ui";
 import type { HldLabSpec } from "./types";
-import { HldBoard } from "./HldBoard";
+import { HldBoard, type RunScore } from "./HldBoard";
 import { BOARD_CSS, colorOf, tint } from "./board-style";
 import { COMPONENT_CATALOG } from "./catalog";
 import { KindGlyph } from "./Glyph";
 
 /**
- * Course chapters introduce a lab in prose first. Keep the reader compact until
- * the learner deliberately starts, then put the actual board in its focused
- * workspace. Gallery and authoring views continue to render the full board.
+ * Compact chapter launcher card matching Edorax's flat Paper + Cobalt system.
+ * Keeps prose uncluttered until the learner opens the full-screen workbench, then
+ * retains edits and shows the latest test pass score when returning to the lesson.
  */
 export function CourseLabLauncher({ spec }: { spec: HldLabSpec }) {
   const [launched, setLaunched] = useState(false);
   const [hasLaunched, setHasLaunched] = useState(false);
+  const [lastScore, setLastScore] = useState<RunScore | null>(null);
   const previewNodes = (spec.startingBoard?.nodes ?? []).slice(0, 4);
   const targets = spec.levels[0]?.targets;
   const targetSummary = targets
     ? [
         typeof targets.rps === "number" ? { label: "Traffic", value: `${targets.rps.toLocaleString()} req/s` } : null,
         typeof targets.p99Ms === "number" ? { label: "Speed", value: `p99 < ${targets.p99Ms} ms` } : null,
-        typeof targets.availability === "number" ? { label: "Availability", value: `${(targets.availability * 100).toFixed(1)}%` } : null,
-        typeof targets.budgetPerHour === "number" ? { label: "Budget", value: `< $${targets.budgetPerHour.toFixed(2)}/hr` } : null,
+        typeof targets.availability === "number"
+          ? { label: "Availability", value: `${(targets.availability * 100).toFixed(1)}%` }
+          : null,
+        typeof targets.budgetPerHour === "number"
+          ? { label: "Budget", value: `< $${targets.budgetPerHour.toFixed(2)}/hr` }
+          : null,
       ].filter((target): target is { label: string; value: string } => target !== null)
     : [];
 
@@ -32,96 +38,113 @@ export function CourseLabLauncher({ spec }: { spec: HldLabSpec }) {
   };
 
   return (
-    <figure className="lab-board not-prose my-8 overflow-hidden rounded-[12px] border-[1.5px] border-border bg-[color:var(--lab-module)] text-[color:var(--lab-ink)] shadow-[0_3px_0_0_var(--lab-edge-shadow)]">
+    <figure className="lab-board not-prose my-8 overflow-hidden rounded-[10px] border border-border bg-card text-foreground">
       <style>{BOARD_CSS}</style>
 
-      <div className="flex items-center justify-between gap-3 bg-[color:var(--lab-inspector)] px-4 py-3 text-slate-100">
+      {/* Clean Paper header bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-4 py-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="lab-mono shrink-0 rounded-[4px] border border-sky-300/60 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-200">
+          <span className="shrink-0 rounded-[5px] bg-[color:var(--lab-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[color:var(--lab-accent)]">
             Hands-on lab
           </span>
-          {/* A long title wraps on a phone, where one line would cut it off; from sm up there is room to keep one line. */}
-          <span className="lab-display min-w-0 text-sm font-semibold sm:truncate">{spec.title}</span>
+          <span className="min-w-0 text-[15px] font-semibold leading-snug text-foreground sm:truncate">
+            {spec.title}
+          </span>
         </div>
-        <span className="lab-mono hidden shrink-0 text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400 sm:inline">
-          Focused workspace
-        </span>
+        <div className="flex items-center gap-2">
+          {lastScore ? (
+            <span
+              className={`lab-mono inline-flex items-center gap-1 rounded-[5px] border px-2 py-0.5 text-[11px] font-semibold ${
+                lastScore.allPass
+                  ? "border-[color:var(--lab-ok)]/40 bg-[color:var(--lab-ok-fill)] text-[color:var(--lab-ok-ink)]"
+                  : "border-[color:var(--lab-down)]/40 bg-[color:var(--lab-down-fill)] text-[color:var(--lab-down-ink)]"
+              }`}
+            >
+              <UiIcon name={lastScore.allPass ? "checkCircle" : "failCircle"} size={12} />
+              <span>
+                {lastScore.passed}/{lastScore.total} checks
+              </span>
+            </span>
+          ) : (
+            <span className="hidden text-[12px] text-muted-foreground sm:inline">Focused workspace</span>
+          )}
+        </div>
       </div>
 
-      <div className="grid border-b border-border bg-[color:var(--lab-module)] sm:grid-cols-[minmax(0,1fr)_250px]">
-        <div className="min-w-0 px-5 py-4 sm:px-6">
-          <div className="lab-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[color:var(--lab-accent)]">Your task</div>
-          <p className="mb-0 mt-1.5 text-sm leading-6 text-[color:var(--lab-ink2)]">{spec.purpose}</p>
+      {/* Brief + Targets */}
+      <div className="grid border-b border-border bg-card sm:grid-cols-[minmax(0,1fr)_248px]">
+        <div className="min-w-0 px-4 py-4 sm:px-5">
+          <div className="text-[12px] font-semibold text-[color:var(--lab-accent)]">Goal</div>
+          <p className="mb-0 mt-1 text-[13.5px] leading-relaxed text-muted-foreground">{spec.purpose}</p>
         </div>
         {targetSummary.length > 0 ? (
-          <div className="grid grid-cols-2 gap-px border-t border-border bg-[color:var(--lab-grid)] sm:border-l sm:border-t-0">
+          <div className="grid grid-cols-2 gap-px border-t border-border bg-border sm:border-l sm:border-t-0">
             {targetSummary.map((target) => (
-              <div key={target.label} className="bg-[color:var(--lab-recessed)] px-3 py-3">
-                <div className="text-[9px] font-bold uppercase tracking-wider text-[color:var(--lab-ink2)]">{target.label}</div>
-                <div className="lab-mono mt-1 whitespace-nowrap text-[11px] font-bold text-[color:var(--lab-ink)]">{target.value}</div>
+              <div key={target.label} className="bg-muted/35 px-3 py-2.5">
+                <div className="text-[11px] font-medium text-muted-foreground">{target.label}</div>
+                <div className="lab-mono mt-0.5 whitespace-nowrap text-[12px] font-bold text-foreground">
+                  {target.value}
+                </div>
               </div>
             ))}
           </div>
         ) : null}
       </div>
 
-      <div className="relative overflow-hidden bg-[color:var(--lab-canvas)]" aria-hidden="true">
-        <div className="absolute inset-0 opacity-45 [background-image:radial-gradient(circle,var(--lab-grid)_1px,transparent_1px)] [background-size:18px_18px]" />
-        <div className="relative flex items-center justify-between border-b border-border/70 px-4 py-2">
-          <span className="lab-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[color:var(--lab-ink2)]">Starting architecture</span>
-          <span className="text-[10px] text-[color:var(--lab-ink2)]">Tune each tier, then run the checks</span>
+      {/* Responsive starting architecture preview (wraps cleanly on phones without horizontal scrollbar) */}
+      <div className="bg-[color:var(--lab-canvas)] px-4 py-5 sm:px-5" aria-hidden="true">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-muted-foreground">
+          <span className="font-semibold text-foreground">Starting architecture</span>
+          <span>Click parts inside the lab to resize and inspect them</span>
         </div>
-        <div className="custom-scrollbar relative overflow-x-auto px-5 py-7">
-          <div className="mx-auto flex min-w-[560px] max-w-[680px] items-center justify-center">
-            {previewNodes.map((node, index) => {
-              const color = colorOf(node.kind);
-              const component = COMPONENT_CATALOG[node.kind];
-              return (
-                <div key={node.id} className="contents">
-                  {index > 0 ? (
-                    <div className="relative mx-2 h-[2px] min-w-5 flex-1 bg-[color:var(--lab-grid)]">
-                      <span className="absolute -right-0.5 -top-[3px] size-2 rotate-45 border-r-2 border-t-2 border-[color:var(--lab-grid)]" />
-                    </div>
-                  ) : null}
-                  <div className="relative z-10 w-[112px] shrink-0 rounded-[7px] border-[1.5px] border-border bg-[color:var(--lab-module)] p-2.5 shadow-[0_3px_0_0_var(--lab-edge-shadow)]">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="grid size-8 shrink-0 place-items-center rounded-[5px]"
-                        style={{ color, backgroundColor: tint(color, 14) }}
-                      >
-                        <KindGlyph kind={node.kind} size={17} />
-                      </span>
-                      <span className="min-w-0 text-[11px] font-bold leading-tight text-[color:var(--lab-ink)]">
-                        {component.label}
-                      </span>
-                    </div>
-                    <div className="mt-2 flex items-center justify-between border-t border-border pt-1.5">
-                      <span className="lab-mono text-[8px] font-bold uppercase tracking-wider text-[color:var(--lab-ink2)]">Configure</span>
-                      <span className="size-1.5 rounded-full" style={{ backgroundColor: color }} />
-                    </div>
-                  </div>
+        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+          {previewNodes.map((node, index) => {
+            const color = colorOf(node.kind);
+            const component = COMPONENT_CATALOG[node.kind];
+            return (
+              <div key={node.id} className="contents">
+                {index > 0 ? (
+                  <UiIcon
+                    name="caretRight"
+                    size={14}
+                    className="hidden text-muted-foreground sm:inline-block"
+                  />
+                ) : null}
+                <div className="flex min-w-[128px] items-center gap-2.5 rounded-[8px] border border-border bg-card px-3 py-2">
+                  <span
+                    className="grid size-7 shrink-0 place-items-center rounded-[5px]"
+                    style={{ color, backgroundColor: tint(color, 12) }}
+                  >
+                    <KindGlyph kind={node.kind} size={16} />
+                  </span>
+                  <span className="text-[12px] font-semibold leading-tight text-foreground">
+                    {component.label}
+                  </span>
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 border-t border-slate-700 bg-[color:var(--lab-inspector-2)] px-4 py-3.5 text-slate-100 sm:flex-row sm:items-center sm:justify-between">
+      {/* Primary Action Footer */}
+      <div className="flex flex-col gap-3 border-t border-border bg-card px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div>
-          <p className="m-0 text-sm font-semibold text-white">Build it without the lesson getting in the way.</p>
-          <p className="m-0 mt-0.5 text-[11px] text-slate-400">Your work is kept when you exit and reopen the focused lab.</p>
+          <p className="m-0 text-[13px] font-semibold text-foreground">
+            Open the interactive architecture board
+          </p>
+          <p className="m-0 mt-0.5 text-[11.5px] text-muted-foreground">
+            Your layout and test runs stay saved if you close and reopen.
+          </p>
         </div>
         <button
           type="button"
           onClick={launch}
           aria-haspopup="dialog"
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-[6px] border-b-2 border-sky-950 bg-sky-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-sky-500 active:translate-y-[2px] active:border-b-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
+          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-[7px] bg-[color:var(--lab-accent)] px-4 py-2 text-[13px] font-semibold text-[color:var(--lab-on-accent)] transition-opacity hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--lab-accent)]"
         >
-          <span>Open full-screen lab</span>
-          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
-          </svg>
+          <span>{hasLaunched ? "Resume lab workspace" : "Open full-screen lab"}</span>
+          <UiIcon name="expand" size={14} />
         </button>
       </div>
 
@@ -131,6 +154,7 @@ export function CourseLabLauncher({ spec }: { spec: HldLabSpec }) {
           fullscreenActive={launched}
           hideWhenInline
           onExitFullscreen={() => setLaunched(false)}
+          onRunDone={(score) => setLastScore(score)}
         />
       ) : null}
     </figure>

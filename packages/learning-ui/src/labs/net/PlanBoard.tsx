@@ -9,11 +9,12 @@ import { useMemo, useState } from "react";
 import type { NetSolution } from "../types";
 import { PlanSolution } from "./NetSolution";
 import type { PlanSpec } from "./plan";
+import { BOARD_CSS } from "../board-style";
 import { blockRange, checkPlan } from "./plan";
 import type { Cidr } from "./ip";
 import { networkOf, parseCidr, usableHosts } from "./ip";
 
-const TONES = ["bg-sky-500", "bg-amber-500", "bg-emerald-500", "bg-violet-500", "bg-rose-500", "bg-cyan-500", "bg-lime-500", "bg-fuchsia-500"];
+const TONES = ["bg-[#2434E0]", "bg-amber-600", "bg-emerald-600", "bg-sky-600", "bg-rose-600", "bg-teal-600", "bg-slate-600", "bg-orange-600"];
 
 export function PlanBoard({ plan, solution }: { plan: PlanSpec; solution?: NetSolution }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -23,8 +24,21 @@ export function PlanBoard({ plan, solution }: { plan: PlanSpec; solution?: NetSo
   const result = useMemo(() => checkPlan(plan, answers), [plan, answers]);
 
   return (
-    <div className="w-full space-y-3 rounded-2xl border border-border bg-background p-3">
-      <section className="rounded-xl border border-border bg-card p-3" aria-label="Address line">
+    <div className="lab-board not-prose @container my-6 overflow-hidden rounded-[10px] border border-border bg-card text-foreground">
+      <style>{BOARD_CSS}</style>
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/35 px-3.5 py-2.5 sm:px-4">
+        <div className="flex items-center gap-2.5">
+          <span className="rounded-[5px] border border-border bg-card px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+            Address plan
+          </span>
+          <span className="lab-mono text-[12px] font-semibold text-foreground">{plan.parent}</span>
+        </div>
+        <span className="lab-mono text-[11.5px] text-muted-foreground">
+          {result.free} of {size} free
+        </span>
+      </header>
+      <div className="space-y-3 p-3.5">
+        <section className="rounded-[8px] border border-border bg-muted/25 p-3" aria-label="Address line">
         <div className="mb-1 flex justify-between font-mono text-[11px] text-muted-foreground">
           <span>{plan.parent}</span>
           <span>{size} addresses</span>
@@ -40,7 +54,7 @@ export function PlanBoard({ plan, solution }: { plan: PlanSpec; solution?: NetSo
               <div
                 key={need.id}
                 title={`${need.label}: ${blockRange(r.block)}`}
-                className={`absolute top-0 h-full border-x border-background/70 ${TONES[i % TONES.length]} ${r.ok ? "opacity-90" : "opacity-60 [background-image:repeating-linear-gradient(45deg,transparent_0_6px,rgba(0,0,0,.25)_6px_12px)]"}`}
+                className={`absolute top-0 h-full border-x border-background/70 ${TONES[i % TONES.length]} ${r.ok ? "opacity-90" : "opacity-70 ring-2 ring-inset ring-red-600 dark:ring-red-400"}`}
                 style={{ left: `${(from / size) * 100}%`, width: `${Math.min(width, size - from) / size * 100}%` }}
               >
                 <span className="block truncate px-1 pt-2 text-[10px] font-semibold text-white">{need.label}</span>
@@ -99,6 +113,7 @@ export function PlanBoard({ plan, solution }: { plan: PlanSpec; solution?: NetSo
           onFill={() => setAnswers(Object.fromEntries(Object.entries(solution.blocks ?? {}).map(([id, b]) => [id, b.block])))}
         />
       )}
+      </div>
     </div>
   );
 }
