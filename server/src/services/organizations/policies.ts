@@ -13,6 +13,7 @@ const DEFAULTS: OrganizationPolicySettings = {
   fullSeatBehavior: "UNPAID_JOIN",
   reportsEnabled: true,
   csvExportsEnabled: true,
+  certificatesEnabled: false,
 };
 
 type PolicyRow = {
@@ -24,6 +25,7 @@ type PolicyRow = {
   fullSeatBehavior: OrganizationPolicySettings["fullSeatBehavior"];
   reportsEnabled: boolean;
   csvExportsEnabled: boolean;
+  certificatesEnabled: boolean;
   platformOverrides: Prisma.JsonValue | null;
   version: number;
 };
@@ -36,6 +38,7 @@ function settingsFrom(row: PolicyRow): OrganizationPolicySettings {
     fullSeatBehavior: row.fullSeatBehavior,
     reportsEnabled: row.reportsEnabled,
     csvExportsEnabled: row.csvExportsEnabled,
+    certificatesEnabled: row.certificatesEnabled,
   };
 }
 
@@ -49,6 +52,7 @@ function validOverrides(value: Prisma.JsonValue | null): Partial<OrganizationPol
   if (raw.fullSeatBehavior === "REJECT" || raw.fullSeatBehavior === "UNPAID_JOIN") result.fullSeatBehavior = raw.fullSeatBehavior;
   if (typeof raw.reportsEnabled === "boolean") result.reportsEnabled = raw.reportsEnabled;
   if (typeof raw.csvExportsEnabled === "boolean") result.csvExportsEnabled = raw.csvExportsEnabled;
+  if (typeof raw.certificatesEnabled === "boolean") result.certificatesEnabled = raw.certificatesEnabled;
   return result;
 }
 
@@ -153,7 +157,7 @@ function revisionSnapshot(settings: OrganizationPolicySettings, overrides: Parti
   return { settings, platformOverrides: overrides, effective: { ...settings, ...overrides } } as Prisma.InputJsonValue;
 }
 
-export async function updateOrganizationPolicy(user: SessionUser, organizationId: string, settings: OrganizationPolicySettings) {
+export async function updateOrganizationPolicy(user: SessionUser, organizationId: string, settings: Omit<OrganizationPolicySettings, "certificatesEnabled"> & { certificatesEnabled?: boolean }) {
   await requireOrganizationAdmin(user, organizationId);
   await getOrganizationPolicy(organizationId);
   const current = await prisma.organizationPolicy.findUniqueOrThrow({ where: { organizationId } });

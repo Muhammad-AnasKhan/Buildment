@@ -132,6 +132,13 @@ function OrganizationPolicySettingsPanel({ detail }: { detail: OrganizationDetai
       <label className="block space-y-1 text-sm"><span className="font-medium">When an organization seat pool is full</span><select disabled={busy || locked("fullSeatBehavior")} value={locked("fullSeatBehavior") ? policy.effective.fullSeatBehavior : settings.fullSeatBehavior} onChange={(e) => setSettings({ ...settings, fullSeatBehavior: e.target.value as OrganizationPolicySettings["fullSeatBehavior"] })} className="flex h-10 w-full max-w-md rounded-md border border-input bg-background px-3 text-sm"><option value="UNPAID_JOIN">Allow class join without a funded seat</option><option value="REJECT">Reject class join</option></select></label>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" disabled={busy || locked("reportsEnabled")} checked={locked("reportsEnabled") ? policy.effective.reportsEnabled : settings.reportsEnabled} onChange={(e) => setSettings({ ...settings, reportsEnabled: e.target.checked })} /><span>Enable organization reports and scheduled report emails</span></label>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" disabled={busy || locked("csvExportsEnabled")} checked={locked("csvExportsEnabled") ? policy.effective.csvExportsEnabled : settings.csvExportsEnabled} onChange={(e) => setSettings({ ...settings, csvExportsEnabled: e.target.checked })} /><span>Allow CSV report exports</span></label>
+      <div className="space-y-1">
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" aria-describedby="certificates-hint" disabled={busy || locked("certificatesEnabled")} checked={locked("certificatesEnabled") ? policy.effective.certificatesEnabled : settings.certificatesEnabled} onChange={(e) => setSettings({ ...settings, certificatesEnabled: e.target.checked })} /><span>Issue certificates for this organization&apos;s courses</span></label>
+        <p id="certificates-hint" className="ml-6 text-xs text-muted-foreground">
+          Learners who complete one of your courses get a certificate in {detail.name}&apos;s name, signed by the course&apos;s mentor. Certificates already issued keep the name they were issued with.
+          {locked("certificatesEnabled") ? " This setting is controlled by Edorax support." : ""}
+        </p>
+      </div>
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       {message ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
       <Button type="submit" variant="outline" loading={busy} disabled={busy}>Save policies</Button>

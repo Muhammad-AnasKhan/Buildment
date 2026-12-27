@@ -36,8 +36,11 @@ export const organizationPolicySettings = z.object({
   fullSeatBehavior: z.enum(["REJECT", "UNPAID_JOIN"]),
   reportsEnabled: z.boolean(),
   csvExportsEnabled: z.boolean(),
+  certificatesEnabled: z.boolean(),
 });
-export const organizationPolicyUpdateBody = organizationPolicySettings;
+// certificatesEnabled is optional on save so a web app deployed before it existed cannot switch it off;
+// a missing field leaves the stored value as it is.
+export const organizationPolicyUpdateBody = organizationPolicySettings.extend({ certificatesEnabled: z.boolean().optional() });
 export const organizationPolicyOverrideBody = z.object({ overrides: organizationPolicySettings.partial() });
 export const createOrganizationCourseBody = z.object({ title: z.string().trim().min(3).max(160), description: z.string().trim().max(5000).optional() });
 export const organizationCourseAccessBody = z.object({

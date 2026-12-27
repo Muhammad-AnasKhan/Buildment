@@ -27,6 +27,7 @@ import { notifyCertificateIssued } from "../notifications/events.js";
 import { queueMilestoneKudos } from "../kudos/service.js";
 import { kudosForCourseFinished } from "../kudos/milestones.js";
 import { logger } from "../../utils/logger.js";
+import { getOrganizationPolicy } from "../organizations/policies.js";
 
 // Certificates are automatic on course completion once every capstone has an AI pass.
 // The platform template is stored in AppSetting; issued names and course titles are snapshots.
@@ -35,18 +36,37 @@ function courseCode(slug?: string): string {
   return (slug ?? "COURSE").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) || "COURSE";
 }
 
-function settingsFor(course: { certificate: Prisma.JsonValue | null; certificateTemplate?: string | null; title?: string; slug?: string; mentor?: { name: string | null } }, platform: PlatformCertificateSettings): ResolvedCertificateSettings | null {
+/**
+ * The organisation's name when the course belongs to an organisation that issues its own certificates
+ * (its policy turns them on), or null.
+ */
+async function academyIssuer(organizationId: string | null | undefined): Promise<string | null> {
+  if (!organizationId) return null;
+  const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } });
+  if (!organization) return null;
+  const policy = await getOrganizationPolicy(organizationId);
+  return policy.effective.certificatesEnabled ? organization.name : null;
+}
+
+function settingsFor(
+  course: { certificate: Prisma.JsonValue | null; certificateTemplate?: string | null; title?: string; slug?: string; mentor?: { name: string | null } },
+  platform: PlatformCertificateSettings,
+  academy: string | null = null,
+): ResolvedCertificateSettings | null {
   const parsed = course.certificate ? CertificateSettingsSchema.safeParse(course.certificate) : null;
   if (parsed?.success) return {
     ...parsed.data,
     title: parsed.data.title ?? course.title ?? "Course completion",
     code: parsed.data.code ?? courseCode(course.slug),
     template: certificateTemplateId(course.certificateTemplate ?? parsed.data.template),
-    organization: platform.organization,
+    organization: academy ?? platform.organization,
     program: platform.program,
     issuer: { ...parsed.data.issuer, name: parsed.data.issuer.name ?? platform.issuerName },
     imageData: platform.imageData ?? parsed.data.imageData,
   };
+  // An academy issues certificates for its own courses even while the platform-wide default is off. It
+  // issues in its own name and the course's mentor signs (issuer name left empty).
+  if (academy) return { program: academy, title: course.title ?? "Course completion", code: courseCode(course.slug), template: certificateTemplateId(course.certificateTemplate), organization: academy, prefix: "ED", issuer: {}, skills: [], imageData: platform.imageData ?? undefined };
   if (!platform.enabled) return null;
   return { program: platform.program, title: course.title ?? "Course completion", code: courseCode(course.slug), template: certificateTemplateId(course.certificateTemplate), organization: platform.organization, prefix: "ED", issuer: { name: platform.issuerName }, skills: [], imageData: platform.imageData ?? undefined };
 }
@@ -59,7 +79,8 @@ export function toCertificateView(certificate: Certificate, organization: string
     recipientName: certificate.recipientName,
     title: certificate.title,
     program: certificate.program,
-    organization,
+    // The name saved when it was issued wins; older certificates show the current setting.
+    organization: certificate.organization ?? organization,
     issuerName: certificate.issuerName,
     issuerTitle: certificate.issuerTitle,
     skills: certificate.skills,
@@ -170,7 +191,7 @@ async function loadLearnerEnrollment(courseSlug: string, user: SessionUser | und
   if (!user) throw new UnauthorizedError();
   const course = await prisma.course.findUnique({
     where: { slug: courseSlug },
-    select: { id: true, slug: true, title: true, certificate: true, certificateTemplate: true, mentor: { select: { name: true } } },
+    select: { id: true, slug: true, title: true, certificate: true, certificateTemplate: true, organizationId: true, mentor: { select: { name: true } } },
   });
   if (!course) throw new NotFoundError("Course not found");
   const enrollment = await prisma.enrollment.findUnique({
@@ -179,7 +200,7 @@ async function loadLearnerEnrollment(courseSlug: string, user: SessionUser | und
   });
   if (!enrollment) throw new ForbiddenError("You are not enrolled in this course.");
   const platform = await getPlatformCertificateSettings();
-  return { course, enrollment, settings: settingsFor(course, platform), platform };
+  return { course, enrollment, settings: settingsFor(course, platform, await academyIssuer(course.organizationId)), platform };
 }
 
 export async function getMyCertificate(courseSlug: string, user: SessionUser | undefined): Promise<MyCertificateState> {
@@ -205,11 +226,11 @@ const NAME = /^[\p{L}\p{M}][\p{L}\p{M}' .-]{1,79}$/u;
 export async function issueCertificateAutomatically(enrollmentId: string): Promise<void> {
   const enrollment = await prisma.enrollment.findUnique({
     where: { id: enrollmentId },
-    include: { certificate: true, user: { select: { id: true, name: true, email: true } }, course: { select: { id: true, slug: true, title: true, certificate: true, certificateTemplate: true, mentor: { select: { name: true } } } } },
+    include: { certificate: true, user: { select: { id: true, name: true, email: true } }, course: { select: { id: true, slug: true, title: true, certificate: true, certificateTemplate: true, organizationId: true, mentor: { select: { name: true } } } } },
   });
   if (!enrollment?.user || enrollment.certificate || (!enrollment.completedAt && enrollment.percentComplete < 100)) return;
   const platform = await getPlatformCertificateSettings();
-  const settings = settingsFor(enrollment.course, platform);
+  const settings = settingsFor(enrollment.course, platform, await academyIssuer(enrollment.course.organizationId));
   if (!settings) return;
   const eligibility = await certificateEligibility(enrollment, settings);
   if (!eligibility.eligible) return;
@@ -221,7 +242,7 @@ export async function issueCertificateAutomatically(enrollmentId: string): Promi
         code: newCertificateCode(settings), userId: enrollment.user.id, courseId: enrollment.course.id,
         enrollmentId: enrollment.id, recipientName, program: settings.program, title: settings.title, template: settings.template,
         issuerName: settings.issuer.name ?? enrollment.course.mentor.name ?? platform.issuerName,
-        issuerTitle: settings.issuer.title ?? null, skills: settings.skills,
+        issuerTitle: settings.issuer.title ?? null, organization: settings.organization, skills: settings.skills,
         evidence: eligibility.evidence as unknown as Prisma.InputJsonValue,
       } });
       // Email only a fresh completion. A certificate backfilled for a course finished long ago (the
@@ -268,6 +289,7 @@ export async function claimCertificate(courseSlug: string, user: SessionUser | u
           // The course's trainer signs unless course.yaml names someone else.
           issuerName: settings.issuer.name ?? course.mentor.name ?? platform.issuerName ?? LINKEDIN_ISSUER_NAME,
           issuerTitle: settings.issuer.title ?? null,
+          organization: settings.organization,
           skills: settings.skills,
           evidence: eligibility.evidence as unknown as Prisma.InputJsonValue,
         },
