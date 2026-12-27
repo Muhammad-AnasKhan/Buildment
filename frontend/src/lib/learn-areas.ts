@@ -5,7 +5,7 @@
 
 export type AreaStatus = "live" | "partly-live" | "coming-soon";
 
-export type LearnAreaId = "courses" | "audiobooks" | "labs" | "practice" | "puzzles" | "voice";
+export type LearnAreaId = "courses" | "audiobooks" | "labs" | "practice" | "puzzles" | "interviews" | "voice";
 
 export interface LearnArea {
   id: LearnAreaId;
@@ -80,14 +80,25 @@ export const LEARN_AREAS: readonly LearnArea[] = [
     matches: ["/puzzles"],
   },
   {
+    id: "interviews",
+    name: "Mock interviews",
+    short: "Interviews",
+    href: "/mock-interviews",
+    status: "live",
+    tagline: "Answer out loud, then read what went well and what to fix.",
+    summary:
+      "Spoken mock interviews for backend, frontend, data, DevOps and behavioural questions, or any role you type. The interviewer asks follow-up questions, and you get written feedback at the end. Every report is saved, so you can read it again.",
+    matches: ["/mock-interviews"],
+  },
+  {
     id: "voice",
     name: "On-call tutors",
     short: "Tutors",
     href: "/voice",
     status: "live",
-    tagline: "Call, start talking, and practice across five voice modes.",
+    tagline: "Call, start talking, and learn out loud.",
     summary:
-      "A voice partner for learning new topics, running realistic scenarios, mock interviews, exercise walkthroughs, and recall drills. Talk out loud or type whenever you prefer.",
+      "A voice partner for learning new topics, running realistic scenarios, exercise walkthroughs and recall drills. Talk out loud or type whenever you prefer.",
     matches: ["/voice"],
   },
 ];

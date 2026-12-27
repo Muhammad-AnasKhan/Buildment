@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { SITE_SHARE_IMAGE } from "@/lib/site";
 import { getSessionUser } from "@/server/auth/guards";
 import { areaById } from "@/lib/learn-areas";
@@ -11,7 +12,7 @@ import { VOICE_MODES, type VoiceMode } from "@/shared/voice/modes";
 export const metadata: Metadata = {
   title: "Voice AI tutors",
   description:
-    "Practice out loud across five modes: learn new topics with a live board, run realistic scenarios, do mock interviews, talk through exercises, or test recall from memory.",
+    "Practice out loud: learn new topics with a live board, run realistic scenarios, talk through exercises, or test recall from memory.",
   alternates: { canonical: "/voice" },
   openGraph: { title: "Voice AI tutors on Edorax", url: "/voice", images: [SITE_SHARE_IMAGE] },
 };
@@ -38,7 +39,9 @@ export default async function VoicePage({ searchParams }: { searchParams: Search
   const [query, user] = await Promise.all([searchParams, getSessionUser()]);
   const rawMode = pickFilter(query.mode, VOICE_MODES as readonly string[]);
   const initialMode: VoiceMode | null = (rawMode as VoiceMode | null) ?? null;
-  const initialPresetId = typeof query.topic === "string" ? query.topic : undefined;
+  const initialTopic = typeof query.topic === "string" ? query.topic : undefined;
+  // Mock interviews were a mode here before they got their own page.
+  if (initialMode === "interview") redirect(`/mock-interviews${initialTopic ? `?topic=${encodeURIComponent(initialTopic)}` : ""}`);
 
   return (
     <AreaPage>
@@ -47,17 +50,17 @@ export default async function VoicePage({ searchParams }: { searchParams: Search
         title={area.name}
         status={area.status}
         mood="happy"
-        intro="Pick a mode and talk it through out loud. Switch between Learn new, Scenario, Interview, Exercise, and Recall, or type whenever you prefer."
+        intro="Pick what you want to do, pick a topic, and talk it through out loud. You can type instead."
       >
         {user ? null : <p className="border-2 border-border bg-card px-4 py-2 text-base font-bold">Free account needed to start a call. You can look around without one.</p>}
       </AreaHero>
 
       <div className="mt-8">
-        <VoiceHubClient initialMode={initialMode} initialPresetId={initialPresetId} />
+        <VoiceHubClient initialMode={initialMode} initialTopic={initialTopic} />
       </div>
 
       {/* data-nosnippet: sample transcript preview for visitors browsing before signing in. */}
-      <details className="group mt-10 border-t border-border pt-4" data-nosnippet="">
+      {user ? null : <details className="group mt-10 border-t border-border pt-4" data-nosnippet="">
         <summary className="flex min-h-11 cursor-pointer list-none items-center text-base font-bold outline-none focus-visible:outline-3 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
           Preview how a live tutor call looks
         </summary>
@@ -76,7 +79,7 @@ export default async function VoicePage({ searchParams }: { searchParams: Search
             ))}
           </ol>
         </div>
-      </details>
+      </details>}
     </AreaPage>
   );
 }
