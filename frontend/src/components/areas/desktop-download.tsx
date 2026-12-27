@@ -27,6 +27,11 @@ function detectPlatform(): DesktopDownloadOption["platform"] | "phone" | null {
 
 const noSubscription = () => () => {};
 
+/** The visitor's system. Known only in the browser, so the server and the first paint show every system the same way (null). */
+export function useVisitorPlatform() {
+  return useSyncExternalStore(noSubscription, detectPlatform, () => null);
+}
+
 const primaryClass =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-md border-2 border-primary bg-primary px-5 text-base font-bold text-primary-foreground outline-none transition-colors hover:bg-primary/90 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 const secondaryClass =
@@ -40,8 +45,7 @@ const LATER = "mailto:?subject=Edorax%20shell%20labs&body=Open%20this%20on%20a%2
  * a reminder by email take the place of the buttons.
  */
 export function DesktopDownloadButtons({ options, className }: { options: DesktopDownloadOption[]; className?: string }) {
-  // Known only in the browser, so the server and the first paint show every system the same way.
-  const platform = useSyncExternalStore(noSubscription, detectPlatform, () => null);
+  const platform = useVisitorPlatform();
 
   if (platform === "phone") {
     return (
@@ -102,8 +106,7 @@ export function DesktopRequirements({ className }: { className?: string }) {
  * The visitor's own system comes first in the menu.
  */
 export function DesktopDownloadMenu({ options, version, className }: { options: DesktopDownloadOption[]; version?: string | null; className?: string }) {
-  // Known only in the browser, so the server and the first paint show the plain order.
-  const platform = useSyncExternalStore(noSubscription, detectPlatform, () => null);
+  const platform = useVisitorPlatform();
 
   const sorted = [...options].sort((a, b) => Number(b.platform === platform) - Number(a.platform === platform));
 
