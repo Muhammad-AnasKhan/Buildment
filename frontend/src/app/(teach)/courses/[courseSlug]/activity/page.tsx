@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import type { CourseActivityView } from "@/shared/api/teach";
 import { CourseInsightsTabs } from "@/components/teach/course-insights-tabs";
-import { CourseNav } from "@/components/teach/course-nav";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { requireTeachSurface } from "@/server/auth/guards";
@@ -29,7 +28,6 @@ export default async function CourseActivityPage({
 
   return (
     <div className="space-y-7 pb-12">
-      <CourseNav courseSlug={course.slug} active="insights" current="activity" />
       <header>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           {course.title} · Insights

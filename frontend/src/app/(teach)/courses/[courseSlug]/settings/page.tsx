@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
 import type { CourseSettingsView, CourseTeamView } from "@/shared/api/teach";
 import { requireTeachSurface } from "@/server/auth/guards";
 import { serverApiFetchCourse } from "@/lib/course-fetch";
-import { CourseNav } from "@/components/teach/course-nav";
 import { CourseSettingsTabs } from "@/components/teach/course-cms/course-settings-tabs";
 import { CourseTransferPanel } from "@/components/teach/course-cms/course-transfer-panel";
 import type { CourseTransferOptions } from "@/shared/api/teach";
@@ -44,9 +43,15 @@ export default async function CourseSettingsPage({
 
   return (
     <main className="mx-auto w-full max-w-5xl space-y-7 pb-16">
-      <CourseNav courseSlug={course.slug} active="settings" current="settings" />
       <header className="space-y-5 border-b pb-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <Link
+            href={`/courses/${course.slug}/edit`}
+            className="inline-flex self-start items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+            Back to curriculum
+          </Link>
           <div className="flex flex-wrap items-center gap-2 lg:justify-end lg:self-end">
             <Link
               href={`/courses/${course.slug}/preview`}

@@ -2,7 +2,6 @@ import type { CourseScoreReport } from "@/shared/api/course-scores";
 import { requireTeachSurface } from "@/server/auth/guards";
 import { serverApiFetchCourse } from "@/lib/course-fetch";
 import { CourseInsightsTabs } from "@/components/teach/course-insights-tabs";
-import { CourseNav } from "@/components/teach/course-nav";
 import { CourseScoreReportView } from "@/components/reports/course-score-report";
 
 // The instructor's view of what learners privately scored for their course. Learners never see it.
@@ -22,7 +21,6 @@ export default async function CourseLearnerScoresPage({
 
   return (
     <div className="space-y-7 pb-12">
-      <CourseNav courseSlug={report.course.slug} active="insights" current="scores" />
       <header className="min-w-0">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">{report.course.title} · Insights</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground">Learner scores</h1>

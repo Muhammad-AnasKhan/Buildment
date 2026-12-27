@@ -4,7 +4,6 @@ import { requireTeachSurface } from "@/server/auth/guards";
 import { nowMs } from "@/server/time";
 import { serverApiFetchCourse } from "@/lib/course-fetch";
 import { MenteesHeader } from "@/components/teach/mentees/mentees-header";
-import { CourseNav } from "@/components/teach/course-nav";
 import { CohortSummary } from "@/components/teach/mentees/cohort-summary";
 import { InvitePanel, type AssignmentQuery } from "@/components/teach/mentees/invite-panel";
 import { LearnerList } from "@/components/teach/mentees/learner-list";
@@ -26,7 +25,6 @@ export default async function CourseMenteesPage({ params, searchParams }: { para
 
   return (
     <div className="mx-auto max-w-7xl space-y-7">
-      <CourseNav courseSlug={view.course.slug} active="learners" current="mentees" />
       <MenteesHeader view={view} />
       <CohortSummary summary={view.summary} />
       <InvitePanel view={view} query={query} />
