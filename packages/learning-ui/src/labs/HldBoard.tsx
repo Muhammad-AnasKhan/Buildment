@@ -465,17 +465,106 @@ function MineCompareCanvas({
   );
 }
 
-/** Outcome of one finished run, for hosts that react to it (e.g. landing page). */
+/** Portable design snapshot saved per learner and restored across reloads or full-screen toggles. */
+export interface HldBoardSnapshot {
+  version: 1;
+  board: Board;
+  positions?: Record<string, { x: number; y: number }>;
+  handles?: Record<string, [string, string]>;
+  load?: number;
+}
+
+/** Validates an untrusted snapshot object before restoring it onto the board. */
+export function parseHldSnapshot(raw: unknown): HldBoardSnapshot | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  if (obj.version !== 1 || !obj.board || typeof obj.board !== "object") return null;
+  const rawBoard = obj.board as Record<string, unknown>;
+  if (!Array.isArray(rawBoard.nodes) || !Array.isArray(rawBoard.edges)) return null;
+
+  const nodes: Board["nodes"] = [];
+  const nodeIds = new Set<string>();
+  for (const item of rawBoard.nodes) {
+    if (!item || typeof item !== "object") return null;
+    const n = item as Record<string, unknown>;
+    if (typeof n.id !== "string" || !n.id || typeof n.kind !== "string" || !isComponentKind(n.kind)) return null;
+    if (nodeIds.has(n.id)) return null;
+    nodeIds.add(n.id);
+    let props: Record<string, string | number> | undefined;
+    if (n.props && typeof n.props === "object" && !Array.isArray(n.props)) {
+      const cleanProps: Record<string, string | number> = {};
+      for (const [k, v] of Object.entries(n.props as Record<string, unknown>)) {
+        if (typeof v === "string" || (typeof v === "number" && Number.isFinite(v))) {
+          cleanProps[k] = v;
+        }
+      }
+      if (Object.keys(cleanProps).length > 0) props = cleanProps;
+    }
+    nodes.push({
+      id: n.id,
+      kind: n.kind,
+      x: typeof n.x === "number" && Number.isFinite(n.x) ? n.x : 0,
+      y: typeof n.y === "number" && Number.isFinite(n.y) ? n.y : 0,
+      ...(props ? { props } : {}),
+    });
+  }
+
+  const edges: Board["edges"] = [];
+  for (const item of rawBoard.edges) {
+    if (!item || typeof item !== "object") return null;
+    const e = item as Record<string, unknown>;
+    if (typeof e.from !== "string" || typeof e.to !== "string") return null;
+    if (!nodeIds.has(e.from) || !nodeIds.has(e.to)) continue;
+    edges.push({ from: e.from, to: e.to });
+  }
+
+  let positions: Record<string, { x: number; y: number }> | undefined;
+  if (obj.positions && typeof obj.positions === "object" && !Array.isArray(obj.positions)) {
+    const clean: Record<string, { x: number; y: number }> = {};
+    for (const [id, val] of Object.entries(obj.positions as Record<string, unknown>)) {
+      if (!nodeIds.has(id) || !val || typeof val !== "object") continue;
+      const p = val as Record<string, unknown>;
+      if (typeof p.x === "number" && Number.isFinite(p.x) && typeof p.y === "number" && Number.isFinite(p.y)) {
+        clean[id] = { x: p.x, y: p.y };
+      }
+    }
+    if (Object.keys(clean).length > 0) positions = clean;
+  }
+
+  let handles: Record<string, [string, string]> | undefined;
+  if (obj.handles && typeof obj.handles === "object" && !Array.isArray(obj.handles)) {
+    const clean: Record<string, [string, string]> = {};
+    for (const [id, val] of Object.entries(obj.handles as Record<string, unknown>)) {
+      if (Array.isArray(val) && val.length === 2 && typeof val[0] === "string" && typeof val[1] === "string") {
+        clean[id] = [val[0], val[1]];
+      }
+    }
+    if (Object.keys(clean).length > 0) handles = clean;
+  }
+
+  const load = typeof obj.load === "number" && Number.isFinite(obj.load) && obj.load > 0 ? obj.load : undefined;
+  return { version: 1, board: { nodes, edges }, positions, handles, load };
+}
+
+interface HldEditorDraft {
+  snapshot: HldBoardSnapshot;
+  ranKey: string | null;
+  armed: string[];
+}
+
+/** Outcome of one finished run, for hosts that react to it (e.g. landing page or progress saving). */
 export interface RunScore {
   passed: number;
   total: number;
   allPass: boolean;
+  snapshot?: HldBoardSnapshot;
 }
 
 type RightTab = "checks" | "inspect" | "compare";
 
 interface EditorProps {
   spec: HldLabSpec;
+  initialDraft?: HldEditorDraft | null;
   onReset: () => void;
   inactive?: boolean;
   solutionMode?: boolean;
@@ -484,6 +573,8 @@ interface EditorProps {
   onRun?: () => void;
   onRunDone?: (score: RunScore) => void;
   onSnapshot?: (board: Board, load: number) => void;
+  /** Reports the full editor draft so full-screen toggles keep every edit. */
+  onDraftChange?: (draft: HldEditorDraft) => void;
   canOpenSolution?: boolean;
   onOpenSolution?: () => void;
   onBack?: () => void;
@@ -497,6 +588,7 @@ interface EditorProps {
 
 function Editor({
   spec,
+  initialDraft = null,
   onReset,
   inactive = false,
   solutionMode = false,
@@ -505,6 +597,7 @@ function Editor({
   onRun,
   onRunDone,
   onSnapshot,
+  onDraftChange,
   canOpenSolution = false,
   onOpenSolution,
   onBack,
@@ -517,7 +610,7 @@ function Editor({
 }: EditorProps) {
   const readOnly = solutionMode || compareMode;
   const [confirm, setConfirm] = useState<"solution" | "copy" | null>(null);
-  const start: Board = spec.startingBoard ?? { nodes: [], edges: [] };
+  const start: Board = initialDraft?.snapshot.board ?? spec.startingBoard ?? { nodes: [], edges: [] };
   const targets = useMemo(() => spec.levels[0]?.targets ?? {}, [spec]);
   const { screenToFlowPosition, fitView } = useReactFlow();
   const names = useNames();
@@ -527,27 +620,28 @@ function Editor({
 
   const [initialNodes] = useState<Node<TierData>[]>(() => {
     const at = startPositions(start.nodes);
+    const savedPositions = initialDraft?.snapshot.positions;
     return start.nodes.map((n) => ({
       id: n.id,
       type: "tier",
-      position: at.get(n.id)!,
+      position: savedPositions?.[n.id] ?? at.get(n.id)!,
       width: NODE_W,
       height: NODE_H,
       data: { kind: n.kind },
     }));
   });
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<TierData>>(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(
-    start.edges.map((e) => ({
-      id: `${e.from}-${e.to}`,
-      source: e.from,
-      target: e.to,
-      sourceHandle: e.via?.[0] ?? "b",
-      targetHandle: e.via?.[1] ?? "t",
-    })),
-  );
+  const [initialEdges] = useState<Edge[]>(() => {
+    const savedHandles = initialDraft?.snapshot.handles;
+    return start.edges.map((e) => {
+      const id = `${e.from}-${e.to}`;
+      const via = savedHandles?.[id] ?? e.via;
+      return { id, source: e.from, target: e.to, sourceHandle: via?.[0] ?? "b", targetHandle: via?.[1] ?? "t" };
+    });
+  });
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialEdges);
   const [controls, setControls] = useState<BoardControls>(() =>
-    initialControls(start, spec.levels[0]?.load ?? 1000),
+    initialControls(start, initialDraft?.snapshot.load ?? spec.levels[0]?.load ?? 1000),
   );
 
   const selected = nodes.find((n) => n.selected)?.id ?? null;
@@ -623,7 +717,7 @@ function Editor({
 
   // ---- run lifecycle ----
   const [runPhase, setRunPhase] = useState<number | null>(null);
-  const [ranKey, setRanKey] = useState<string | null>(null);
+  const [ranKey, setRanKey] = useState<string | null>(() => initialDraft?.ranKey ?? null);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const clearTimers = () => {
@@ -632,19 +726,48 @@ function Editor({
   };
   useEffect(() => clearTimers, []);
 
-  const [armed, setArmed] = useState<Set<string>>(() => new Set());
+  const [armed, setArmed] = useState<Set<string>>(() => new Set(initialDraft?.armed ?? []));
   const [queuedRun, setQueuedRun] = useState(0);
+
+  const nodesRef = useRef(nodes);
+  nodesRef.current = nodes;
+  const edgesRef = useRef(edges);
+  edgesRef.current = edges;
+  const controlsRef = useRef(controls);
+  controlsRef.current = controls;
+
+  const buildSnapshot = useCallback((): HldBoardSnapshot => {
+    const positions: Record<string, { x: number; y: number }> = {};
+    for (const n of nodesRef.current) {
+      positions[n.id] = { x: Math.round(n.position.x), y: Math.round(n.position.y) };
+    }
+    const handles: Record<string, [string, string]> = {};
+    for (const e of edgesRef.current) {
+      handles[`${e.source}-${e.target}`] = [e.sourceHandle ?? "b", e.targetHandle ?? "t"];
+    }
+    const snapBoard: Board = {
+      nodes: nodesRef.current.map((n) => ({
+        id: n.id,
+        kind: n.data.kind,
+        x: 0,
+        y: 0,
+        props: controlsRef.current.perNode[n.id],
+      })),
+      edges: edgesRef.current.map((e) => ({ from: e.source, to: e.target })),
+    };
+    return { version: 1, board: snapBoard, positions, handles, load };
+  }, [load]);
 
   const runState: RunState =
     runPhase !== null ? "running" : ranKey === null ? "idle" : ranKey === designKey ? "done" : "stale";
-  const previousRunState = useRef<RunState>("idle");
+  const previousRunState = useRef<RunState>(runState);
 
   useEffect(() => {
     if (runState === "done" && previousRunState.current !== "done") {
       // Non-blocking workflow: keep the Checks workspace open beside the board instead of popping a blocking modal.
       setRightTab("checks");
       showDock(true);
-      onRunDone?.({ passed: report.passed, total: report.total, allPass: report.allPass });
+      onRunDone?.({ passed: report.passed, total: report.total, allPass: report.allPass, snapshot: buildSnapshot() });
     }
     previousRunState.current = runState;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -655,6 +778,12 @@ function Editor({
     // Sync snapshot cleanly on topology/props/load changes without firing every drag animation frame.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modelKey, edgeKey, controls, load, onSnapshot, readOnly]);
+
+  useEffect(() => {
+    if (readOnly || !onDraftChange) return;
+    onDraftChange({ snapshot: buildSnapshot(), ranKey, armed: [...armed] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelKey, edgeKey, controls, load, ranKey, armed, buildSnapshot, onDraftChange, readOnly]);
 
   const previousFullscreen = useRef(isFullscreen);
   useEffect(() => {
@@ -1616,7 +1745,10 @@ function Editor({
                   nodesConnectable={!locked}
                   onNodeClick={(_: ReactMouseEvent, n) => openSettings(n.id)}
                   onNodeDragStop={() => {
-                    if (!readOnly) onSnapshot?.(latestBoardRef.current, load);
+                    if (!readOnly) {
+                      onSnapshot?.(latestBoardRef.current, load);
+                      onDraftChange?.({ snapshot: buildSnapshot(), ranKey, armed: [...armed] });
+                    }
                   }}
                   onNodeDoubleClick={(_, n) => {
                     if (!locked) toggleDown(n.id);
@@ -1989,6 +2121,7 @@ function Editor({
 
 export function HldBoard({
   spec,
+  initialSnapshot,
   initialFullscreen = false,
   fullscreenActive,
   hideWhenInline = false,
@@ -1996,6 +2129,8 @@ export function HldBoard({
   onRunDone,
 }: {
   spec: HldLabSpec;
+  /** Optional saved board snapshot to restore on load. */
+  initialSnapshot?: unknown;
   initialFullscreen?: boolean;
   fullscreenActive?: boolean;
   hideWhenInline?: boolean;
@@ -2005,17 +2140,28 @@ export function HldBoard({
   const [generation, setGeneration] = useState(0);
   const [mode, setMode] = useState<"mine" | "solution" | "compare">("mine");
   const [seed, setSeed] = useState<Board | null>(null);
+  const [draft, setDraft] = useState<HldEditorDraft | null>(() => {
+    const parsed = parseHldSnapshot(initialSnapshot);
+    return parsed ? { snapshot: parsed, ranKey: null, armed: [] } : null;
+  });
   const [everRan, setEverRan] = useState(false);
   const [compare, setCompare] = useState<CompareResult | null>(null);
   const [uncontrolledFullscreen, setUncontrolledFullscreen] = useState(initialFullscreen);
   const isFullscreen = fullscreenActive ?? uncontrolledFullscreen;
   const mine = useRef<{ board: Board; load: number } | null>(null);
+  const latestDraft = useRef<HldEditorDraft | null>(draft);
   const [mineSnap, setMineSnap] = useState<{ board: Board; load: number } | null>(null);
 
   const onSnapshot = useCallback((board: Board, load: number) => {
     const next = { board, load };
     mine.current = next;
     setMineSnap(next);
+  }, []);
+  const onDraftChange = useCallback((next: HldEditorDraft) => {
+    latestDraft.current = next;
+  }, []);
+  const commitDraft = useCallback(() => {
+    if (latestDraft.current) setDraft(latestDraft.current);
   }, []);
 
   const mineSpec = useMemo(() => (seed ? { ...spec, startingBoard: seed } : spec), [spec, seed]);
@@ -2025,9 +2171,10 @@ export function HldBoard({
   );
 
   const exitFullscreen = useCallback(() => {
+    commitDraft();
     if (fullscreenActive === undefined) setUncontrolledFullscreen(false);
     onExitFullscreen?.();
-  }, [fullscreenActive, onExitFullscreen]);
+  }, [commitDraft, fullscreenActive, onExitFullscreen]);
 
   useEffect(() => {
     if (!isFullscreen) return;
@@ -2045,8 +2192,11 @@ export function HldBoard({
 
   const toggleFullscreen = useCallback(() => {
     if (isFullscreen) exitFullscreen();
-    else setUncontrolledFullscreen(true);
-  }, [isFullscreen, exitFullscreen]);
+    else {
+      commitDraft();
+      setUncontrolledFullscreen(true);
+    }
+  }, [commitDraft, isFullscreen, exitFullscreen]);
 
   const computeCompare = () => {
     if (mine.current) {
@@ -2075,14 +2225,18 @@ export function HldBoard({
           <ReactFlowProvider key={generation}>
             <Editor
               spec={mineSpec}
+              initialDraft={draft}
               inactive={mode !== "mine"}
               onReset={() => {
+                latestDraft.current = null;
+                setDraft(null);
                 setSeed(null);
                 setGeneration((g) => g + 1);
               }}
               onRun={() => setEverRan(true)}
               onRunDone={onRunDone}
               onSnapshot={onSnapshot}
+              onDraftChange={onDraftChange}
               canOpenSolution={everRan}
               onOpenSolution={() => {
                 setCompare(null);
@@ -2105,6 +2259,8 @@ export function HldBoard({
                 onReset={() => undefined}
                 onBack={() => setMode("mine")}
                 onCopy={() => {
+                  latestDraft.current = null;
+                  setDraft(null);
                   setSeed(spec.solution!.board);
                   setGeneration((g) => g + 1);
                   setMode("mine");

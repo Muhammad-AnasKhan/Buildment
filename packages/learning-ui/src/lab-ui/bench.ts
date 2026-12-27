@@ -212,6 +212,9 @@ export const BOARD_CSS = `${TOUCH_CSS}
   font-family: var(--font-jetbrains-mono), var(--font-mono), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }
+.lab-hatch {
+  background-image: repeating-linear-gradient(45deg, var(--lab-down) 0 4px, transparent 4px 9px);
+}
 @keyframes lab-edge-flow {
   from { stroke-dashoffset: 26; }
   to { stroke-dashoffset: 0; }

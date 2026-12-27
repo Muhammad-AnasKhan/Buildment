@@ -13,7 +13,15 @@ import { KindGlyph } from "./Glyph";
  * Keeps prose uncluttered until the learner opens the full-screen workbench, then
  * retains edits and shows the latest test pass score when returning to the lesson.
  */
-export function CourseLabLauncher({ spec }: { spec: HldLabSpec }) {
+export function CourseLabLauncher({
+  spec,
+  initialSnapshot,
+  onRunDone,
+}: {
+  spec: HldLabSpec;
+  initialSnapshot?: unknown;
+  onRunDone?: (score: RunScore) => void;
+}) {
   const [launched, setLaunched] = useState(false);
   const [hasLaunched, setHasLaunched] = useState(false);
   const [lastScore, setLastScore] = useState<RunScore | null>(null);
@@ -151,10 +159,14 @@ export function CourseLabLauncher({ spec }: { spec: HldLabSpec }) {
       {hasLaunched ? (
         <HldBoard
           spec={spec}
+          initialSnapshot={initialSnapshot}
           fullscreenActive={launched}
           hideWhenInline
           onExitFullscreen={() => setLaunched(false)}
-          onRunDone={(score) => setLastScore(score)}
+          onRunDone={(score) => {
+            setLastScore(score);
+            onRunDone?.(score);
+          }}
         />
       ) : null}
     </figure>
