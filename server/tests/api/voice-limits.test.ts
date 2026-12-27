@@ -230,6 +230,7 @@ describe("sessions and live calls", () => {
 
   it("rejects an oversized synced turn and stops storing past the transcript caps", async () => {
     set("VOICE_AI_DAILY_SESSIONS_LIMIT", 100);
+    await prisma.voiceSession.deleteMany({ where: { userId: fx.learner.id } });
     const sessionId = (await start({ maxTurns: 2 })).body.data.session.id as string;
     const sync = (turns: Array<{ role: string; content: string }>) =>
       authed(
