@@ -82,13 +82,23 @@ function normalizeInlineLabSpec(raw: unknown): { ok: true; spec: LabSpec } | { o
   }
 }
 
+export interface VisualLabResult {
+  passed: number;
+  total: number;
+  allPass: boolean;
+  designSnapshot?: unknown;
+}
+
 export function Lab({
   spec,
   slug,
   version,
   presentation,
   courseMode = false,
+  hideHeader = false,
   pageTitle = false,
+  initialSnapshot,
+  onResult,
 }: {
   spec?: LabSpec | null;
   slug?: unknown;
@@ -96,8 +106,14 @@ export function Lab({
   presentation?: unknown;
   /** Course readers use a compact launcher; galleries and previews keep the full inline board. */
   courseMode?: boolean;
+  /** The caller renders its own header, so hide the figure caption. */
+  hideHeader?: boolean;
   /** The lab is the whole page, so its title is the page's h1. Leave off inside a chapter, which has its own. */
   pageTitle?: boolean;
+  /** Optional saved board or answer snapshot to restore on load. */
+  initialSnapshot?: unknown;
+  /** Called after an explicit learner run or check completes. */
+  onResult?: (result: VisualLabResult) => void;
 }) {
   const pres = presentationSchema.safeParse(presentation);
   const presOptions = pres.success ? pres.data : undefined;
@@ -155,28 +171,63 @@ export function Lab({
   if (courseMode && resolvedSpec.family === "hld") {
     return (
       <PortablePresentationFrame presentation={presOptions}>
-        <CourseLabLauncher spec={resolvedSpec} />
+        <CourseLabLauncher
+          spec={resolvedSpec}
+          initialSnapshot={initialSnapshot}
+          onRunDone={
+            onResult
+              ? (score) =>
+                  onResult({
+                    passed: score.passed,
+                    total: score.total,
+                    allPass: score.allPass,
+                    designSnapshot: score.snapshot,
+                  })
+              : undefined
+          }
+        />
       </PortablePresentationFrame>
     );
   }
 
+  const board =
+    resolvedSpec.family === "hld" ? (
+      <HldBoard
+        spec={resolvedSpec}
+        initialSnapshot={initialSnapshot}
+        onRunDone={
+          onResult
+            ? (score) =>
+                onResult({
+                  passed: score.passed,
+                  total: score.total,
+                  allPass: score.allPass,
+                  designSnapshot: score.snapshot,
+                })
+            : undefined
+        }
+      />
+    ) : resolvedSpec.family === "net" ? (
+      resolvedSpec.mode === "plan" && resolvedSpec.plan ? (
+        <PlanBoard plan={resolvedSpec.plan} solution={resolvedSpec.solution} initialSnapshot={initialSnapshot} onResult={onResult} />
+      ) : resolvedSpec.mode === "build" ? (
+        <BuildBoard spec={resolvedSpec} initialSnapshot={initialSnapshot} onResult={onResult} />
+      ) : (
+        <NetBoard spec={resolvedSpec} initialSnapshot={initialSnapshot} onResult={onResult} />
+      )
+    ) : (
+      <p className="text-sm text-muted-foreground">The schema board loads in the full lab.</p>
+    );
+
   return (
     <PortablePresentationFrame presentation={presOptions}>
-      <LabFrame eyebrow={eyebrow} title={resolvedSpec.title} purpose={resolvedSpec.purpose} limits={resolvedSpec.limits} pageTitle={pageTitle}>
-        {resolvedSpec.family === "hld" ? (
-          <HldBoard spec={resolvedSpec} />
-        ) : resolvedSpec.family === "net" ? (
-          resolvedSpec.mode === "plan" && resolvedSpec.plan ? (
-            <PlanBoard plan={resolvedSpec.plan} solution={resolvedSpec.solution} />
-          ) : resolvedSpec.mode === "build" ? (
-            <BuildBoard spec={resolvedSpec} />
-          ) : (
-            <NetBoard spec={resolvedSpec} />
-          )
-        ) : (
-          <p className="text-sm text-muted-foreground">The schema board loads in the full lab.</p>
-        )}
-      </LabFrame>
+      {hideHeader ? (
+        board
+      ) : (
+        <LabFrame eyebrow={eyebrow} title={resolvedSpec.title} purpose={resolvedSpec.purpose} limits={resolvedSpec.limits} pageTitle={pageTitle}>
+          {board}
+        </LabFrame>
+      )}
     </PortablePresentationFrame>
   );
 }
