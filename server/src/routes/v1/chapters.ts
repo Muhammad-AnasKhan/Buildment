@@ -9,7 +9,11 @@ import {
   answerFeedbackBody,
   answerFeedbackParams,
   askChapterBody,
+  chapterCheckpointsBody,
+  chapterDiagramBody,
   chapterParams,
+  chapterTeachBackEvaluateBody,
+  chapterTeachBackPromptBody,
   checklistItemBody,
   checklistItemParams,
   headingNoteBody,
@@ -100,6 +104,34 @@ router.post(
   validate({ params: chapterParams, body: practiceQuizCheckBody }),
   userRateLimit({ scope: "chapter-practice-quiz-check", max: 30, message: "Too many checks. Wait a moment and try again." }),
   chapters.checkPracticeQuizHandler
+);
+router.post(
+  "/:chapterId/diagram",
+  ...learner,
+  validate({ params: chapterParams, body: chapterDiagramBody }),
+  userRateLimit({ scope: "chapter-diagram", max: 10, message: "You are generating diagrams quickly. Wait a minute and try again." }),
+  chapters.generateChapterDiagramHandler
+);
+router.post(
+  "/:chapterId/checkpoints",
+  ...learner,
+  validate({ params: chapterParams, body: chapterCheckpointsBody }),
+  userRateLimit({ scope: "chapter-checkpoints", max: 10, message: "You are planning checkpoints quickly. Wait a minute and try again." }),
+  chapters.planChapterCheckpointsHandler
+);
+router.post(
+  "/:chapterId/teach-back/prompt",
+  ...learner,
+  validate({ params: chapterParams, body: chapterTeachBackPromptBody }),
+  userRateLimit({ scope: "chapter-teach-back-prompt", max: 15, message: "You are requesting teach-back prompts quickly. Wait a minute and try again." }),
+  chapters.generateChapterTeachBackPromptHandler
+);
+router.post(
+  "/:chapterId/teach-back/evaluate",
+  ...learner,
+  validate({ params: chapterParams, body: chapterTeachBackEvaluateBody }),
+  userRateLimit({ scope: "chapter-teach-back-eval", max: 20, message: "You are checking teach-back answers quickly. Wait a minute and try again." }),
+  chapters.evaluateChapterTeachBackHandler
 );
 
 export default router;

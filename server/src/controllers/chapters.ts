@@ -15,10 +15,20 @@ import type { HighlightColor } from "../generated/prisma/index.js";
 import { loadQuizChapterState } from "../services/chapters/quiz-state.js";
 import { askAboutChapter, chapterQuestionStatus, streamAnswerAboutChapter } from "../services/ai/chapter-qa/service.js";
 import { saveAnswerFeedback } from "../services/ai/chapter-qa/answer-log.js";
+import { generateChapterDiagram } from "../services/ai/chapter-qa/diagram.js";
+import { planChapterCheckpoints } from "../services/ai/chapter-qa/checkpoints.js";
 import { checkPracticeQuiz, generatePracticeQuiz } from "../services/ai/chapter-qa/practice-quiz.js";
+import {
+  evaluateChapterTeachBack,
+  generateChapterTeachBackPrompt,
+} from "../services/ai/chapter-qa/teach-back.js";
 import type {
   AnswerFeedbackBody,
   AskChapterBody,
+  ChapterCheckpointsBody,
+  ChapterDiagramBody,
+  ChapterTeachBackEvaluateBody,
+  ChapterTeachBackPromptBody,
   PracticeQuizCheckBody,
   PracticeQuizGenerateBody,
   QuizSubmitBody,
@@ -109,8 +119,8 @@ export async function askStatus(req: Request, res: Response) {
 
 // POST /api/v1/chapters/:chapterId/ask
 export async function ask(req: Request, res: Response) {
-  const { question, previous, previousId, stream } = req.body as AskChapterBody;
-  const input = { chapterId: req.params.chapterId as string, user: req.user, question, previous, previousId };
+  const { question, previous, previousId, stream, style, depth } = req.body as AskChapterBody;
+  const input = { chapterId: req.params.chapterId as string, user: req.user, question, previous, previousId, style, depth };
   if (!stream) {
     ok(res, await askAboutChapter(input));
     return;
@@ -139,7 +149,7 @@ export async function answerFeedback(req: Request, res: Response) {
 
 // POST /api/v1/chapters/:chapterId/practice-quiz
 export async function generatePracticeQuizHandler(req: Request, res: Response) {
-  const { count, focus, excludePrompts } = req.body as PracticeQuizGenerateBody;
+  const { count, focus, depth, excludePrompts } = req.body as PracticeQuizGenerateBody;
   ok(
     res,
     await generatePracticeQuiz({
@@ -147,7 +157,67 @@ export async function generatePracticeQuizHandler(req: Request, res: Response) {
       user: req.user,
       count,
       focus,
+      depth,
       excludePrompts,
+    })
+  );
+}
+
+// POST /api/v1/chapters/:chapterId/diagram
+export async function generateChapterDiagramHandler(req: Request, res: Response) {
+  const { kind, focus, depth } = req.body as ChapterDiagramBody;
+  ok(
+    res,
+    await generateChapterDiagram({
+      chapterId: req.params.chapterId as string,
+      user: req.user,
+      kind,
+      focus,
+      depth,
+    })
+  );
+}
+
+// POST /api/v1/chapters/:chapterId/checkpoints
+export async function planChapterCheckpointsHandler(req: Request, res: Response) {
+  const { sentences, depth, preferredAction } = req.body as ChapterCheckpointsBody;
+  ok(
+    res,
+    await planChapterCheckpoints({
+      chapterId: req.params.chapterId as string,
+      user: req.user,
+      sentences,
+      depth,
+      preferredAction,
+    })
+  );
+}
+
+// POST /api/v1/chapters/:chapterId/teach-back/prompt
+export async function generateChapterTeachBackPromptHandler(req: Request, res: Response) {
+  const { topic, excerpt, depth } = req.body as ChapterTeachBackPromptBody;
+  ok(
+    res,
+    await generateChapterTeachBackPrompt({
+      chapterId: req.params.chapterId as string,
+      user: req.user,
+      topic,
+      excerpt,
+      depth,
+    })
+  );
+}
+
+// POST /api/v1/chapters/:chapterId/teach-back/evaluate
+export async function evaluateChapterTeachBackHandler(req: Request, res: Response) {
+  const { rubricToken, answer } = req.body as ChapterTeachBackEvaluateBody;
+  ok(
+    res,
+    await evaluateChapterTeachBack({
+      chapterId: req.params.chapterId as string,
+      user: req.user,
+      rubricToken,
+      answer,
     })
   );
 }

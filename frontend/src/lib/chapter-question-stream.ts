@@ -1,5 +1,6 @@
 import { apiHeaders, fetchApiResponse, parseApiResponse } from "@/lib/api-client";
 import { STREAM_ERROR_MARK, splitStreamed, type QaTurn } from "@/lib/chapter-question";
+import type { ChapterAskDepth, ChapterAskStyle } from "@/shared/api/chapters";
 
 export type StreamResult = {
   remaining: number;
@@ -23,6 +24,8 @@ function headerNumber(response: Response, name: string, fallback: number): numbe
 export async function streamChapterAnswer(input: {
   chapterId: string;
   question: string;
+  style?: ChapterAskStyle;
+  depth?: ChapterAskDepth;
   previous?: QaTurn;
   /** Id of the exchange `previous` came from, so the server can link the follow-up to it. */
   previousId?: string;
@@ -37,6 +40,8 @@ export async function streamChapterAnswer(input: {
     body: JSON.stringify({
       question: input.question,
       stream: true,
+      ...(input.style ? { style: input.style } : {}),
+      ...(input.depth ? { depth: input.depth } : {}),
       // Only the text travels: the exchange id goes separately, so the server can check it belongs to this learner.
       ...(input.previous ? { previous: { question: input.previous.question, answer: input.previous.answer } } : {}),
       ...(input.previous && input.previousId ? { previousId: input.previousId } : {}),
