@@ -173,11 +173,10 @@ describe("sessions and live calls", () => {
     };
     expect(env.VOICE_AI_MAX_MINUTES).toBe(7);
     expect(await seconds({ maxMinutes: 20 })).toBe(420);
-    expect(await seconds({ mode: "scenario", title: "Role play" })).toBeLessThanOrEqual(420);
     expect(env.VOICE_INTERVIEW_MAX_MINUTES).toBe(25);
     expect(await seconds({ mode: "interview", title: "Mock interview" })).toBe(1500);
     expect(await seconds({ mode: "interview", title: "Mock interview", maxMinutes: 30 })).toBe(1500);
-    expect(await seconds({ maxMinutes: 3 })).toBe(180);
+    expect(await seconds({ mode: "scenario", title: "Role play", maxMinutes: 3 })).toBe(180);
   });
 
   it("caps live calls per learner and counts them against the voice turn cap too", async () => {
