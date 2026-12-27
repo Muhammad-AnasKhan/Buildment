@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Circle, CircleAlert, Lightbulb, ListChecks, LoaderCircle, PartyPopper, Play, RotateCcw, SquareTerminal, Volume2, VolumeX, X } from "lucide-react";
 import "@xterm/xterm/css/xterm.css";
 import { fireMiniConfetti } from "@buildment/learning-ui/components/learn/mini-confetti";
+import type { DesktopDownloadOption } from "@/components/areas/desktop-download";
 import { Dot } from "@/components/brand/dot";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api-client";
@@ -14,6 +15,7 @@ import { hostedLabRuntime } from "@/lib/hosted-lab/runtime";
 import { firePartyPopper } from "@/lib/party-popper";
 import { isSoundEnabled, playFeedback, setSoundEnabled } from "@/lib/sound-feedback";
 import { cn } from "@/lib/utils";
+import { LabMachinesFull, labMachinesFull } from "./lab-machines-full";
 import { Rich } from "./rich";
 
 // A shell lab that runs in the browser: the steps on the left, a real Linux terminal on the right.
@@ -197,11 +199,21 @@ function Quiz({ step, done, onAnswer }: { step: BrowserLabStep; done: boolean; o
   );
 }
 
-export function BrowserShellLab({ lab, initialDone, hosted = false }: { lab: BrowserLab; initialDone: string[]; hosted?: boolean }) {
+interface BrowserShellLabProps {
+  lab: BrowserLab;
+  initialDone: string[];
+  hosted?: boolean;
+  /** Offered when the lab machines have no room for a hosted lab. */
+  downloads?: DesktopDownloadOption[];
+}
+
+export function BrowserShellLab({ lab, initialDone, hosted = false, downloads = [] }: BrowserShellLabProps) {
   const [runtime] = useState<LabRuntime>(() => (hosted ? hostedLabRuntime(lab.slug) : new BrowserLabRuntime(lab)));
   const stages = hosted ? HOSTED_STAGES : STAGES;
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState("");
+  /** The last start failed because no lab machine had room. */
+  const [full, setFull] = useState(false);
   const [done, setDone] = useState<string[]>(initialDone);
   const [active, setActive] = useState(() => Math.max(0, lab.steps.findIndex((step) => !initialDone.includes(step.id))));
   const [results, setResults] = useState<Record<string, BrowserLabStepResult>>({});
@@ -262,6 +274,7 @@ export function BrowserShellLab({ lab, initialDone, hosted = false }: { lab: Bro
 
   const start = useCallback(async () => {
     setError("");
+    setFull(false);
     try {
       await runtime.start(setPhase);
       setSession((value) => value + 1);
@@ -275,6 +288,7 @@ export function BrowserShellLab({ lab, initialDone, hosted = false }: { lab: Bro
         setPhase("unsupported");
       } else {
         setError(problem instanceof Error ? problem.message : String(problem));
+        setFull(labMachinesFull(problem));
         setPhase("error");
       }
     }
@@ -679,6 +693,15 @@ export function BrowserShellLab({ lab, initialDone, hosted = false }: { lab: Bro
                       </li>
                     ))}
                   </ol>
+                ) : phase === "error" && full ? (
+                  <LabMachinesFull
+                    lab={lab}
+                    downloads={downloads}
+                    onRetry={() => {
+                      playFeedback("submit");
+                      void start();
+                    }}
+                  />
                 ) : (
                   <>
                     <SquareTerminal className="size-10 text-white/70" aria-hidden />

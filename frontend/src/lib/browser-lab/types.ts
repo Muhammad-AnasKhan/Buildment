@@ -47,7 +47,8 @@ export interface BrowserLab {
   /** linux, docker and so on: the collection the lab belongs to. */
   topic?: string;
   title: string;
-  machine: { name: string; memoryMb?: number };
+  /** vm: the lab needs a full virtual machine (its own Docker or systemd), not only a container. */
+  machine: { name: string; memoryMb?: number; vm?: boolean };
   setup?: string;
   boot?: string;
   steps: BrowserLabStep[];

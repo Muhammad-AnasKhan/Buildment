@@ -96,7 +96,7 @@ export default async function ShellLabPage({ params, searchParams }: { params: P
       ) : (
         <>
           {inBrowser && <BrowserShellLab lab={inBrowser.lab} initialDone={inBrowser.done} />}
-          {hosted && <BrowserShellLab lab={hosted.lab} initialDone={hosted.done} hosted />}
+          {hosted && <BrowserShellLab lab={hosted.lab} initialDone={hosted.done} hosted downloads={downloads} />}
         </>
       )}
 
