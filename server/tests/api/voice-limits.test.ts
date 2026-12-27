@@ -164,6 +164,7 @@ describe("sessions and live calls", () => {
   });
 
   it("keeps other sessions to 7 minutes and mock interviews to 25 minutes", async () => {
+    set("VOICE_AI_DAILY_SESSIONS_LIMIT", 100);
     const seconds = async (extra: Record<string, unknown>) => {
       const res = await start(extra);
       expect(res.status).toBe(201);
