@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
+import { checkpointPrefetch } from "@/lib/read-aloud/checkpoint-prefetch-cache";
 import {
   friendlyFailure,
   isAskable,
@@ -12,7 +13,9 @@ import {
 } from "@/lib/chapter-question";
 import { streamChapterAnswer, type StreamResult } from "@/lib/chapter-question-stream";
 import { markdownToPlainText } from "@/lib/safe-markdown";
+import { useBrowserStorage } from "@/lib/use-browser-storage";
 import type { AnswerFeedbackInput, FeedbackRating } from "@/shared/api/ai-quality";
+import type { ChapterAskDepth, ChapterAskStyle } from "@/shared/api/chapters";
 
 /** Where the optional rating for the current answer stands. Nothing is asked until the learner chooses to. */
 export type AnswerFeedbackState = { status: "idle" | "sending" | "sent" | "error"; rating: FeedbackRating | null };
@@ -21,11 +24,47 @@ const NO_FEEDBACK: AnswerFeedbackState = { status: "idle", rating: null };
 /** Last questions and answers per chapter, kept for as long as the page is open (never saved anywhere). */
 const sessionHistory = new Map<string, QaTurn[]>();
 
+const TUTOR_PREFS_KEY = "edorax:tutor:prefs";
+const DEFAULT_TUTOR_PREFS_JSON = JSON.stringify({
+  style: "direct",
+  depth: "standard",
+  depthChosen: false,
+});
+
+function parseTutorPrefs(raw: string): {
+  style: ChapterAskStyle;
+  depth: ChapterAskDepth;
+  depthChosen: boolean;
+} {
+  try {
+    const parsed = JSON.parse(raw) as { style?: unknown; depth?: unknown; depthChosen?: unknown };
+    const storedDepth: ChapterAskDepth =
+      parsed.depth === "simple" || parsed.depth === "deep" || parsed.depth === "standard"
+        ? parsed.depth
+        : "standard";
+    const depthChosen =
+      typeof parsed.depthChosen === "boolean"
+        ? parsed.depthChosen
+        : storedDepth === "simple" || storedDepth === "deep";
+    return {
+      style: "direct",
+      depth: storedDepth,
+      depthChosen,
+    };
+  } catch {
+    return { style: "direct", depth: "standard", depthChosen: false };
+  }
+}
+
 /**
- * Everything the quick-answers panel needs for one chapter. The inline card and the floating window both
- * read this one state, so they always show the same draft, answer, history and limits.
+ * Everything the quick-answers panel needs for one chapter. The inline card, floating window and docked
+ * sidebar all read this one state, so they always show the same draft, answer, history and limits.
  */
 export function useChapterAsk(chapterId: string, headings: { text: string }[], enabled = true) {
+  const [prefsRaw, setPrefsRaw] = useBrowserStorage(TUTOR_PREFS_KEY, DEFAULT_TUTOR_PREFS_JSON);
+  const { style, depth: storedDepth, depthChosen } = useMemo(() => parseTutorPrefs(prefsRaw), [prefsRaw]);
+  const [inferredDepth, setInferredDepth] = useState<ChapterAskDepth | null>(null);
+  const depth = depthChosen ? storedDepth : (inferredDepth ?? storedDepth);
   const [status, setStatus] = useState<ChapterQuestionStatus | null>(null);
   const [question, setQuestion] = useState("");
   const [asked, setAsked] = useState<string | null>(null);
@@ -33,11 +72,28 @@ export function useChapterAsk(chapterId: string, headings: { text: string }[], e
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [followUp, setFollowUp] = useState<QaTurn | null>(null);
+  const [lastAskStyle, setLastAskStyle] = useState<ChapterAskStyle>("direct");
   const [history, setHistory] = useState<QaTurn[]>(() => sessionHistory.get(chapterId) ?? []);
   const [copied, setCopied] = useState(false);
   const [questionId, setQuestionId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<AnswerFeedbackState>(NO_FEEDBACK);
   const copyTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const setStyle = useCallback(
+    (nextStyle: ChapterAskStyle) => {
+      const current = parseTutorPrefs(prefsRaw);
+      setPrefsRaw(JSON.stringify({ ...current, style: nextStyle }));
+    },
+    [prefsRaw, setPrefsRaw]
+  );
+
+  const setDepth = useCallback(
+    (nextDepth: ChapterAskDepth) => {
+      const current = parseTutorPrefs(prefsRaw);
+      setPrefsRaw(JSON.stringify({ ...current, depth: nextDepth, depthChosen: true }));
+    },
+    [prefsRaw, setPrefsRaw]
+  );
 
   useEffect(() => {
     if (!enabled) return;
@@ -64,13 +120,28 @@ export function useChapterAsk(chapterId: string, headings: { text: string }[], e
   // The newest saved turn is already on screen as the current answer, so the list holds the ones before it.
   const earlier = finished ? history.slice(1) : history;
 
-  async function ask(text: string) {
+  async function ask(
+    text: string,
+    options?: { style?: ChapterAskStyle; depth?: ChapterAskDepth; previous?: QaTurn | null }
+  ) {
     const trimmed = text.trim();
-    if (!status || asking || outOfQuestions || !isAskable(trimmed)) return;
-    const context = followUp;
+    if (!status || asking || !isAskable(trimmed)) return;
+    const activeStyle = options?.style ?? style;
+    const activeDepth = options?.depth ?? depth;
+    const context = options?.previous !== undefined ? options.previous : followUp;
+    const prefetched = !context
+      ? checkpointPrefetch.consumePrefetchedAsk({
+          chapterId,
+          question: trimmed,
+          style: activeStyle,
+          depth: activeDepth,
+        })
+      : null;
+    if (!prefetched && outOfQuestions) return;
     setAsking(true);
     setError(null);
     setAsked(trimmed);
+    setLastAskStyle(activeStyle);
     setAnswer("");
     setQuestionId(null);
     setFeedback(NO_FEEDBACK);
@@ -78,14 +149,22 @@ export function useChapterAsk(chapterId: string, headings: { text: string }[], e
     setQuestion("");
     let result: StreamResult;
     try {
-      result = await streamChapterAnswer({
-        chapterId,
-        question: trimmed,
-        previous: context ?? undefined,
-        previousId: context?.id,
-        fallback: { remaining: status.remaining, dailyLimit: status.dailyLimit },
-        onText: setAnswer,
-      });
+      if (prefetched) {
+        const res = await prefetched;
+        setAnswer(res.answer);
+        result = res;
+      } else {
+        result = await streamChapterAnswer({
+          chapterId,
+          question: trimmed,
+          style: activeStyle,
+          depth: activeDepth,
+          previous: context ?? undefined,
+          previousId: context?.id,
+          fallback: { remaining: status.remaining, dailyLimit: status.dailyLimit },
+          onText: setAnswer,
+        });
+      }
       setStatus((current) => (current ? { ...current, remaining: result.remaining, dailyLimit: result.dailyLimit } : current));
     } catch (caught) {
       // A question that failed is not charged: the API releases it, so the count goes back up.
@@ -144,6 +223,12 @@ export function useChapterAsk(chapterId: string, headings: { text: string }[], e
     setStatus,
     available,
     starters,
+    style,
+    setStyle,
+    depth,
+    setDepth,
+    seedDefaultDepth: setInferredDepth,
+    lastAskStyle,
     question,
     setQuestion,
     asked,
