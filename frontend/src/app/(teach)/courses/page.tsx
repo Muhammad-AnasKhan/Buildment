@@ -16,7 +16,7 @@ export default async function MentorCourseListPage() {
   ]);
 
   return <div className="mx-auto max-w-7xl space-y-8">
-    <CoursesHeader courseCount={view.summary.totalCourses} pendingReviews={view.summary.pendingReviews} aiBuilderEnabled={Boolean(builder?.enabled)} />
+    <CoursesHeader courseCount={view.summary.totalCourses} pendingReviews={view.summary.pendingReviews} aiBuilderEnabled={Boolean(builder?.enabled)} zipImportEnabled={view.zipImportEnabled} />
     {view.courses.length ? <><CoursesSummary summary={view.summary} /><CourseBrowser courses={view.courses} /></> : <CoursesEmptyState />}
   </div>;
 }
