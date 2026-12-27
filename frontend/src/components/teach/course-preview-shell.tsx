@@ -302,7 +302,7 @@ export function CoursePreviewShell({
                     onClick={() => {
                       setView("reader");
                       if (activeChapter) {
-                        router.replace(
+                        router.push(
                           `/courses/${course.slug}/preview?chapter=${encodeURIComponent(activeChapter.slug)}`,
                           { scroll: false }
                         );
@@ -324,7 +324,7 @@ export function CoursePreviewShell({
                     aria-selected={view === "overview"}
                     onClick={() => {
                       setView("overview");
-                      router.replace(`/courses/${course.slug}/preview?view=overview`, {
+                      router.push(`/courses/${course.slug}/preview?view=overview`, {
                         scroll: false,
                       });
                     }}
@@ -611,7 +611,7 @@ export function CoursePreviewShell({
                   type="button"
                   onClick={() => {
                     setView("overview");
-                    router.replace(`/courses/${course.slug}/preview?view=overview`, {
+                    router.push(`/courses/${course.slug}/preview?view=overview`, {
                       scroll: false,
                     });
                   }}
@@ -688,7 +688,7 @@ export function CoursePreviewShell({
                     type="button"
                     onClick={() => {
                       setView("overview");
-                      router.replace(`/courses/${course.slug}/preview?view=overview`, {
+                      router.push(`/courses/${course.slug}/preview?view=overview`, {
                         scroll: false,
                       });
                     }}
@@ -956,7 +956,7 @@ export function CoursePreviewShell({
                           type="button"
                           onClick={() => {
                             setView("overview");
-                            router.replace(`/courses/${course.slug}/preview?view=overview`, {
+                            router.push(`/courses/${course.slug}/preview?view=overview`, {
                               scroll: false,
                             });
                           }}

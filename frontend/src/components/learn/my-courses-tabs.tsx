@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Archive, ArrowLeft } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { useUrlStep } from "@/lib/use-url-step";
 import { cn } from "@/lib/utils";
 
 /**
@@ -24,7 +25,8 @@ export function MyCoursesTabs({
   activeContent: ReactNode;
   archivedContent: ReactNode;
 }) {
-  const [tab, setTab] = useState<"active" | "archived">(initialTab);
+  // Archived is in the address (?tab=archived), so the browser's Back returns to the active courses.
+  const [tab, setTab] = useUrlStep("tab", initialTab);
   const showingArchived = tab === "archived";
   const toggleLabel = showingArchived ? "Back to My learning" : `Archived courses (${archivedCount})`;
 
@@ -38,7 +40,7 @@ export function MyCoursesTabs({
             aria-pressed={showingArchived}
             aria-label={toggleLabel}
             title={toggleLabel}
-            onClick={() => setTab((current) => (current === "archived" ? "active" : "archived"))}
+            onClick={() => setTab(showingArchived ? null : "archived")}
             className={cn(
               "relative inline-flex size-10 shrink-0 items-center justify-center rounded-xl border transition-colors",
               showingArchived
@@ -103,7 +105,7 @@ export function MyCoursesTabs({
               </div>
               <button
                 type="button"
-                onClick={() => setTab("active")}
+                onClick={() => setTab(null)}
                 className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
               >
                 <ArrowLeft className="size-3.5" aria-hidden />
