@@ -358,7 +358,8 @@ export async function startVoiceSession(
 
   const meta = VOICE_MODE_META[input.mode];
   const maxTurns = input.maxTurns ?? meta.defaultMaxTurns;
-  const maxMinutes = Math.min(input.maxMinutes ?? meta.defaultMaxMinutes, env.VOICE_AI_MAX_MINUTES);
+  const maxMinutesCap = input.mode === "interview" ? env.VOICE_INTERVIEW_MAX_MINUTES : env.VOICE_AI_MAX_MINUTES;
+  const maxMinutes = Math.min(input.maxMinutes ?? meta.defaultMaxMinutes, maxMinutesCap);
   const opening = defaultOpeningForSession({
     mode: input.mode,
     title: input.title,

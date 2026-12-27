@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ApiError } from "@/lib/api-client";
 import { isVoiceLimitError } from "@/components/voice/voice-limit";
+import { shouldCancelInterviewForSilence } from "@/components/voice/interview-silence";
 import {
   abandonVoiceSession,
   fetchVoiceTtsAudio,
@@ -134,6 +135,7 @@ function VoiceAiWidgetInner({
   >(null);
   const liveStartMicRef = useRef<(() => Promise<boolean>) | null>(null);
   const startingRef = useRef(false);
+  const lastUserSpeechAtRef = useRef(Date.now());
 
   useEffect(() => {
     sessionRef.current = session;
@@ -270,7 +272,9 @@ function VoiceAiWidgetInner({
     },
   });
 
+  const liveRef = useRef(live);
   useEffect(() => {
+    liveRef.current = live;
     liveConnectRef.current = live.connect;
     liveStartMicRef.current = live.startMic;
   }, [live]);
@@ -281,6 +285,55 @@ function VoiceAiWidgetInner({
       live.disconnect();
     }
   }, [live, session?.limitReached]);
+
+  // A mock interview should not burn voice credits on silence. The clock starts
+  // again whenever the learner speaks, and it is held while the interviewer is
+  // speaking, a reply is on its way, or the call is still connecting.
+  useEffect(() => {
+    if (mode !== "interview" || !session || session.status !== "ACTIVE" || session.limitReached) return;
+    lastUserSpeechAtRef.current = Date.now();
+    const timer = window.setInterval(() => {
+      const live = liveRef.current;
+      const now = Date.now();
+      const held =
+        live.connecting || !live.micActive || live.muted || live.speaking || live.awaitingReply || live.isOpeningTurn;
+      if (live.userSpeaking || held) {
+        lastUserSpeechAtRef.current = now;
+        return;
+      }
+      if (
+        !shouldCancelInterviewForSilence({
+          now,
+          lastUserSpeechAt: lastUserSpeechAtRef.current,
+          active: true,
+          connected: live.connected,
+          connecting: live.connecting,
+          micActive: live.micActive,
+          muted: live.muted,
+          userSpeaking: live.userSpeaking,
+          aiSpeaking: live.speaking,
+          awaitingReply: live.awaitingReply,
+          opening: live.isOpeningTurn,
+        })
+      ) {
+        return;
+      }
+      window.clearInterval(timer);
+      finishingRef.current = true;
+      live.disconnect();
+      turnAbortRef.current?.abort();
+      void abandonVoiceSession(session.id).catch(() => {});
+      setSession(null);
+      sessionRef.current = null;
+      setLiveDropped(false);
+      setSessionUsedLive(false);
+      setStreamingText("");
+      setBusy(false);
+      setError("Interview cancelled because no one spoke for one minute. Start again when you are ready.");
+      refreshStatus();
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [mode, refreshStatus, session]);
 
   useEffect(() => {
     let active = true;

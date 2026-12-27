@@ -39,7 +39,7 @@ export const VOICE_MODE_META: Record<VoiceMode, VoiceModeMeta> = {
     description: "Practice a spoken mock interview with follow-up probes and structured feedback at the end.",
     openingFallback: "Tell me about one project or feature you owned recently. What was the hardest decision you made?",
     defaultMaxTurns: 10,
-    defaultMaxMinutes: 12,
+    defaultMaxMinutes: 25,
     supportsBoard: false,
     startCta: "Start interview",
     finishCta: "Finish and get feedback",
@@ -111,3 +111,6 @@ export function voiceModeToPrisma(mode: VoiceMode): PrismaVoiceMode {
 export function voiceModeFromPrisma(mode: PrismaVoiceMode): VoiceMode {
   return FROM_PRISMA[mode];
 }
+
+/** A mock interview ends on its own after this long with no speech from the learner. */
+export const INTERVIEW_SILENCE_TIMEOUT_SECONDS = 60;
