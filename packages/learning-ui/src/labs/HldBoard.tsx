@@ -558,6 +558,7 @@ export interface RunScore {
   total: number;
   allPass: boolean;
   snapshot?: HldBoardSnapshot;
+  checks?: Array<{ id: string; label: string; pass: boolean; measured: string; target: string }>;
 }
 
 type RightTab = "checks" | "inspect" | "compare";
@@ -764,14 +765,38 @@ function Editor({
 
   useEffect(() => {
     if (runState === "done" && previousRunState.current !== "done") {
-      // Non-blocking workflow: keep the Checks workspace open beside the board instead of popping a blocking modal.
       setRightTab("checks");
       showDock(true);
-      onRunDone?.({ passed: report.passed, total: report.total, allPass: report.allPass, snapshot: buildSnapshot() });
+      setResultsOpen(true);
+      onRunDone?.({
+        passed: report.passed,
+        total: report.total,
+        allPass: report.allPass,
+        snapshot: buildSnapshot(),
+        checks: report.checks.map((c) => ({
+          id: c.id,
+          label: c.label,
+          pass: c.pass,
+          measured: c.measured,
+          target: c.target,
+        })),
+      });
     }
     previousRunState.current = runState;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runState]);
+
+  useEffect(() => {
+    if (!resultsOpen) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        setResultsOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [resultsOpen]);
 
   useEffect(() => {
     if (!readOnly) onSnapshot?.(latestBoardRef.current, load);
