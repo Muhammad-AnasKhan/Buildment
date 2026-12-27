@@ -40,15 +40,15 @@ function LabFrame({
   return (
     <figure className="not-prose my-8">
       <figcaption className="mb-3">
-        <div className="text-[11px] font-bold uppercase tracking-wider text-sky-400">{eyebrow}</div>
+        <div className="text-[12px] font-semibold text-primary">{eyebrow}</div>
         {pageTitle ? (
-          <h1 className="mt-0.5 text-xl font-bold sm:text-2xl text-foreground">{title}</h1>
+          <h1 className="mt-0.5 text-xl font-bold text-foreground sm:text-2xl">{title}</h1>
         ) : (
-          <div className="text-xl font-bold text-foreground mt-0.5">{title}</div>
+          <div className="mt-0.5 text-xl font-bold text-foreground">{title}</div>
         )}
-        <p className="text-sm text-muted-foreground mt-1 leading-relaxed">{purpose}</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{purpose}</p>
       </figcaption>
-      {/* The boards use h3 and below, as they sit under a chapter's h2. On a page of its own this fills that level. */}
+      {/* Boards render headings from h3 down; keep h2 landmark present when standalone. */}
       {pageTitle ? <h2 className="sr-only">Lab board</h2> : null}
       {children}
       <p className="mt-2 text-xs text-muted-foreground">{limits}</p>
@@ -108,7 +108,7 @@ export function Lab({
   courseMode?: boolean;
   /** The caller renders its own header, so hide the figure caption. */
   hideHeader?: boolean;
-  /** The lab is the whole page, so its title is the page's h1. Leave off inside a chapter, which has its own. */
+  /** True when the lab owns the full page. Leave false inside a chapter with its own h1. */
   pageTitle?: boolean;
   /** Optional saved board or answer snapshot to restore on load. */
   initialSnapshot?: unknown;
@@ -122,7 +122,7 @@ export function Lab({
     return (
       <div
         role="note"
-        className="not-prose my-8 rounded-xl border border-dashed border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
+        className="not-prose my-8 rounded-[10px] border border-dashed border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
       >
         {`This interactive lab uses format version ${version} (this app supports up to v${MAX_PORTABLE_VERSION}). Update the app to interact with this board, or read the surrounding explanation.`}
       </div>
@@ -148,7 +148,7 @@ export function Lab({
     return (
       <div
         role="note"
-        className="not-prose my-8 rounded-xl border border-dashed border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
+        className="not-prose my-8 rounded-[10px] border border-dashed border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
       >
         This lab is not available right now. The text around it explains the same idea.
       </div>
