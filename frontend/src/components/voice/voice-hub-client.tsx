@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, typ
 import { ArrowLeft, ArrowRight, BookOpen, Brain, Briefcase, ChevronLeft, ChevronRight, Code2, Flame, LayoutList, LayoutPanelLeft, PencilLine, X } from "lucide-react";
 import { VoiceAiWidget } from "@/components/voice/VoiceAiWidget";
 import { TopicArt } from "@/components/voice/topic-art";
+import { useUrlStep } from "@/lib/use-url-step";
 import { VOICE_MODE_META, type VoiceMode } from "@/shared/voice/modes";
 import type { VoiceBoard } from "@/shared/voice/schema";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,9 @@ type VoicePreset = {
 };
 
 const HUB_MODES: readonly VoiceMode[] = ["learn-new", "scenario", "interview", "exercise", "recall"];
+
+/** Goes from the address together with the mode. */
+const MODE_DETAILS = ["topic"] as const;
 
 const MODE_ICON: Record<VoiceMode, typeof BookOpen> = {
   "learn-new": BookOpen,
@@ -609,7 +613,9 @@ export function VoiceHubClient({
   initialMode?: VoiceMode | null;
   initialPresetId?: string;
 }) {
-  const [mode, setMode] = useState<VoiceMode | null>(initialMode);
+  // The mode lives in the address (/voice?mode=recall), so the browser's Back returns to the list of modes.
+  const [modeInUrl, setModeInUrl] = useUrlStep("mode", initialMode, MODE_DETAILS);
+  const mode = HUB_MODES.find((m) => m === modeInUrl) ?? null;
   const allPresets = (m: VoiceMode) => [...MODE_PRESETS[m], ...EXTRA_PRESETS[m]];
   const [topicIndex, setTopicIndex] = useState<number>(() => {
     if (!initialMode || !initialPresetId) return 0;
@@ -618,6 +624,13 @@ export function VoiceHubClient({
   });
   const [customTopic, setCustomTopic] = useState("");
   const [listOpen, setListOpen] = useState(false);
+  const [shownMode, setShownMode] = useState(mode);
+  if (shownMode !== mode) {
+    setShownMode(mode);
+    setTopicIndex(0);
+    setCustomTopic("");
+    setListOpen(false);
+  }
   const topRef = useRef<HTMLDivElement>(null);
 
   const scrollToTop = () => {
@@ -625,14 +638,12 @@ export function VoiceHubClient({
   };
 
   const chooseMode = (next: VoiceMode) => {
-    setMode(next);
-    setTopicIndex(0);
-    setCustomTopic("");
+    setModeInUrl(next);
     scrollToTop();
   };
 
   const backToModes = () => {
-    setMode(null);
+    setModeInUrl(null);
     scrollToTop();
   };
 
