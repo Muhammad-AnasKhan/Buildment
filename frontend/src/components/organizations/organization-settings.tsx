@@ -11,6 +11,7 @@ import type { OrganizationDetail } from "@/shared/api/organizations";
 import type { OrganizationPolicySettings } from "@/shared/api/organizations";
 import type { IssuedCredential } from "@/shared/api/admin";
 import { CredentialReveal } from "@/components/admin/credential-reveal";
+import { OrganizationSso } from "@/components/organizations/organization-sso";
 
 export function OrganizationSettings({ detail }: { detail: OrganizationDetail }) {
   const router = useRouter();
@@ -71,11 +72,12 @@ export function OrganizationSettings({ detail }: { detail: OrganizationDetail })
         </Button>
       </form>
       <form onSubmit={(event) => void saveDomain(event)} className="mt-5 space-y-5 rounded-2xl border border-border/80 bg-card shadow-[0_1px_2px_rgb(10_15_44/4%)] p-5">
-        <div><Label htmlFor="organization-email-domain">Organization email domain</Label><Input id="organization-email-domain" value={domain} onChange={(event) => setDomain(event.target.value)} maxLength={253} placeholder="company.com" /><p className="mt-1 text-sm text-muted-foreground">Used for {detail.policy.effective.joinMode === "DOMAIN_AUTO_JOIN" ? `verified ${detail.type === "COMPANY" ? "employee" : "learner"} auto-join` : detail.policy.effective.joinMode === "APPROVAL_REQUIRED" ? "verified domain join requests that admins approve" : "reference only; membership is invitation-only"}.</p></div>
+        <div><Label htmlFor="organization-email-domain">Organization email domain</Label><Input id="organization-email-domain" value={domain} onChange={(event) => setDomain(event.target.value)} maxLength={253} placeholder="company.com" /><p className="mt-1 text-sm text-muted-foreground">Used for {detail.policy.effective.joinMode === "DOMAIN_AUTO_JOIN" ? `verified ${detail.type === "COMPANY" ? "employee" : "learner"} auto-join` : detail.policy.effective.joinMode === "APPROVAL_REQUIRED" ? "verified domain join requests that admins approve" : "reference only; membership is invitation-only"}. Auto-join works only after you verify the same domain under Single sign-on.</p></div>
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         {message ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
         <Button type="submit" variant="outline" loading={busy} disabled={busy}>Save domain</Button>
       </form>
+      <OrganizationSso organizationId={detail.id} />
       <OrganizationPolicySettingsPanel detail={detail} />
       <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/80 bg-card shadow-[0_1px_2px_rgb(10_15_44/4%)] p-5">
         <div><h2 className="font-semibold">Integration credentials</h2><p className="mt-1 max-w-xl text-sm text-muted-foreground">Your active API key is shown here. Rotate credentials to replace it; the secret is shown once after rotation.</p>

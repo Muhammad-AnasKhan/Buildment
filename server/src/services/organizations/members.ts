@@ -78,7 +78,15 @@ export async function listMyOrganizations(user: SessionUser): Promise<MyOrganiza
     const effectiveJoinMode = overrides && typeof overrides === "object" && !Array.isArray(overrides) && (overrides as Record<string, unknown>).joinMode
       ? (overrides as Record<string, unknown>).joinMode
       : org?.policy?.joinMode ?? "DOMAIN_AUTO_JOIN";
-    if (org && effectiveJoinMode === "DOMAIN_AUTO_JOIN") {
+    // Auto-join only when this organization has proved through DNS that it owns the domain.
+    const connection = org && effectiveJoinMode === "DOMAIN_AUTO_JOIN"
+      ? await prisma.ssoConnection.findFirst({ where: { organizationId: org.id, domain, domainVerifiedAt: { not: null } }, select: { id: true } })
+      : null;
+    // People the identity provider deactivated do not rejoin.
+    const scimDeactivated = org
+      ? await prisma.scimUser.count({ where: { connection: { organizationId: org.id }, userId: user.id, active: false } })
+      : 0;
+    if (org && connection && !scimDeactivated) {
       await prisma.$transaction(async (tx) => {
         await lockOrganizationMemberships(tx, org.id);
         if (await hasOrganizationRemoval(org.id, user.id, tx)) return;
@@ -89,7 +97,7 @@ export async function listMyOrganizations(user: SessionUser): Promise<MyOrganiza
         });
       });
     }
-    if (org && effectiveJoinMode === "APPROVAL_REQUIRED") {
+    if (org && effectiveJoinMode === "APPROVAL_REQUIRED" && !scimDeactivated) {
       await prisma.$transaction(async (tx) => {
         await lockOrganizationMemberships(tx, org.id);
         if (await hasOrganizationRemoval(org.id, user.id, tx)) return;
