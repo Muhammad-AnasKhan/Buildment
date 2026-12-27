@@ -163,7 +163,8 @@ describe("sessions and live calls", () => {
     expect(third.body.message).toMatch(/started a lot of voice sessions/);
   });
 
-  it("keeps every session to 7 minutes, whatever the client or the mode asks for", async () => {
+  it("keeps other sessions to 7 minutes and mock interviews to 25 minutes", async () => {
+    set("VOICE_AI_DAILY_SESSIONS_LIMIT", 100);
     const seconds = async (extra: Record<string, unknown>) => {
       const res = await start(extra);
       expect(res.status).toBe(201);
@@ -172,8 +173,10 @@ describe("sessions and live calls", () => {
     };
     expect(env.VOICE_AI_MAX_MINUTES).toBe(7);
     expect(await seconds({ maxMinutes: 20 })).toBe(420);
-    expect(await seconds({ mode: "scenario", title: "Role play" })).toBeLessThanOrEqual(420);
-    expect(await seconds({ maxMinutes: 3 })).toBe(180);
+    expect(env.VOICE_INTERVIEW_MAX_MINUTES).toBe(25);
+    expect(await seconds({ mode: "interview", title: "Mock interview" })).toBe(1500);
+    expect(await seconds({ mode: "interview", title: "Mock interview", maxMinutes: 30 })).toBe(1500);
+    expect(await seconds({ mode: "scenario", title: "Role play", maxMinutes: 3 })).toBe(180);
   });
 
   it("caps live calls per learner and counts them against the voice turn cap too", async () => {
@@ -225,7 +228,11 @@ describe("sessions and live calls", () => {
   });
 
   it("rejects an oversized synced turn and stops storing past the transcript caps", async () => {
-    const sessionId = (await start({ maxTurns: 2 })).body.data.session.id as string;
+    set("VOICE_AI_DAILY_SESSIONS_LIMIT", 100);
+    await prisma.voiceSession.deleteMany({ where: { userId: fx.learner.id } });
+    const started = await start({ maxTurns: 2 });
+    expect(started.status, JSON.stringify(started.body)).toBe(201);
+    const sessionId = started.body.data.session.id as string;
     const sync = (turns: Array<{ role: string; content: string }>) =>
       authed(
         request(app)
