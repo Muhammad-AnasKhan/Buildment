@@ -8,6 +8,7 @@ import type {
   VoiceStreamEvent,
   VoiceTranscribeResponse,
 } from "@/shared/voice/api";
+import type { VoiceMode } from "@/shared/voice/modes";
 import {
   VOICE_STT_MIME_TYPES,
   type StartVoiceSessionInput,
@@ -20,8 +21,9 @@ export async function getVoiceStatus(): Promise<VoiceStatusResponse> {
   return apiFetch<VoiceStatusResponse>("/api/v1/voice/status");
 }
 
-export async function listVoiceSessions(limit = 10): Promise<VoiceSessionView[]> {
-  const data = await apiFetch<VoiceSessionListResponse>(`/api/v1/voice/sessions?limit=${limit}`);
+/** The learner's own sessions, newest first. The API returns at most 20. */
+export async function listVoiceSessions({ limit = 10, mode }: { limit?: number; mode?: VoiceMode } = {}): Promise<VoiceSessionView[]> {
+  const data = await apiFetch<VoiceSessionListResponse>(`/api/v1/voice/sessions?limit=${limit}${mode ? `&mode=${mode}` : ""}`, { cache: "no-store" });
   return data.sessions;
 }
 

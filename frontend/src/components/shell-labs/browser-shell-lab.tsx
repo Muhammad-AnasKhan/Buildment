@@ -16,6 +16,7 @@ import { firePartyPopper } from "@/lib/party-popper";
 import { isSoundEnabled, playFeedback, setSoundEnabled } from "@/lib/sound-feedback";
 import { cn } from "@/lib/utils";
 import { LabMachinesFull, labMachinesFull } from "./lab-machines-full";
+import { machineNotes } from "./machine-note";
 import { Rich } from "./rich";
 
 // A shell lab that runs in the browser: the steps on the left, a real Linux terminal on the right.
@@ -222,6 +223,8 @@ export function BrowserShellLab({ lab, initialDone, hosted = false, downloads = 
   /** Steps the learner pressed "Check my work" on. Only then does a missing item say what is wrong. */
   const [asked, setAsked] = useState<Record<string, boolean>>({});
   const [session, setSession] = useState(0);
+  /** Steps passed before this machine started: their work is on an older machine. */
+  const [passedAtStart, setPassedAtStart] = useState(0);
   // The sound setting lives in localStorage (shared with the course reader). Read it after hydration.
   const [, refreshSound] = useState(0);
   const sound = useSyncExternalStore(noSubscription, isSoundEnabled, () => true);
@@ -244,6 +247,7 @@ export function BrowserShellLab({ lab, initialDone, hosted = false, downloads = 
   const stepDone = done.includes(step.id);
   const allDone = lab.steps.every((item) => done.includes(item.id));
   const ready = phase === "ready";
+  const notes = machineNotes({ topic: lab.topic, passedAtStart });
   const busy = phase !== "idle" && phase !== "ready" && phase !== "error" && phase !== "unsupported";
 
   /** Marks a step passed: saves it, plays the sound and throws confetti. The last step gets the party. */
@@ -278,6 +282,7 @@ export function BrowserShellLab({ lab, initialDone, hosted = false, downloads = 
     try {
       await runtime.start(setPhase);
       setSession((value) => value + 1);
+      setPassedAtStart(doneRef.current.length);
       playFeedback("notification");
       // The steps and the terminal fill one screen, so bring that screen into view.
       workspace.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -665,6 +670,13 @@ export function BrowserShellLab({ lab, initialDone, hosted = false, downloads = 
             <span className="font-mono text-sm text-white/80">root@{lab.machine.name}</span>
             <span className="ml-auto text-xs text-white/50">{hosted ? "Linux, on the lab machines" : "Linux, in this tab"}</span>
           </div>
+          {ready && !allDone && notes.length > 0 && (
+            <div className="space-y-1 border-b border-white/10 bg-white/5 px-3 py-2 text-sm text-white/90">
+              {notes.map((note) => (
+                <p key={note}>{note}</p>
+              ))}
+            </div>
+          )}
           <div className="min-h-0 flex-1 p-2">
             {ready ? (
               <LabTerminal key={session} runtime={runtime} onError={setError} hosted={hosted} />

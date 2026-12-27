@@ -1,4 +1,4 @@
-import { BookOpenText, FlaskConical, Headphones, ListChecks, Mic, Puzzle, Sparkles, Terminal, Workflow, type LucideIcon } from "lucide-react";
+import { BookOpenText, Briefcase, FlaskConical, Headphones, ListChecks, Mic, Puzzle, Sparkles, Terminal, Workflow, type LucideIcon } from "lucide-react";
 import type { LabKindId, LearnAreaId } from "@/lib/learn-areas";
 
 export const AREA_ICON: Record<LearnAreaId, LucideIcon> = {
@@ -7,6 +7,7 @@ export const AREA_ICON: Record<LearnAreaId, LucideIcon> = {
   labs: FlaskConical,
   practice: Sparkles,
   puzzles: Puzzle,
+  interviews: Briefcase,
   voice: Mic,
 };
 
