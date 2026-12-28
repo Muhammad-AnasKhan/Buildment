@@ -1,0 +1,141 @@
+import * as WebBrowser from "expo-web-browser";
+import { useReducer, useRef, useState, type ComponentRef, type Ref } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Dot } from "@/components/dot";
+import { color, font, radius, touch } from "@/components/theme";
+import { Button, Notice, T } from "@/components/ui";
+import { Wordmark } from "@/components/wordmark";
+import { WEB_URL } from "@/lib/config";
+import { signInReducer, signInStart } from "@/lib/sign-in";
+import { api, session, useSession } from "@/state/session";
+
+// There is no "create an account" here on purpose. An app that makes accounts must also delete them inside
+// the app, and must not lead to a purchase. New learners start on the website.
+
+export default function SignInScreen() {
+  const [state, dispatch] = useReducer(signInReducer, signInStart);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [reset, setReset] = useState<"idle" | "sending" | "sent">("idle");
+  const now = useSession();
+  const passwordField = useRef<ComponentRef<typeof TextInput>>(null);
+  const expired = now.status === "signed-out" && now.reason === "expired";
+  const onCode = state.step === "code";
+  const ready = email.includes("@") && password.length > 0 && (!onCode || code.trim().length >= 6);
+
+  async function submit() {
+    if (!ready || state.busy) return;
+    dispatch({ type: "submit" });
+    try {
+      await session.signIn({ email: email.trim(), password, ...(onCode ? { code: code.trim() } : {}) });
+    } catch (error) {
+      dispatch({ type: "failed", error });
+    }
+  }
+
+  async function sendReset() {
+    setReset("sending");
+    try {
+      await api.resetPassword(email.trim());
+      setReset("sent");
+    } catch (error) {
+      setReset("idle");
+      dispatch({ type: "failed", error });
+    }
+  }
+
+  const typed = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    dispatch({ type: "edited" });
+  };
+
+  return (
+    <SafeAreaView style={styles.page}>
+      <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.column}>
+            <View style={styles.brand}>
+              <Wordmark height={40} />
+              <Dot mood="wave" size={88} />
+            </View>
+            <T tone="heading">{onCode ? "Enter your code" : "Sign in"}</T>
+            {expired && !onCode ? <Notice>You were signed out. Sign in again to carry on.</Notice> : null}
+
+            {onCode ? (
+              <>
+                <T style={{ color: color.muted }}>
+                  {state.codeFrom === "email" ? `This phone is new to Edorax, so we emailed a code to ${email.trim()}.` : "Open your authenticator app and enter the code it shows for Edorax."}
+                </T>
+                <Field label="Code" value={code} onChangeText={typed(setCode)} autoComplete="one-time-code" textContentType="oneTimeCode" autoCapitalize="none" autoCorrect={false} autoFocus onSubmitEditing={submit} returnKeyType="go" />
+              </>
+            ) : (
+              <>
+                <Field
+                  label="Email"
+                  value={email}
+                  onChangeText={typed((value) => {
+                    setEmail(value);
+                    setReset("idle");
+                  })}
+                  autoComplete="email"
+                  textContentType="username"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() => passwordField.current?.focus()}
+                />
+                <Field ref={passwordField} label="Password" value={password} onChangeText={typed(setPassword)} autoComplete="current-password" textContentType="password" secureTextEntry autoCapitalize="none" autoCorrect={false} returnKeyType="go" onSubmitEditing={submit} />
+              </>
+            )}
+
+            {state.error ? <Notice tone="error">{state.error}</Notice> : null}
+            <Button label={onCode ? "Confirm" : "Sign in"} onPress={submit} busy={state.busy} disabled={!ready} />
+
+            {onCode ? (
+              <Button
+                kind="quiet"
+                label="Back"
+                onPress={() => {
+                  setCode("");
+                  dispatch({ type: "back" });
+                }}
+              />
+            ) : reset === "sent" ? (
+              <Notice>If {email.trim()} has an Edorax account, a link to set a password is on its way. Open it, then sign in here.</Notice>
+            ) : (
+              <>
+                <Button kind="quiet" label="Forgot or never set a password" busy={reset === "sending"} disabled={!email.includes("@")} onPress={sendReset} />
+                <T tone="small">Joined with Google? Enter your email and tap the button above to set a password.</T>
+              </>
+            )}
+            {state.help === "website" ? <Button kind="quiet" label="Open edorax.com" onPress={() => void WebBrowser.openBrowserAsync(`${WEB_URL}/login`)} /> : null}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+function Field({ label, ref, ...props }: TextInputProps & { label: string; ref?: Ref<ComponentRef<typeof TextInput>> }) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={styles.field}>
+      <T tone="label">{label}</T>
+      <TextInput {...props} ref={ref} aria-label={label} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} style={[styles.input, focused && styles.inputFocused]} selectionColor={color.cobalt} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: color.paper },
+  content: { flexGrow: 1, alignItems: "center", padding: 24 },
+  column: { width: "100%", maxWidth: 420, gap: 16 },
+  brand: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 24, marginBottom: 16 },
+  field: { gap: 6 },
+  input: { minHeight: touch, borderRadius: radius, borderWidth: 1, borderColor: color.line, backgroundColor: color.card, paddingHorizontal: 14, fontFamily: font.body, fontSize: 17, color: color.ink },
+  inputFocused: { borderColor: color.cobalt, outlineColor: color.cobalt },
+});
