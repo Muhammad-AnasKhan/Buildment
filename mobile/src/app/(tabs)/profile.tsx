@@ -85,7 +85,7 @@ function DailyReminder() {
           <T tone="label">Daily reminder</T>
           <T tone="small">One a day, at the time you pick.</T>
         </View>
-        <Switch aria-label="Daily reminder" value={reminder.on} onValueChange={(on) => void change({ ...reminder, on })} trackColor={{ true: color.cobalt, false: color.line }} thumbColor="#FFFFFF" />
+        <Switch accessibilityLabel="Daily reminder" value={reminder.on} onValueChange={(on) => void change({ ...reminder, on })} trackColor={{ true: color.cobalt, false: color.line }} thumbColor="#FFFFFF" />
       </View>
       {reminder.on ? (
         <View role="radiogroup" aria-label="Reminder time" style={styles.hours}>
