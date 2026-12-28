@@ -3,7 +3,8 @@ import type { SyllabusModule } from "./api-types";
 // Listen-along audio: which recording belongs to a chapter, and where to pick it up again.
 // The rules match the website (frontend/src/lib/narration.ts and audiobooks.ts).
 
-export type Track = { chapter: string; title: string; module: string; minutes: number; src: string };
+/** `bytes` is the size of the recording, when the list says it. */
+export type Track = { chapter: string; title: string; module: string; minutes: number; src: string; bytes?: number };
 /** Position and length in seconds, and whether it was heard to the end. */
 export type TrackState = { p: number; d: number; done?: boolean };
 /** Saved per course on this phone: the chapter heard last, when, and every chapter's position. */
@@ -13,13 +14,13 @@ const AUDIO_FILE = /^[\w.-]+\.mp3$/;
 const record = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 
-function readEntry(entries: unknown, chapter: string): { file: string; minutes: number } | null {
+function readEntry(entries: unknown, chapter: string): { file: string; minutes: number; bytes?: number } | null {
   const all = record(entries);
   const entry = all && Object.hasOwn(all, chapter) ? record(all[chapter]) : null;
   if (!entry) return null;
-  const { file, minutes } = entry;
+  const { file, minutes, bytes } = entry;
   if (typeof file !== "string" || !AUDIO_FILE.test(file) || typeof minutes !== "number" || !(minutes > 0)) return null;
-  return { file, minutes };
+  return { file, minutes, ...(typeof bytes === "number" && bytes > 0 ? { bytes } : {}) };
 }
 
 /** A course's recordings in reading order. Chapters that are locked or have no recording are left out. */
@@ -39,7 +40,7 @@ export function tracksFor(input: {
       if (chapter.locked) return [];
       const entry = readEntry(own, chapter.slug) ?? readEntry(manifest.chapters, chapter.slug);
       if (!entry) return [];
-      return [{ chapter: chapter.slug, title: chapter.title, module: module.title, minutes: entry.minutes, src: `${input.baseUrl}/${input.course}/${entry.file}` }];
+      return [{ chapter: chapter.slug, title: chapter.title, module: module.title, minutes: entry.minutes, src: `${input.baseUrl}/${input.course}/${entry.file}`, ...(entry.bytes ? { bytes: entry.bytes } : {}) }];
     }),
   );
 }
