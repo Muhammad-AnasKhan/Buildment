@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "../../db/prisma.js";
 
-// The phone app keeps its session token itself, but shows lessons in a web page that reads the session
+// The phone app keeps its session token itself, but shows lessons, puzzles and calls in a web page that reads the session
 // cookie. A one-time code carries that same session from the app to the page. It never makes a second
 // session, so signing out in the app signs the page out too.
 
@@ -9,9 +9,14 @@ const PREFIX = "web-handoff:";
 const TTL_MS = 60_000;
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 
-/** Only a course page or a lesson, never checkout or another part of the site. */
-const LESSON_PATH = /^\/courses\/[a-z0-9][a-z0-9-]*(?:\/(?!checkout$)[a-z0-9][a-z0-9-]*)?$/i;
-export const isLessonPath = (path: string) => LESSON_PATH.test(path);
+/** The pages the app shows: a course or a lesson, a puzzle, a mock interview or a tutor. Never checkout or another part of the site. */
+const APP_PAGES = [
+  /^\/courses\/[a-z0-9][a-z0-9-]*(?:\/(?!checkout$)[a-z0-9][a-z0-9-]*)?$/i,
+  /^\/puzzles\/[a-z0-9][a-z0-9-]*$/,
+  /^\/mock-interviews(?:\?(?:topic|report)=[a-z0-9-]+)?$/i,
+  /^\/voice(?:\?(?:mode|report)=[a-z0-9-]+)?$/i,
+];
+export const isAppPage = (path: string) => APP_PAGES.some((page) => page.test(path));
 
 /** A single-use code for one minute. Only its hash is stored. */
 export async function createWebHandoff(sessionId: string) {

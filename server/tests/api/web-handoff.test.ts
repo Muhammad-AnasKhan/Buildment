@@ -5,7 +5,7 @@ vi.mock("../../src/services/email/send.js", async (original) => ({ ...(await ori
 import { createApp } from "../../src/app.js";
 import { prisma } from "../../src/db/prisma.js";
 import { createSession } from "../../src/services/auth/session.js";
-import { isLessonPath } from "../../src/services/auth/web-handoff.js";
+import { isAppPage } from "../../src/services/auth/web-handoff.js";
 import { createCourseFixture } from "../helpers/fixtures.js";
 
 const app = createApp();
@@ -88,7 +88,15 @@ describe("GET /api/v1/auth/web-handoff", () => {
     await prisma.user.update({ where: { id: fx.learner.id }, data: { suspendedAt: null } });
   });
 
-  it("opens course pages and lessons only, and keeps the code when the address is refused", async () => {
+  it("opens a puzzle and an interview, with the address unchanged", async () => {
+    for (const path of ["/puzzles/two-dozen", "/mock-interviews?topic=sql-data"]) {
+      const res = await open(await askCode(fx.learnerToken), path);
+      expect(res.headers.location).toBe(path);
+      expect(res.headers["set-cookie"]).toBeDefined();
+    }
+  });
+
+  it("opens only the pages the app shows, and keeps the code when the address is refused", async () => {
     const code = await askCode(fx.learnerToken);
     for (const path of ["/dashboard", "//evil.test", "https://evil.test/courses/a/b", `/courses/${fx.course.slug}/checkout`]) {
       expect((await open(code, path)).status, path).toBe(400);
@@ -97,10 +105,12 @@ describe("GET /api/v1/auth/web-handoff", () => {
   });
 });
 
-describe("isLessonPath", () => {
-  it.each(["/courses/a", "/courses/net-1/1-1-start", "/courses/a/checkout-flow"])("accepts %s", (path) => expect(isLessonPath(path)).toBe(true));
-  it.each(["/", "/courses", "/courses/a/", "/courses/a/b/c", "/courses/a/Checkout", "/courses/a/b?x=1", "/courses/../b", "/courses/a\\b", "/courses/a/b\n"])(
+describe("isAppPage", () => {
+  it.each(["/courses/a", "/courses/net-1/1-1-start", "/courses/a/checkout-flow", "/puzzles/cable-run", "/mock-interviews", "/mock-interviews?report=cm1abc", "/voice", "/voice?mode=learn-new"])("accepts %s", (path) =>
+    expect(isAppPage(path)).toBe(true),
+  );
+  it.each(["/", "/courses", "/courses/a/", "/courses/a/b/c", "/courses/a/Checkout", "/courses/a/b?x=1", "/courses/../b", "/courses/a\\b", "/courses/a/b\n", "/puzzles", "/puzzles/a/b", "/puzzles/a?x=1", "/voice?next=1", "/voice?mode=a&next=1", "/voice?mode=//evil.test", "/voice?mode=a\n", "/voices"])(
     "refuses %j",
-    (path) => expect(isLessonPath(path)).toBe(false),
+    (path) => expect(isAppPage(path)).toBe(false),
   );
 });
