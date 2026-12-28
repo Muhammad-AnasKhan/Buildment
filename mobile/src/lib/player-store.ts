@@ -36,6 +36,8 @@ const SAVE_EVERY = 5;
 const SPEED_KEY = "edorax.listen.speed";
 /** A sound that ignores this many requests to jump to the saved second is left to play from where it is. */
 const MAX_SEEKS = 8;
+/** Seconds between two such requests. Reports that arrive together count once: a busy phone delivers old ones in a heap. */
+const SEEK_EVERY = 0.4;
 /** Seconds a sound may take to start before "not playing" is believed. */
 const START_WITHIN = 10;
 
@@ -49,7 +51,7 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
   let turn = 0;
   // After a new file loads, reports can still describe the old one, or the start of the new one. Until
   // the sound is where it should be, nothing it reports is shown or saved.
-  let settling: { target: number; seeks: number; play: boolean } | null = null;
+  let settling: { target: number; seeks: number; asked: number; play: boolean } | null = null;
   // Set from asking for sound until it moves, or takes too long.
   let begun: { from: number; until: number } | null = null;
   const listeners = new Set<() => void>();
@@ -77,7 +79,7 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
   function start(index: number, at: number) {
     const next = state.book?.tracks[index];
     if (!state.book || !next) return;
-    settling = { target: at, seeks: 0, play: at > 0 };
+    settling = { target: at, seeks: 0, asked: 0, play: at > 0 };
     set({ index, position: at, duration: saved?.tracks[next.chapter]?.d || next.minutes * 60, playing: false, waiting: true, error: false });
     sound.load(next.src);
     sound.setSpeed(state.speed);
@@ -92,8 +94,11 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
     if (!status.isLoaded) return false;
     const there = Math.abs(status.currentTime - settling.target) <= 3;
     if (!there && settling.seeks < MAX_SEEKS) {
-      settling.seeks += 1;
-      sound.seekTo(settling.target);
+      if (now() - settling.asked >= SEEK_EVERY * 1000) {
+        settling.seeks += 1;
+        settling.asked = now();
+        sound.seekTo(settling.target);
+      }
       return false;
     }
     const wanted = settling.play && state.waiting;

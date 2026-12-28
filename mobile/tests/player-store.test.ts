@@ -77,10 +77,22 @@ describe("remembering the place", () => {
     expect(s.place()).toMatchObject({ chapter: "b", tracks: { a: { p: 200 }, b: { p: 6 } } });
   });
 
+  // A busy phone delivers what it had waiting all at once.
+  it("does not believe the last chapter's reports however many arrive together", async () => {
+    await s.player.open("u1", book);
+    s.report({ currentTime: 0 });
+    s.report({ currentTime: 132, duration: 242 });
+    s.player.jump(1);
+    for (let i = 0; i < 30; i++) s.report({ currentTime: 132, duration: 242 });
+    expect(s.player.get()).toMatchObject({ index: 1, position: 0, duration: 300 });
+    s.player.toggle();
+    expect(s.place()!.tracks.b).toBeUndefined();
+  });
+
   it("plays anyway when the sound will not jump", async () => {
     s.box.set(listenKey("u1", "net"), JSON.stringify({ chapter: "b", at: 1, tracks: { b: { p: 90, d: 300 } } }));
     await s.player.open("u1", book);
-    for (let i = 0; i < 12; i++) s.report({ currentTime: 0, playing: false });
+    for (let i = 0; i < 12; i++, s.pass(0.5)) s.report({ currentTime: 0, playing: false });
     expect(s.sound.play).toHaveBeenCalledTimes(1);
   });
 
