@@ -1,7 +1,7 @@
 // Every daily puzzle game, in one place. The server registry and the /puzzles pages both read this,
 // so a new game starts with one entry here (docs/16-learning-areas.mdx, "Puzzles").
 
-export const GAME_IDS = ["two-dozen"] as const;
+export const GAME_IDS = ["two-dozen", "sudoku-six", "cable-run"] as const;
 export type GameId = (typeof GAME_IDS)[number];
 
 /** How far back old puzzles can be practised. */
@@ -25,6 +25,26 @@ export const GAMES: Readonly<Record<GameId, GameInfo>> = {
       "Tap a number, then a sign, then another number. The two become one.",
       "Keep going until one number is left. You need all four numbers and exactly 24.",
       "Fractions on the way are fine. Undo and start again as often as you like.",
+    ],
+  },
+  "sudoku-six": {
+    id: "sudoku-six",
+    name: "Sudoku Six",
+    tagline: "A small sudoku: 1 to 6, once in every row, column and box.",
+    howTo: [
+      "Pick an empty cell, then a number from 1 to 6.",
+      "Each row, each column and each box of six holds every number once.",
+      "Switch on notes to pencil in small numbers while you think.",
+    ],
+  },
+  "cable-run": {
+    id: "cable-run",
+    name: "Cable Run",
+    tagline: "One cable, every tile, every plug in order.",
+    howTo: [
+      "Draw the cable from plug 1 with your finger, the mouse or the arrow keys.",
+      "Reach the plugs in order, cover every tile once, and finish at the last plug.",
+      "The cable must leave an arrow tile the way the arrow points.",
     ],
   },
 };
