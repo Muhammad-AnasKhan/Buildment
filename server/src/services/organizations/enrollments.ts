@@ -1,11 +1,14 @@
 import type { SessionUser } from "../../types/auth.js";
 import { prisma } from "../../db/prisma.js";
 import type { Prisma } from "../../generated/prisma/index.js";
+import { COMPLETED_ENROLLMENT_WHERE, CONFIRMED_ENROLLMENT_LIFECYCLES, isEnrollmentCompleted } from "../enrollment/lifecycle.js";
 import { requireOrganizationAdmin } from "./members.js";
 
 export type OrganizationEnrollmentFilters = { courseId?: string; audience?: "MEMBER" | "EXTERNAL"; status?: "ACTIVE" | "COMPLETED" | "PAYMENT_REQUIRED" | "CANCELLED"; q?: string; page?: number };
 
 const PAGE_SIZE = 25;
+/** Finished, and still has access. */
+const CONFIRMED_COMPLETED: Prisma.EnrollmentWhereInput = { lifecycle: { in: [...CONFIRMED_ENROLLMENT_LIFECYCLES] }, AND: COMPLETED_ENROLLMENT_WHERE };
 
 /**
  * Everyone enrolled in the organization's own courses. A "member" belongs to the organization;
@@ -23,7 +26,7 @@ export async function listOrganizationEnrollments(user: SessionUser, organizatio
       base,
       filters.courseId ? { courseId: filters.courseId } : {},
       filters.audience === "MEMBER" ? { OR: [{ userId: { in: memberIds } }, { userId: null, learnerProfile: { email: { in: memberEmails } } }] } : filters.audience === "EXTERNAL" ? { AND: [{ OR: [{ userId: null }, { userId: { notIn: memberIds } }] }, { NOT: { userId: null, learnerProfile: { email: { in: memberEmails } } } }] } : {},
-      filters.status ? { lifecycle: filters.status } : {},
+      filters.status === "COMPLETED" ? CONFIRMED_COMPLETED : filters.status === "ACTIVE" ? { lifecycle: "ACTIVE", NOT: COMPLETED_ENROLLMENT_WHERE } : filters.status ? { lifecycle: filters.status } : {},
       filters.q?.trim() ? { OR: [{ user: { OR: [{ name: { contains: filters.q.trim(), mode: "insensitive" } }, { email: { contains: filters.q.trim(), mode: "insensitive" } }] } }, { learnerProfile: { email: { contains: filters.q.trim(), mode: "insensitive" } } }] } : {},
     ],
   };
@@ -34,7 +37,7 @@ export async function listOrganizationEnrollments(user: SessionUser, organizatio
     prisma.enrollment.findMany({
       where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE,
       select: {
-        id: true, userId: true, lifecycle: true, source: true, percentComplete: true, createdAt: true, completedAt: true,
+        id: true, userId: true, lifecycle: true, status: true, source: true, percentComplete: true, createdAt: true, completedAt: true,
         user: { select: { name: true, email: true } },
         learnerProfile: { select: { email: true, userId: true, user: { select: { name: true, email: true } } } },
         course: { select: { id: true, title: true } },
@@ -43,7 +46,7 @@ export async function listOrganizationEnrollments(user: SessionUser, organizatio
     }),
     prisma.enrollment.count({ where: base }),
     prisma.enrollment.count({ where: { AND: [base, { OR: [{ userId: { in: memberIds } }, { userId: null, learnerProfile: { email: { in: memberEmails } } }] }] } }),
-    prisma.enrollment.count({ where: { AND: [base, { lifecycle: "COMPLETED" }] } }),
+    prisma.enrollment.count({ where: { AND: [base, CONFIRMED_COMPLETED] } }),
     prisma.payment.aggregate({ where: { status: "SUCCEEDED", enrollment: base }, _sum: { amountCents: true } }),
   ]);
   const memberSet = new Set(memberIds);
@@ -59,7 +62,7 @@ export async function listOrganizationEnrollments(user: SessionUser, organizatio
       /** Progress with no account found means the enrollment was never linked to the person; worth a look. */
       unlinked: !(row.user ?? row.learnerProfile?.user) && row.percentComplete > 0,
       audience: (row.userId && memberSet.has(row.userId)) || (!row.userId && row.learnerProfile && memberEmailSet.has(row.learnerProfile.email.toLowerCase())) ? "MEMBER" as const : "EXTERNAL" as const,
-      course: row.course, lifecycle: row.lifecycle, source: row.source, progressPercent: row.percentComplete,
+      course: row.course, lifecycle: row.lifecycle === "ACTIVE" && isEnrollmentCompleted(row) ? "COMPLETED" as const : row.lifecycle, source: row.source, progressPercent: row.percentComplete,
       enrolledAt: row.createdAt.toISOString(), completedAt: row.completedAt?.toISOString() ?? null,
       amountCents: row.payment?.status === "SUCCEEDED" ? row.payment.amountCents : 0,
       dueCents: row.payment && row.payment.status !== "SUCCEEDED" && row.lifecycle === "PAYMENT_REQUIRED" ? row.payment.amountCents : 0, currency: row.payment?.currency ?? "USD",

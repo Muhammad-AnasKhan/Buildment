@@ -41,8 +41,32 @@ export function clearLeaderboardCardCache(): void {
   leaderboardCardCache.clear();
 }
 
+/**
+ * Courses the learner takes through an organization they are a member of: funded by it, or its private courses
+ * in one of their classes there. These live on the organization's own page. Someone who is only in a class
+ * cannot open that page, so nothing is hidden from them.
+ */
+async function organizationCourseIds(userId: string): Promise<string[]> {
+  const memberships = await prisma.organizationMember.findMany({ where: { userId }, select: { organizationId: true } });
+  if (memberships.length === 0) return [];
+  const organizationIds = memberships.map((row) => row.organizationId);
+  const [funded, assigned] = await Promise.all([
+    prisma.enrollment.findMany({ where: { userId, organizationId: { in: organizationIds } }, select: { courseId: true } }),
+    prisma.teachingClassCourse.findMany({
+      where: {
+        course: { visibility: "ORGANIZATION", organizationId: { in: organizationIds } },
+        class: { organizationId: { in: organizationIds }, archivedAt: null, members: { some: { userId } } },
+      },
+      select: { courseId: true },
+    }),
+  ]);
+  return [...new Set([...funded, ...assigned].map((row) => row.courseId))];
+}
+
 export async function loadMenteeDashboard(args: {
   learnerId: string;
+  /** Leave out courses that belong to the learner's organizations. */
+  personalOnly?: boolean;
   learnerName: string;
   bypassLocking?: boolean;
 }) {
@@ -50,8 +74,10 @@ export async function loadMenteeDashboard(args: {
   const todayKey = localDayKey(new Date(), await learnerTimeZone(args.learnerId));
   const since = dayKeyToDate(shiftDayKey(todayKey, -6));
 
+  const hiddenCourseIds = args.personalOnly ? await organizationCourseIds(args.learnerId) : [];
+  const visibleCourses = hiddenCourseIds.length > 0 ? { courseId: { notIn: hiddenCourseIds } } : {};
   const enrollments = await prisma.enrollment.findMany({
-    where: { userId: args.learnerId, status: { not: "DROPPED" } },
+    where: { userId: args.learnerId, status: { not: "DROPPED" }, ...visibleCourses },
     orderBy: [{ lastActiveAt: "desc" }, { createdAt: "asc" }],
     select: {
       id: true,
@@ -152,7 +178,7 @@ export async function loadMenteeDashboard(args: {
           },
         }),
     prisma.helpThread.findMany({
-      where: { menteeId: args.learnerId },
+      where: { menteeId: args.learnerId, ...visibleCourses },
       orderBy: { updatedAt: "desc" },
       take: 8,
       select: {
@@ -170,7 +196,7 @@ export async function loadMenteeDashboard(args: {
         },
       },
     }),
-    prisma.helpThread.count({ where: { menteeId: args.learnerId, status: "OPEN", kind: { in: ["QUESTION", "LESSON_REPORT"] } } }),
+    prisma.helpThread.count({ where: { menteeId: args.learnerId, ...visibleCourses, status: "OPEN", kind: { in: ["QUESTION", "LESSON_REPORT"] } } }),
     activeEnrollmentIds.length === 0
       ? Promise.resolve([])
       : prisma.response.findMany({
@@ -274,7 +300,8 @@ export async function loadMenteeDashboard(args: {
 
   return buildMenteeDashboardViewModel({
     learnerId: args.learnerId,
-    firstRunAt: firstRun?.firstRunAt ?? null,
+    // Someone whose organization gave them a course is not a new visitor who needs the walkthrough.
+    firstRunAt: firstRun?.firstRunAt ?? (hiddenCourseIds.length > 0 ? new Date() : null),
     learnerName: args.learnerName,
     enrollments: enrollmentsWithRelease,
     responses,

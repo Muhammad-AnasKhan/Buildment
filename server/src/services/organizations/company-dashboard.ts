@@ -7,7 +7,7 @@ import type {
 import type { SessionUser } from "../../types/auth.js";
 import { prisma } from "../../db/prisma.js";
 import { ForbiddenError, NotFoundError } from "../../utils/errors.js";
-import { CONFIRMED_ENROLLMENT_WHERE } from "../enrollment/lifecycle.js";
+import { CONFIRMED_ENROLLMENT_WHERE, isEnrollmentCompleted } from "../enrollment/lifecycle.js";
 import { requireOrganizationAdmin } from "./members.js";
 
 const ACTIVE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -96,39 +96,18 @@ export async function loadCompanyOrgDashboard(
         course: { select: { id: true, title: true } },
       },
     }),
-    prisma.organizationSeatAssignment.findMany({
-      where: { organizationId },
-      select: { courseId: true, userId: true, classId: true },
+    prisma.organizationSeatAssignment.groupBy({
+      by: ["courseId"],
+      where: { organizationId, userId: { not: null } },
+      _count: { _all: true },
     }),
   ]);
 
-  // Compute seat pool utilization in a single batch without N+1 queries.
-  const seatClassIds = [...new Set(seatAssignments.map((row) => row.classId).filter((id): id is string => Boolean(id)))];
-  const seatClassMembers = seatClassIds.length
-    ? await prisma.teachingClassMember.findMany({
-        where: { classId: { in: seatClassIds } },
-        select: { classId: true, userId: true },
-      })
-    : [];
-  const membersBySeatClass = new Map<string, string[]>();
-  for (const row of seatClassMembers) {
-    const list = membersBySeatClass.get(row.classId) ?? [];
-    list.push(row.userId);
-    membersBySeatClass.set(row.classId, list);
-  }
-
-  const occupiedByCourse = new Map<string, Set<string>>();
-  for (const assignment of seatAssignments) {
-    const set = occupiedByCourse.get(assignment.courseId) ?? new Set<string>();
-    if (assignment.userId) set.add(assignment.userId);
-    if (assignment.classId) {
-      for (const uid of membersBySeatClass.get(assignment.classId) ?? []) set.add(uid);
-    }
-    occupiedByCourse.set(assignment.courseId, set);
-  }
+  // Each person's seat is its own row; class rows only mark classes whose learners take seats.
+  const assignedByCourse = new Map(seatAssignments.map((row) => [row.courseId, row._count._all]));
 
   const pools: CompanySeatPoolRow[] = seatPools.map((pool) => {
-    const assigned = occupiedByCourse.get(pool.courseId)?.size ?? 0;
+    const assigned = assignedByCourse.get(pool.courseId) ?? 0;
     const remaining = Math.max(0, pool.seats - assigned);
     return {
       courseId: pool.course.id,
@@ -174,6 +153,9 @@ export async function loadCompanyOrgDashboard(
             id: true,
             userId: true,
             courseId: true,
+            lifecycle: true,
+            status: true,
+            completedAt: true,
             percentComplete: true,
             totalScore: true,
             maxScore: true,
@@ -286,7 +268,8 @@ export async function loadCompanyOrgDashboard(
         teamPairCount += 1;
 
         const pastDueModules = pastDueModulesByCourse.get(course.id);
-        if (!pastDueModules?.length) continue;
+        // A lesson added after someone finished the course does not make them late.
+        if (!pastDueModules?.length || isEnrollmentCompleted(enrollment)) continue;
 
         const completedChapters = enrollment ? completedChaptersByEnrollment.get(enrollment.id) : undefined;
         const modMap = moduleChaptersByCourse.get(course.id);

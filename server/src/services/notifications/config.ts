@@ -49,6 +49,9 @@ export const NOTIFICATION_CHANNELS: Record<NotificationType, ChannelConfig> = {
   "instructor.granted": { category: "account", inApp: true, email: true },
   "admin.granted": { category: "account", inApp: true, email: true },
 
+  // An invitation goes to an address that may not have an account yet, so it is email only.
+  "organization.invite": { category: "account", inApp: false, email: true },
+
   // Organization approval workflows. "account" so approvers cannot silently miss them.
   "approval.requested": { category: "account", inApp: true, email: true },
   "approval.decided": { category: "account", inApp: true, email: true },

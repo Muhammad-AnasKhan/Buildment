@@ -19,7 +19,7 @@ export default async function MenteeCoursesPage({
   await requireLearnSurface();
   const [{ tab }, model, myClasses] = await Promise.all([
     searchParams,
-    serverApiFetch<MenteeDashboardViewModel>("/api/v1/learner/dashboard"),
+    serverApiFetch<MenteeDashboardViewModel>("/api/v1/learner/dashboard?scope=personal"),
     serverApiFetch<MyClassesView>("/api/v1/classes").catch(() => null),
   ]);
   const classCount = myClasses?.classes.length ?? 0;

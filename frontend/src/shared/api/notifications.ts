@@ -67,6 +67,7 @@ export const NOTIFICATION_TYPES = [
   "admin.granted",
   "organization.course_request",
   "organization.course_approved",
+  "organization.invite",
   "approval.requested",
   "approval.decided",
 ] as const;

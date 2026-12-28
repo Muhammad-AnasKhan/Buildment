@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import * as organizations from "../services/organizations/members.js";
 import { created, noContent, ok } from "../utils/responses.js";
 import { createBillingPortalSession, createOrganizationCoupon, organizationCoupons, startCreditPurchase, startSeatPurchase } from "../services/organizations/billing.js";
-import { assignClassSeat, assignMemberSeat, organizationSeatInventory } from "../services/organizations/seats.js";
+import { assignClassSeat, assignMemberSeat, organizationSeatInventory, releaseMemberSeat } from "../services/organizations/seats.js";
 import { createBulkInvites } from "../services/organizations/members.js";
 import { organizationReport, organizationReportCsv, type OrganizationReportFilters } from "../services/organizations/reports.js";
 import { loadCompanyOrgDashboard } from "../services/organizations/company-dashboard.js";
@@ -152,6 +152,11 @@ export async function listSeatInventory(req: Request, res: Response) {
 
 export async function assignMemberCourseSeat(req: Request, res: Response) {
   created(res, await assignMemberSeat(req.user!, param(req, "organizationId"), req.body.courseId, req.body.userId));
+}
+
+export async function releaseMemberCourseSeat(req: Request, res: Response) {
+  await releaseMemberSeat(req.user!, param(req, "organizationId"), (req.query as { courseId: string }).courseId, param(req, "userId"));
+  noContent(res);
 }
 
 export async function assignClassCourseSeat(req: Request, res: Response) {

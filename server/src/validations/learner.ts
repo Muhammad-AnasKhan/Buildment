@@ -55,6 +55,8 @@ export const gamificationPreferencesBody = z
     message: "Set hidden or leaderboardOptIn",
   });
 
+/** `scope=personal` leaves out courses the learner takes through an organization they belong to. */
+export const dashboardQuery = z.object({ scope: z.enum(["personal"]).optional() });
 export const leaderboardQuery = z.object({ courseId: z.string().trim().min(1).max(64) });
 
 export const publicProfileBody = z.object({

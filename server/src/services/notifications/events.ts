@@ -683,6 +683,34 @@ export async function notifyUserGrantedAdminByAdmin(input: { userId: string; gra
   });
 }
 
+/** Emails each invite's link to the address it is for. Invites without an address are shared by hand. */
+export async function emailOrganizationInvites(inviteIds: string[]): Promise<void> {
+  const invites = await prisma.organizationInvite.findMany({
+    where: { id: { in: inviteIds }, email: { not: null }, acceptedAt: null, revokedAt: null },
+    select: { id: true, token: true, email: true, role: true, expiresAt: true, organization: { select: { name: true, type: true } }, invitedBy: { select: { name: true } } },
+  });
+  for (const invite of invites) {
+    const organizationName = invite.organization.name;
+    const url = `${appBaseUrl()}/org-invite/${invite.token}`;
+    const inviter = invite.invitedBy?.name?.trim() || "An admin";
+    const roleLabel = invite.role === "ADMIN" ? "an admin" : invite.role === "MENTOR" ? "a mentor" : invite.organization.type === "COMPANY" ? "an employee" : "a student";
+    const expires = invite.expiresAt.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+    const subject = `Join ${organizationName} on Edorax`;
+    await notify({
+      type: "organization.invite",
+      recipients: [{ email: invite.email! }],
+      dedupeKey: `org-invite:${invite.id}`,
+      title: subject,
+      body: `${inviter} invited you to join ${organizationName}.`,
+      email: async () => ({
+        subject,
+        html: await renderEmailTemplate("invite-organization-member", { inviter, organizationName, roleLabel, email: invite.email, expires, url }),
+        text: `${inviter} invited you to join ${organizationName} on Edorax as ${roleLabel}.\n\nAccept the invitation: ${url}\n\nSign in with ${invite.email}. The invitation expires on ${expires}.`,
+      }),
+    });
+  }
+}
+
 export async function notifyMentorOrganizationCourseApproved(requestId: string): Promise<void> {
   const request = await prisma.organizationCourseRequest.findUnique({
     where: { id: requestId },
