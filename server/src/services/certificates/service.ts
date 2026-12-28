@@ -71,7 +71,15 @@ function settingsFor(
   return { program: platform.program, title: course.title ?? "Course completion", code: courseCode(course.slug), template: certificateTemplateId(course.certificateTemplate), organization: platform.organization, prefix: "ED", issuer: { name: platform.issuerName }, skills: [], imageData: platform.imageData ?? undefined };
 }
 
-export function toCertificateView(certificate: Certificate, organization: string, imageData: string | null = null): CertificateView {
+/**
+ * True when an organisation issued this certificate in its own name for its own course. Platform
+ * certificates also save a name (the platform's), so a saved name alone does not tell them apart.
+ */
+function issuedByAcademy(certificate: Certificate, course: { organizationId: string | null }, platform: PlatformCertificateSettings): boolean {
+  return Boolean(course.organizationId && certificate.organization && certificate.organization !== platform.organization);
+}
+
+export function toCertificateView(certificate: Certificate, organization: string, imageData: string | null = null, academy = false): CertificateView {
   const verifyUrl = `${env.APP_URL}/verify/${certificate.code}`;
   return {
     code: certificate.code,
@@ -92,8 +100,10 @@ export function toCertificateView(certificate: Certificate, organization: string
     imageUrl: `${verifyUrl}/opengraph-image`,
     linkedInAddUrl: linkedInAddToProfileUrl({
       name: certificate.title,
-      organizationId: env.CERTIFICATE_LINKEDIN_ORG_ID,
-      organizationName: LINKEDIN_ISSUER_NAME,
+      // An academy's certificate names the academy on LinkedIn too, as free text: Edorax's company page
+      // would credit the wrong issuer.
+      organizationId: academy ? null : env.CERTIFICATE_LINKEDIN_ORG_ID,
+      organizationName: academy && certificate.organization ? certificate.organization : LINKEDIN_ISSUER_NAME,
       issuedAt: certificate.issuedAt,
       certUrl: verifyUrl,
       certId: certificate.code,
@@ -205,7 +215,7 @@ async function loadLearnerEnrollment(courseSlug: string, user: SessionUser | und
 
 export async function getMyCertificate(courseSlug: string, user: SessionUser | undefined): Promise<MyCertificateState> {
   const loaded = await loadLearnerEnrollment(courseSlug, user);
-  const { settings, platform } = loaded;
+  const { course, settings, platform } = loaded;
   let { enrollment } = loaded;
   if (settings) {
     await issueCertificateAutomatically(enrollment.id);
@@ -215,7 +225,9 @@ export async function getMyCertificate(courseSlug: string, user: SessionUser | u
   const learner = await prisma.user.findUnique({ where: { id: user!.id }, select: { name: true } });
   return {
     eligibility,
-    certificate: enrollment.certificate ? toCertificateView(enrollment.certificate, settings?.organization ?? platform.organization, settings?.imageData ?? platform.imageData) : null,
+    certificate: enrollment.certificate
+      ? toCertificateView(enrollment.certificate, settings?.organization ?? platform.organization, settings?.imageData ?? platform.imageData, issuedByAcademy(enrollment.certificate, course, platform))
+      : null,
     suggestedName: learner?.name ?? null,
   };
 }
@@ -268,7 +280,7 @@ export async function issueCertificateAutomatically(enrollmentId: string): Promi
 export async function claimCertificate(courseSlug: string, user: SessionUser | undefined, input: { recipientName: string }): Promise<CertificateView> {
   const { course, enrollment, settings, platform } = await loadLearnerEnrollment(courseSlug, user);
   if (!settings) throw new NotFoundError("This course does not offer a certificate.");
-  if (enrollment.certificate) return toCertificateView(enrollment.certificate, settings.organization, settings.imageData ?? platform.imageData);
+  if (enrollment.certificate) return toCertificateView(enrollment.certificate, settings.organization, settings.imageData ?? platform.imageData, issuedByAcademy(enrollment.certificate, course, platform));
   const recipientName = input.recipientName.trim().replace(/\s+/g, " ");
   if (!NAME.test(recipientName)) throw new BadRequestError("Write your name as it should appear, using letters, spaces, hyphens or apostrophes.", "CERTIFICATE_NAME");
   const eligibility = await certificateEligibility(enrollment, settings);
@@ -295,13 +307,13 @@ export async function claimCertificate(courseSlug: string, user: SessionUser | u
         },
       });
       await notifyCertificateIssued(certificate).catch((error) => logger.warn({ err: error, certificateId: certificate.id }, "certificate email failed"));
-      return toCertificateView(certificate, settings.organization, settings.imageData ?? platform.imageData);
+      return toCertificateView(certificate, settings.organization, settings.imageData ?? platform.imageData, issuedByAcademy(certificate, course, platform));
     } catch (error) {
       const code = (error as { code?: string; meta?: { target?: unknown } }).code;
       if (code !== "P2002") throw error;
       // Another tab issued it first: return that one. Otherwise the random code collided; draw again.
       const existing = await prisma.certificate.findUnique({ where: { enrollmentId: enrollment.id } });
-      if (existing) return toCertificateView(existing, settings.organization, settings.imageData ?? platform.imageData);
+      if (existing) return toCertificateView(existing, settings.organization, settings.imageData ?? platform.imageData, issuedByAcademy(existing, course, platform));
     }
   }
   throw new ConflictError("Could not issue the certificate. Try again.");
@@ -310,16 +322,16 @@ export async function claimCertificate(courseSlug: string, user: SessionUser | u
 /** Public, no sign-in. Unknown codes are a plain 404 so ids cannot be probed for details. */
 export async function getPublicCertificate(code: string): Promise<CertificateView> {
   if (!CERTIFICATE_CODE_PATTERN.test(code)) throw new NotFoundError("Certificate not found");
-  const certificate = await prisma.certificate.findUnique({ where: { code }, include: { course: { select: { certificate: true, certificateTemplate: true, slug: true, title: true } } } });
+  const certificate = await prisma.certificate.findUnique({ where: { code }, include: { course: { select: { certificate: true, certificateTemplate: true, slug: true, title: true, organizationId: true } } } });
   if (!certificate) throw new NotFoundError("Certificate not found");
   const platform = await getPlatformCertificateSettings();
   const settings = settingsFor(certificate.course, platform);
-  return toCertificateView(certificate, settings?.organization ?? platform.organization, settings?.imageData ?? platform.imageData);
+  return toCertificateView(certificate, settings?.organization ?? platform.organization, settings?.imageData ?? platform.imageData, issuedByAcademy(certificate, certificate.course, platform));
 }
 
 /** Mentors of the course and platform admins can revoke, with a reason shown on the verify page. */
 export async function revokeCertificate(user: SessionUser, code: string, reason: string): Promise<CertificateView> {
-  const certificate = await prisma.certificate.findUnique({ where: { code }, include: { course: { select: { id: true, certificate: true, certificateTemplate: true, slug: true, title: true } } } });
+  const certificate = await prisma.certificate.findUnique({ where: { code }, include: { course: { select: { id: true, certificate: true, certificateTemplate: true, slug: true, title: true, organizationId: true } } } });
   if (!certificate) throw new NotFoundError("Certificate not found");
   await requireCourseById(user, certificate.course.id, "SUBMISSION_EVALUATOR");
   const trimmed = reason.trim();
@@ -330,7 +342,7 @@ export async function revokeCertificate(user: SessionUser, code: string, reason:
   });
   const platform = await getPlatformCertificateSettings();
   const settings = settingsFor(certificate.course, platform);
-  return toCertificateView(updated, settings?.organization ?? platform.organization, settings?.imageData ?? platform.imageData);
+  return toCertificateView(updated, settings?.organization ?? platform.organization, settings?.imageData ?? platform.imageData, issuedByAcademy(updated, certificate.course, platform));
 }
 
 /** Every certificate the signed-in learner has earned, newest first, for the My certificates page. */
@@ -340,12 +352,12 @@ export async function listMyCertificates(user: SessionUser | undefined): Promise
     prisma.certificate.findMany({
       where: { userId: user.id },
       orderBy: { issuedAt: "desc" },
-      include: { course: { select: { certificate: true, certificateTemplate: true, slug: true, title: true } } },
+      include: { course: { select: { certificate: true, certificateTemplate: true, slug: true, title: true, organizationId: true } } },
     }),
     getPlatformCertificateSettings(),
   ]);
   return rows.map((row) => {
     const settings = settingsFor(row.course, platform);
-    return { ...toCertificateView(row, settings?.organization ?? platform.organization, settings?.imageData ?? platform.imageData), courseSlug: row.course.slug };
+    return { ...toCertificateView(row, settings?.organization ?? platform.organization, settings?.imageData ?? platform.imageData, issuedByAcademy(row, row.course, platform)), courseSlug: row.course.slug };
   });
 }

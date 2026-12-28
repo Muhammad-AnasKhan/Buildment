@@ -100,6 +100,18 @@ describe("organisation certificates", () => {
     expect(saved.organization).toBe(orgName);
   });
 
+  it("names the organisation as the issuer on LinkedIn, in the learner's list and on the verify page", async () => {
+    const issuer = (link: string) => new URL(link).searchParams;
+    const mine = (await myCertificate("ada", orgCourse.slug)).body.data.certificate;
+    expect(issuer(mine.linkedInAddUrl).get("organizationName")).toBe(orgName);
+    expect(issuer(mine.linkedInAddUrl).has("organizationId")).toBe(false);
+    const list = await request(app).get("/api/v1/certificates/mine").set(as("ada"));
+    const listed = list.body.data.certificates.find((row: { code: string }) => row.code === mine.code);
+    expect(issuer(listed.linkedInAddUrl).get("organizationName")).toBe(orgName);
+    const verify = await request(app).get(`/api/v1/certificates/verify/${mine.code}`);
+    expect(issuer(verify.body.data.certificate.linkedInAddUrl).get("organizationName")).toBe(orgName);
+  });
+
   it("keeps the issued name when the organisation is renamed", async () => {
     await prisma.organization.update({ where: { id: orgId }, data: { name: `Renamed ${tag}` } });
     const code = (await prisma.certificate.findFirstOrThrow({ where: { courseId: orgCourse.id, userId: users.ada.id } })).code;
