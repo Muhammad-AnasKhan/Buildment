@@ -4,7 +4,7 @@ import { continueCourse, nextPlace, openCourses, stateLabel } from "../src/lib/c
 
 const site = "https://www.edorax.com";
 const course = (slug: string, state: DashboardCourse["state"], href = `/courses/${slug}/1-1`): DashboardCourse => ({
-  id: slug, slug, title: slug, state, percentComplete: 0, chaptersCompleted: 2, chaptersTotal: 9, currentModule: null, targetChapter: null, href, actionLabel: "Continue",
+  id: slug, slug, title: slug, state, percentComplete: 0, chaptersCompleted: 2, chaptersTotal: 9, coverUrl: null, currentModule: null, targetChapter: null, href, actionLabel: "Continue",
 });
 
 describe("my courses", () => {

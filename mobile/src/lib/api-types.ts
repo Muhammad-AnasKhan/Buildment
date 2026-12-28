@@ -18,6 +18,7 @@ export type DashboardCourse = {
   id: string;
   slug: string;
   title: string;
+  coverUrl: string | null;
   state: CourseState;
   percentComplete: number;
   chaptersCompleted: number;
@@ -32,6 +33,65 @@ export type Dashboard = {
   learner: { name: string };
   courses: DashboardCourse[];
   habit: { streakCount: number };
+  overview: { chaptersCompleted: number; weekSeconds: number };
+  /** The last seven days, oldest first. */
+  activity: { week: { day: string; seconds: number }[] };
+  gamification: Gamification;
+};
+
+/** A part the server or the learner has switched off comes back as null. */
+export type Gamification = {
+  hidden: boolean;
+  xp: { total: number; thisWeek: number } | null;
+  level: { level: number; toNext: number; percent: number } | null;
+  career: { title: string; nextTitle: string | null; tierIndex: number; totalTiers: number; percent: number; requiredForNext: { courses: number; minScore: number } | null } | null;
+};
+
+export type BoardCategory = "weekly_xp" | "all_time_xp" | "streak";
+
+export type BoardEntry = { rank: number; name: string; score: number; isYou: boolean };
+
+export type League = {
+  tier: string;
+  nextTier: string | null;
+  rank: number;
+  groupSize: number;
+  promotionZone: number;
+  goal: number;
+  goalMet: boolean;
+};
+
+export type Leaderboard =
+  | { status: "disabled" | "opt_in_required" }
+  | { status: "unavailable"; reason: "organization_disabled" | "not_active" | "no_courses" }
+  | { status: "ready"; metricLabel: string; groupSize: number; you: { rank: number; score: number }; entries: BoardEntry[]; league: League | null };
+
+export type Highlight = {
+  id: string;
+  color: "YELLOW" | "GREEN" | "BLUE" | "PINK";
+  quote: string;
+  note: string | null;
+  createdAt: string;
+  chapterTitle: string;
+  chapterSlug: string;
+  courseSlug: string;
+  courseTitle: string;
+};
+
+export type Game = {
+  gameId: "two-dozen" | "sudoku-six" | "cable-run";
+  solvedToday: number;
+  you: { attempt: { seconds: number | null } | null; streak: { count: number } } | null;
+};
+
+export type VoiceSession = {
+  id: string;
+  mode: "scenario" | "interview" | "exercise" | "learn-new" | "recall";
+  status: "ACTIVE" | "FINISHED" | "ABANDONED";
+  title: string;
+  turnCount: number;
+  startedAt: string;
+  summary: object | null;
 };
 
 export type SyllabusChapter = {
@@ -52,7 +112,7 @@ export type SyllabusModule = {
 };
 
 export type CourseOverview = {
-  course: { slug: string; title: string; description: string | null };
+  course: { slug: string; title: string; description: string | null; coverUrl: string | null; estimatedHours: number | null };
   access: "active" | "payment_required" | "none";
   enrollment: { percentComplete: number; chaptersCompleted: number } | null;
   track: { variantSlug: string } | null;

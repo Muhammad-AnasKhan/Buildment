@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideLink, handoffUrl, placeFor } from "../src/lib/links";
+import { decideLink, handoffUrl, lessonPath, placeFor } from "../src/lib/links";
 
 const site = "https://www.edorax.com";
 
@@ -18,11 +18,29 @@ describe("Edorax links as app screens", () => {
   });
 });
 
+describe("puzzles, interviews and tutors", () => {
+  it("finds the screen for each", () => {
+    expect(placeFor("/puzzles", site)).toEqual({ kind: "practice" });
+    expect(placeFor("/leaderboard", site)).toEqual({ kind: "ranks" });
+    expect(placeFor("/highlights", site)).toEqual({ kind: "highlights" });
+    expect(placeFor("/voice?mode=recall&topic=css-layout", site)).toEqual({ kind: "activity", path: "/voice?mode=recall&topic=css-layout" });
+    expect(placeFor("/puzzles/two-dozen/extra", site)).toBeNull();
+  });
+
+  it("keeps each page to its own kind", () => {
+    expect(decideLink("/puzzles/cable-run", site, "activity")).toEqual({ action: "stay" });
+    expect(decideLink("/mock-interviews?report=abc", site, "activity")).toEqual({ action: "stay" });
+    expect(decideLink("/courses/a/1-1-b", site, "activity")).toEqual({ action: "go", place: { kind: "lesson", course: "a", chapter: "1-1-b" } });
+    expect(decideLink("/puzzles/cable-run", site)).toEqual({ action: "go", place: { kind: "activity", path: "/puzzles/cable-run" } });
+    for (const href of ["/catalog", "/signup", "/settings/profile", "/rewards", "/courses/a/checkout"]) expect(decideLink(href, site, "activity"), href).toEqual({ action: "refuse" });
+  });
+});
+
 describe("what the lesson page may open", () => {
   it("stays for lessons and for the sign-in step before one", () => {
     expect(decideLink(`${site}/courses/networking/1-2-next`, site)).toEqual({ action: "stay" });
     expect(decideLink("https://edorax.com/courses/networking/1-2-next", site)).toEqual({ action: "stay" });
-    expect(decideLink(handoffUrl(site, "code", "networking", "1-1-start"), site)).toEqual({ action: "stay" });
+    expect(decideLink(handoffUrl(site, "code", lessonPath("networking", "1-1-start")), site)).toEqual({ action: "stay" });
   });
 
   it("hands course and home links to the app's own screens", () => {

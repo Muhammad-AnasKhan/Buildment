@@ -1,4 +1,4 @@
-import type { AuthSession, CourseOverview, Dashboard, SessionUser } from "./api-types";
+import type { AuthSession, BoardCategory, CourseOverview, Dashboard, Game, Gamification, Highlight, Leaderboard, SessionUser, VoiceSession } from "./api-types";
 
 export class ApiError extends Error {
   constructor(
@@ -29,7 +29,7 @@ type Envelope = { success?: boolean; data?: unknown; message?: string; code?: st
 export const isMissingRoute = (error: unknown) => error instanceof ApiError && error.status === 404;
 
 export function createApi({ baseUrl, token, onSignedOut, fetch: send = fetch, timeoutMs = 20_000 }: Options) {
-  async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  async function call<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<T> {
     const sentToken = token();
     const headers: Record<string, string> = { Accept: "application/json" };
     if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
@@ -69,6 +69,12 @@ export function createApi({ baseUrl, token, onSignedOut, fetch: send = fetch, ti
     resetPassword: (email: string) => call<unknown>("POST", "/auth/password-reset", { email }),
     dashboard: () => call<Dashboard>("GET", "/learner/dashboard"),
     course: (slug: string) => call<CourseOverview>("GET", `/courses/${encodeURIComponent(slug)}/overview`),
+    games: () => call<{ games: Game[] }>("GET", "/games"),
+    voiceSessions: () => call<{ sessions: VoiceSession[] }>("GET", "/voice/sessions?limit=20"),
+    leaderboard: (category: BoardCategory) => call<Leaderboard>("GET", `/learner/leaderboards?category=${category}&scope=global`),
+    gamification: () => call<Gamification>("GET", "/learner/gamification"),
+    setGamification: (change: { hidden?: boolean; leaderboardOptIn?: boolean }) => call<Gamification>("PATCH", "/learner/gamification", change),
+    highlights: () => call<Highlight[]>("GET", "/learner/highlights"),
     /** A one-time code that signs the lesson page in to this same session. */
     webHandoff: () => call<{ code: string }>("POST", "/auth/web-handoff", {}),
   };
