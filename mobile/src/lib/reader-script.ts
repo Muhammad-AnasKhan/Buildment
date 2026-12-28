@@ -1,5 +1,6 @@
 // Runs inside the lesson page. It hides what the app already does itself, and hands every link that is
-// not a lesson to the app, which decides with `decideLink`.
+// not a lesson to the app, which decides with `decideLink`. A link to the catalog, which sells courses, stays
+// as plain words so its sentence still reads.
 
 export type ReaderMessage = { type: "link"; href: string } | { type: "page"; href: string } | { type: "sound" };
 
@@ -9,7 +10,7 @@ export const READER_SCRIPT = `(function () {
   var post = function (message) { window.ReactNativeWebView.postMessage(JSON.stringify(message)); };
 
   var style = document.createElement("style");
-  style.textContent = 'section[aria-label="Listen to this chapter"], a[href*="/checkout"], a[href^="/catalog"], a[href^="/signup"] { display: none !important; }';
+  style.textContent = 'section[aria-label="Listen to this chapter"], a[href*="/checkout"], a[href^="/signup"] { display: none !important; } a[href^="/catalog"] { pointer-events: none; color: inherit !important; text-decoration: none !important; }';
   var addStyle = function () { (document.head || document.documentElement).appendChild(style); };
   if (document.documentElement) addStyle(); else document.addEventListener("readystatechange", addStyle, { once: true });
 

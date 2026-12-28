@@ -41,7 +41,8 @@ export const HANDOFF_PATH = "/api/v1/auth/web-handoff";
 
 /** What happens when the lesson page wants to open `href`. */
 export function decideLink(href: string, origin: string): LinkDecision {
-  if (href === "about:blank" || href === "about:srcdoc") return { action: "stay" };
+  // Frames a lesson fills by itself. Android does not say that a request comes from a frame.
+  if (href === "about:blank" || href === "about:srcdoc" || href.startsWith(`blob:${origin}/`)) return { action: "stay" };
   const url = parse(href, origin);
   if (!url) return { action: "refuse" };
 

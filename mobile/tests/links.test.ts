@@ -46,3 +46,8 @@ describe("what the lesson page may open", () => {
     expect(decideLink("/login?error=handoff-invalid", site)).toEqual({ action: "sign-in" });
   });
 });
+
+it("lets a lesson fill its own frames, and nobody else's", () => {
+  expect(decideLink("blob:https://www.edorax.com/1b2c", "https://www.edorax.com")).toEqual({ action: "stay" });
+  expect(decideLink("blob:https://other.example/1b2c", "https://www.edorax.com")).toEqual({ action: "refuse" });
+});
