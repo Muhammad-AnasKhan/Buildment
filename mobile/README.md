@@ -74,6 +74,15 @@ file must remove it before installing the store one.
 - **Reading or listening offline does not mark a lesson as done.** The app says so. Finishing a lesson still needs the
   website's reader.
 - **Downloads belong to one learner.** Signing out deletes them, and so does losing access to the course.
+- **Every screen opens on what it showed last time.** `src/state/use-load.ts` keeps each screen's last answer on the
+  phone, per learner, shows it at once and then asks the server. When that fails the old answer stays, with a line that says so.
+  Times and streaks from an earlier day are left out until the server answers. Signing out deletes all of it.
+- **One cable runs through the app.** Finished things are joined by a cobalt wire: the chapters of a course, today's
+  puzzles, the days of the week. The rules are in `src/lib/route.ts` and `src/lib/today.ts`, the drawing in `src/components/cable.tsx`.
+- **The phone answers a touch.** `src/state/feel.ts` has three small vibrations: a choice, a press and something
+  finished. Movement follows the phone's "reduce motion" setting, through `useStill` in `src/components/motion.tsx`.
+- **The sleep timer lives in the player.** It stops after 15, 30 or 45 minutes, or at the end of the chapter, and is not
+  remembered for the next time.
 - **The reminder is set on the phone.** No push service is involved.
 
 ## Not in the first version
@@ -98,3 +107,5 @@ A browser cannot show these, so check them on a phone before any release:
 10. Switching the connection off halfway through a download, then "Carry on".
 11. Signing out gives the storage back.
 12. Text at the phone's largest size, and VoiceOver or TalkBack.
+13. The small vibrations, and that scrolling and opening screens feel quick on an older phone.
+14. The sleep timer stops the audio while the screen is locked.
