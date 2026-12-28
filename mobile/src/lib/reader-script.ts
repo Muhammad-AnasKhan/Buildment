@@ -63,3 +63,12 @@ export function readReaderMessage(raw: string): ReaderMessage | null {
   }
   return null;
 }
+
+/** Whether a message came from the website itself. iPhones give the full address of the page, Android only the site. */
+export function fromReader(from: string, site: string): boolean {
+  try {
+    return new URL(from).origin === new URL(site).origin;
+  } catch {
+    return false;
+  }
+}

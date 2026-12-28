@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native";
 import { WebView } from "react-native-webview";
 import { WEB_URL } from "@/lib/config";
 import { decideLink, type LinkDecision } from "@/lib/links";
-import { READER_SCRIPT, readReaderMessage } from "@/lib/reader-script";
+import { fromReader, READER_SCRIPT, readReaderMessage } from "@/lib/reader-script";
 import { color } from "./theme";
 
 export type LessonPageProps = {
@@ -22,7 +22,7 @@ export function LessonPage({ url, title, onLeave, onPage, onSound, onFailed }: L
   const view = useRef<WebView<object>>(null);
 
   function onMessage(raw: string, from: string) {
-    if (!from.startsWith(`${WEB_URL}/`)) return;
+    if (!fromReader(from, WEB_URL)) return;
     const message = readReaderMessage(raw);
     if (!message) return;
     if (message.type === "sound") return onSound();
