@@ -26,6 +26,13 @@ computer's own network address.
 In a browser, the live audio server does not answer requests from `localhost`. Set
 `EXPO_PUBLIC_NARRATION_URL` to a local copy to hear audio there. Phones do not have this limit.
 
+## Android test file
+
+The `Mobile app` workflow checks the app on every pull request that changes it, builds an Android file
+(`edorax-android-test` on the run's page, kept for 14 days) and opens it once on an emulator. The file is signed
+with the public debug key, so it is for testers only: a store build needs its own key, and a phone with the test
+file must remove it before installing the store one.
+
 ## Where things are
 
 | Folder | What |
@@ -43,11 +50,11 @@ In a browser, the live audio server does not answer requests from `localhost`. S
   delete them in it. A course that is not open just says so.
 - **Email and password only.** Google sign-in on iPhone also needs "Sign in with Apple". Someone who joined
   with Google sets a password from the sign-in screen.
-- **One session.** The app keeps its session token in the phone's secure storage. Opening a lesson asks the
-  API for a one-time code (`POST /auth/web-handoff`), which signs the reader in to that same session, so
-  signing out ends both. Without that route on the server, the app falls back to the cookie that signing in
-  left behind. Puzzles and calls use that fallback until the route accepts
-  their addresses. The page then says whose account it is on, and the app stops if it is not the same one.
+- **One session.** The app keeps its session token in the phone's secure storage. Opening a lesson,
+  puzzle, interview or tutor asks the API for a one-time code (`POST /auth/web-handoff`), which signs the page
+  in to that same session, so signing out ends both. If the server refuses the address, the app falls back to
+  the cookie that signing in left behind. The page then says whose account it is on, and the app stops if it is
+  not the same one.
 - **One alert email per sign-in.** The reader looks like a new browser to the server, so the first lesson
   after signing in sends the learner one "new sign-in" email.
 - **Each web page is held to its own kind.** `src/lib/links.ts` decides every link: in a lesson, a lesson stays, a course opens
