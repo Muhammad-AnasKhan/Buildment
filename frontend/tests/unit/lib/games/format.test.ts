@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockText, dayText, placeText, resultText, shiftDay, untilText } from "@/lib/games/format";
+import { clockText, dayText, isDay, placeText, resultText, shiftDay, untilText } from "@/lib/games/format";
 
 describe("puzzle page text", () => {
   it("writes times, places and days", () => {
@@ -7,6 +7,11 @@ describe("puzzle page text", () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 112].map(placeText)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "112th"]);
     expect(dayText("2026-12-27")).toBe("Sun 27 Dec");
     expect(shiftDay("2026-12-31", 1)).toBe("2027-01-01");
+  });
+
+  it("knows a real day from any other text in a link", () => {
+    expect(["2026-12-27", "2028-02-29"].every(isDay)).toBe(true);
+    expect(["", "abc", "2026-02-30", "2026-13-01", "2026-1-1", "2026-12-27T00:00"].some(isDay)).toBe(false);
   });
 
   it("counts down to the next puzzle and stops at zero", () => {

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AreaPage } from "@/components/areas/area-page";
 import { GameRoom } from "@/components/games/game-room";
 import { serverApiFetch, serverApiFetchOrNotFound } from "@/lib/api-server";
+import { isDay } from "@/lib/games/format";
 import { SITE_SHARE_IMAGE } from "@/lib/site";
 import type { GamePracticeView, GameView } from "@/shared/api/games";
 import { GAMES, isGameId } from "@/shared/games/catalog";
@@ -26,9 +27,10 @@ export default async function GamePage({ params, searchParams }: Props) {
   const { game } = await params;
   if (!isGameId(game)) notFound();
   const { day } = await searchParams;
+  if (day !== undefined && (typeof day !== "string" || !isDay(day))) notFound();
 
   const view = await serverApiFetch<GameView>(`/api/v1/games/${game}`);
-  const practiceDay = typeof day === "string" ? day : view.access === "signed-in" ? null : view.practiceDay;
+  const practiceDay = day ?? (view.access === "signed-in" ? null : view.practiceDay);
   const practice = practiceDay ? await serverApiFetchOrNotFound<GamePracticeView>(`/api/v1/games/${game}/practice/${encodeURIComponent(practiceDay)}`) : null;
   const signInHref = view.access === "unverified" ? "/verify-email" : `/login?redirectTo=${encodeURIComponent(`/puzzles/${game}`)}`;
 

@@ -27,6 +27,11 @@ export function dayText(day: string): string {
   return DAY.format(new Date(`${day}T00:00:00Z`)).replace(",", "");
 }
 
+/** True for a real calendar day such as "2026-12-27". A day in a link can be anything. */
+export function isDay(text: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text)) && new Date(text).toISOString().startsWith(text);
+}
+
 /** The day before or after a puzzle day. */
 export function shiftDay(day: string, by: number): string {
   const date = new Date(`${day}T00:00:00Z`);
