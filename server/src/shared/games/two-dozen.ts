@@ -21,6 +21,11 @@ export interface TwoDozenStep {
   right: number;
 }
 
+/** What the board sends when four numbers have become one. */
+export interface TwoDozenAnswer {
+  steps: TwoDozenStep[];
+}
+
 export interface TwoDozenTile {
   id: number;
   value: Fraction;

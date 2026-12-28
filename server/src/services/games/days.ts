@@ -1,3 +1,4 @@
+import { PRACTICE_DAYS } from "../../shared/games/catalog.js";
 import { dateToDayKey, dayKeyToDate, shiftDayKey } from "../../shared/lib/local-date.js";
 
 // One puzzle day for the whole world: midnight to midnight UTC (5 AM in Pakistan). A local midnight
@@ -9,8 +10,6 @@ const MINUTE_MS = 60_000;
 export const FINISH_MINUTES = 30;
 /** Settling waits a little longer, so an answer sent at the last moment is stored first. */
 const SETTLE_MINUTES = FINISH_MINUTES + 1;
-/** How far back old puzzles can be practised. */
-export const PRACTICE_DAYS = 30;
 
 export function puzzleDay(now: Date): string {
   return dateToDayKey(now);

@@ -4,6 +4,9 @@
 export const GAME_IDS = ["two-dozen"] as const;
 export type GameId = (typeof GAME_IDS)[number];
 
+/** How far back old puzzles can be practised. */
+export const PRACTICE_DAYS = 30;
+
 export interface GameInfo {
   id: GameId;
   name: string;

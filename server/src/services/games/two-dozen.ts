@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MATH_SIGNS, combine, fraction, isWhole, type Fraction } from "../../shared/games/fraction.js";
-import { TWO_DOZEN_COUNT, TWO_DOZEN_TARGET, checkTwoDozen, type PuzzleLevel, type TwoDozenPuzzle } from "../../shared/games/two-dozen.js";
+import { TWO_DOZEN_COUNT, TWO_DOZEN_TARGET, checkTwoDozen, type PuzzleLevel, type TwoDozenAnswer, type TwoDozenPuzzle } from "../../shared/games/two-dozen.js";
 import { dayKeyToDate } from "../../shared/lib/local-date.js";
 import type { PuzzleGame } from "./game.js";
 
@@ -67,7 +67,7 @@ export function levelForDay(day: string): PuzzleLevel {
   return LEVEL_BY_WEEKDAY[dayKeyToDate(day).getUTCDay()]!;
 }
 
-const answerSchema = z.object({
+const answerSchema: z.ZodType<TwoDozenAnswer> = z.object({
   steps: z
     .array(
       z.object({
