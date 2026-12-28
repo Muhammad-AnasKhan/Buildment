@@ -17,6 +17,12 @@ export function nextPlace(course: Pick<DashboardCourse, "href" | "slug">, origin
   return placeFor(course.href, origin) ?? { kind: "course", course: course.slug };
 }
 
+/** "Docker in Practice: Run It, Build It" is a name and the words that explain it. */
+export function splitTitle(title: string): { name: string; rest: string | null } {
+  const at = title.indexOf(": ");
+  return at > 0 ? { name: title.slice(0, at), rest: title.slice(at + 2) } : { name: title, rest: null };
+}
+
 export function stateLabel(course: Pick<DashboardCourse, "state" | "chaptersCompleted" | "chaptersTotal">): string {
   if (course.state === "COMPLETED") return "Finished";
   if (course.state === "NOT_STARTED") return course.chaptersTotal > 0 ? `${course.chaptersTotal} chapters` : "Not started";

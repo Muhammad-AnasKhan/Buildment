@@ -1,3 +1,4 @@
+import { splitTitle } from "../src/lib/courses";
 import { describe, expect, it } from "vitest";
 import type { DashboardCourse } from "../src/lib/api-types";
 import { continueCourse, nextPlace, openCourses, stateLabel } from "../src/lib/courses";
@@ -34,4 +35,9 @@ describe("my courses", () => {
     expect(stateLabel(course("a", "COMPLETED"))).toBe("Finished");
     expect(stateLabel(course("a", "NOT_STARTED"))).toBe("9 chapters");
   });
+});
+
+it("tells a course's name from the words that explain it", () => {
+  expect(splitTitle("Docker in Practice: Run It, Build It")).toEqual({ name: "Docker in Practice", rest: "Run It, Build It" });
+  expect(splitTitle("Communication & Articulating Ideas")).toEqual({ name: "Communication & Articulating Ideas", rest: null });
 });
