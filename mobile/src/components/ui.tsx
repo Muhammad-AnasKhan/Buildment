@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type PressableProps, type TextProps } from "react-native";
-import { Dot } from "./dot";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextProps, type ViewStyle } from "react-native";
+import { LiveDot } from "./dot";
+import { Icon, type IconName } from "./icon";
+import { Fill, Press } from "./motion";
 import { color, font, gutter, radius, touch } from "./theme";
 
 type Tone = "display" | "heading" | "section" | "title" | "body" | "label" | "small";
@@ -14,28 +16,27 @@ export function Button({
   kind = "primary",
   busy,
   disabled,
+  icon,
+  lines,
   style,
   ...props
-}: Omit<PressableProps, "children" | "style"> & { label: string; kind?: "primary" | "quiet" | "danger"; busy?: boolean; style?: object }) {
+}: Omit<PressableProps, "children" | "style"> & { label: string; kind?: "primary" | "quiet" | "danger"; busy?: boolean; icon?: IconName; lines?: number; style?: StyleProp<ViewStyle> }) {
   return (
-    <Pressable
-      {...props}
-      role="button"
-      aria-busy={busy}
-      disabled={disabled || busy}
-      style={({ pressed }) => [styles.button, buttonLook[kind], pressed && buttonPressed[kind], disabled && !busy && styles.disabled, style]}
-    >
+    <Press {...props} role="button" aria-busy={busy} disabled={disabled || busy} outer={style} style={[styles.button, buttonLook[kind], disabled && !busy && styles.disabled]}>
       {busy ? <ActivityIndicator color={buttonText[kind].color} /> : null}
-      <Text style={[styles.buttonText, buttonText[kind]]}>{label}</Text>
-    </Pressable>
+      {icon ? <Icon name={icon} size={20} color={buttonText[kind].color} /> : null}
+      <Text numberOfLines={lines} style={[styles.buttonText, buttonText[kind]]}>
+        {label}
+      </Text>
+    </Press>
   );
 }
 
 export function ProgressBar({ percent, label }: { percent: number; label: string }) {
   const value = Math.max(0, Math.min(100, Math.round(percent)));
   return (
-    <View role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} style={styles.track}>
-      <View style={[styles.fill, { width: `${value}%` }]} />
+    <View role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
+      <Fill percent={value} ground={color.cobaltSoft} fill={color.cobalt} />
     </View>
   );
 }
@@ -50,21 +51,41 @@ export function Notice({ children, tone = "plain" }: { children: ReactNode; tone
   );
 }
 
-/** A titled part of a page, with an optional link at the end of its title. */
-export function Section({ title, link, onLink, children }: { title: string; link?: string; onLink?: () => void; children: ReactNode }) {
+/** A page that shows what the phone last saw, because the newest answer did not come. */
+export function Stale({ error, onRetry }: { error: string | null; onRetry: () => void }) {
+  if (!error) return null;
+  return (
+    <View role="alert" style={styles.stale}>
+      <Icon name="cloud-offline-outline" size={20} color={color.muted} />
+      <T tone="small" style={styles.staleWords}>
+        Could not refresh. This is what you last saw.
+      </T>
+      <Link label="Try again" onPress={onRetry} />
+    </View>
+  );
+}
+
+/** Words to tap, for what matters less than a button. */
+export function Link({ label, quiet, ...props }: Omit<PressableProps, "children" | "style"> & { label: string; quiet?: boolean }) {
+  return (
+    <Pressable role="button" hitSlop={14} {...props} style={({ pressed }) => pressed && { opacity: 0.5 }}>
+      <T tone="label" style={{ color: quiet ? color.muted : color.cobalt }}>
+        {label}
+      </T>
+    </Pressable>
+  );
+}
+
+/** A titled part of a page, with an optional link or a few words at the end of its title. */
+export function Section({ title, note, link, onLink, children }: { title: string; note?: string; link?: string; onLink?: () => void; children: ReactNode }) {
   return (
     <View style={styles.sectionBox}>
       <View style={styles.sectionHead}>
         <T tone="section" role="heading" style={styles.shrink}>
           {title}
         </T>
-        {link ? (
-          <Pressable role="link" onPress={onLink} hitSlop={12} style={({ pressed }) => pressed && { opacity: 0.6 }}>
-            <T tone="label" style={{ color: color.cobalt }}>
-              {link}
-            </T>
-          </Pressable>
-        ) : null}
+        {note ? <T tone="small">{note}</T> : null}
+        {link ? <Link role="link" label={link} onPress={onLink} /> : null}
       </View>
       {children}
     </View>
@@ -94,7 +115,7 @@ export function Row({ front, title, text, end, last, ...props }: Omit<PressableP
 export function Empty({ title, text, action, busy, mood = "happy" }: { title: string; text?: string; action?: ReactNode; busy?: boolean; mood?: "happy" | "wave" | "sleep" }) {
   return (
     <View style={styles.empty}>
-      {busy ? <ActivityIndicator size="large" color={color.cobalt} aria-label={title} /> : <Dot mood={mood} />}
+      {busy ? <ActivityIndicator size="large" color={color.cobalt} aria-label={title} /> : <LiveDot mood={mood} />}
       <T tone="title" style={styles.centered}>
         {title}
       </T>
@@ -109,11 +130,6 @@ const buttonLook = StyleSheet.create({
   quiet: { backgroundColor: color.card, borderColor: color.line },
   danger: { backgroundColor: color.card, borderColor: color.danger },
 });
-const buttonPressed = StyleSheet.create({
-  primary: { backgroundColor: color.cobaltPressed },
-  quiet: { backgroundColor: color.cobaltSoft },
-  danger: { backgroundColor: color.dangerSoft },
-});
 const buttonText = { primary: { color: "#FFFFFF" }, quiet: { color: color.cobalt }, danger: { color: color.danger } };
 
 const styles = StyleSheet.create({
@@ -127,8 +143,8 @@ const styles = StyleSheet.create({
   button: { minHeight: touch, borderRadius: radius, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 11, flexDirection: "row", gap: 10, alignItems: "center", justifyContent: "center" },
   buttonText: { fontFamily: font.bold, fontSize: 16, lineHeight: 22, textAlign: "center", flexShrink: 1 },
   disabled: { opacity: 0.5 },
-  track: { height: 6, borderRadius: 3, backgroundColor: color.cobaltSoft, overflow: "hidden" },
-  fill: { height: 6, borderRadius: 3, backgroundColor: color.cobalt },
+  stale: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 },
+  staleWords: { flex: 1 },
   notice: { borderRadius: radius, borderWidth: 1, borderColor: color.line, backgroundColor: color.card, padding: 14 },
   noticeError: { borderColor: color.danger, backgroundColor: color.dangerSoft },
   empty: { alignItems: "center", justifyContent: "center", gap: 12, padding: 28, flexGrow: 1 },

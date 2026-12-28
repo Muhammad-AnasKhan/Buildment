@@ -1,7 +1,6 @@
 // Edorax on a phone: cobalt on paper, ink for text, marker yellow only for small highlights.
 export const color = {
   cobalt: "#2434E0",
-  cobaltPressed: "#1B28B4",
   cobaltSoft: "#E8EBFF",
   cobaltLight: "#7A8BFF",
   ink: "#0A0F2C",
@@ -10,6 +9,10 @@ export const color = {
   marker: "#FFC933",
   muted: "#46507A",
   line: "#DCE0F2",
+  /** The part of a cable that is not live yet. */
+  wire: "#C3CAEA",
+  /** The empty part of a bar on ink. */
+  track: "#2A3157",
   /** Quieter text on ink. */
   onInk: "#AAB3DE",
   danger: "#B3261E",
