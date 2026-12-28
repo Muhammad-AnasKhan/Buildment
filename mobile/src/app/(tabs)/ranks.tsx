@@ -1,0 +1,239 @@
+import { useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Screen } from "@/components/screen";
+import { color, font, gutter, touch } from "@/components/theme";
+import { Button, Empty, Notice, ProgressBar, Rows, Section, T } from "@/components/ui";
+import type { BoardCategory, BoardEntry, Gamification, League } from "@/lib/api-types";
+import { place, tierName } from "@/lib/progress";
+import { api } from "@/state/session";
+import { useLoad } from "@/state/use-load";
+
+const BOARDS: readonly { id: BoardCategory; label: string }[] = [
+  { id: "weekly_xp", label: "This week" },
+  { id: "all_time_xp", label: "All time" },
+  { id: "streak", label: "Streaks" },
+];
+
+export default function RanksScreen() {
+  const [category, setCategory] = useState<BoardCategory>("weekly_xp");
+  const { data, error, busy, reload } = useLoad(async () => {
+    const [you, board] = await Promise.all([api.gamification(), api.leaderboard(category)]);
+    return { you, board };
+  }, category);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function change(next: Parameters<typeof api.setGamification>[0]) {
+    setSaving(true);
+    setProblem(null);
+    try {
+      await api.setGamification(next);
+      await reload();
+    } catch (reason) {
+      setProblem(reason instanceof Error ? reason.message : "That did not save. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (data?.you.hidden) {
+    return (
+      <Screen inTabs>
+        <T tone="display">Ranks</T>
+        {problem ? <Notice tone="error">{problem}</Notice> : null}
+        <Empty title="Ranks are hidden" text="You chose to hide levels and leaderboards." mood="sleep" action={<Button label="Show them" busy={saving} onPress={() => void change({ hidden: false })} />} />
+      </Screen>
+    );
+  }
+
+  const board = data?.board;
+  return (
+    <Screen inTabs onRefresh={reload} refreshing={busy && data !== null}>
+      <T tone="display">Ranks</T>
+      {error && data ? <Notice tone="error">{error}</Notice> : null}
+      {problem ? <Notice tone="error">{problem}</Notice> : null}
+
+      <View role="tablist" aria-label="Leaderboard" style={styles.tabs}>
+        {BOARDS.map(({ id, label }) => (
+          <Pressable key={id} role="tab" aria-selected={id === category} onPress={() => setCategory(id)} style={[styles.tab, id === category && styles.tabOn]}>
+            <T tone="label" style={id === category ? styles.tabOnText : { color: color.muted }}>
+              {label}
+            </T>
+          </Pressable>
+        ))}
+      </View>
+
+      {!data ? (
+        error ? (
+          <Empty title="Could not load the ranks" text={error} mood="sleep" action={<Button label="Try again" onPress={reload} busy={busy} />} />
+        ) : (
+          <Empty title="Loading the ranks" busy />
+        )
+      ) : board?.status === "ready" ? (
+        <>
+          {board.league ? <LeagueCard league={board.league} score={board.you.score} /> : null}
+          <Board entries={board.entries} unit={board.metricLabel} zone={board.league && category === "weekly_xp" ? board.league.promotionZone : 0} up={board.league?.nextTier ?? null} />
+          {board.league ? null : (
+            <T tone="small">
+              You are {place(board.you.rank)} of {board.groupSize}.
+            </T>
+          )}
+        </>
+      ) : board?.status === "opt_in_required" ? (
+        <Empty
+          title="Join the leaderboard"
+          text="Others see your first name, your last initial and your score. You can leave any time."
+          mood="wave"
+          action={<Button label="Join" busy={saving} onPress={() => void change({ leaderboardOptIn: true })} />}
+        />
+      ) : (
+        <Empty title="No leaderboard for you yet" text={board?.status === "unavailable" && board.reason === "organization_disabled" ? "Your organisation has switched it off." : "Start a course to get a place on it."} mood="sleep" />
+      )}
+
+      {data ? <Growth you={data.you} /> : null}
+      {board?.status === "ready" ? (
+        <Pressable role="button" disabled={saving} onPress={() => void change({ leaderboardOptIn: false })} style={styles.leave}>
+          <T tone="label" style={{ color: color.muted }}>
+            Leave the leaderboard
+          </T>
+        </Pressable>
+      ) : null}
+    </Screen>
+  );
+}
+
+/** The learner's league this week: the one dark panel on the page. */
+function LeagueCard({ league, score }: { league: League; score: number }) {
+  const next = league.nextTier ? tierName(league.nextTier) : null;
+  return (
+    <View style={styles.league}>
+      <View style={styles.leagueTop}>
+        <View style={styles.grow}>
+          <T tone="display" style={styles.white}>
+            {tierName(league.tier)} league
+          </T>
+          <T style={styles.soft}>{league.groupSize} people this week</T>
+        </View>
+        <T style={styles.bigPlace} aria-label={`You are ${place(league.rank)}`}>
+          {place(league.rank)}
+        </T>
+      </View>
+      {next ? (
+        <>
+          <View role="progressbar" aria-label={`${score} of ${league.goal} XP`} aria-valuemin={0} aria-valuemax={league.goal} aria-valuenow={Math.min(score, league.goal)} style={styles.goal}>
+            <View style={[styles.goalFill, { width: `${Math.min(100, league.goal > 0 ? (score / league.goal) * 100 : 100)}%` }]} />
+          </View>
+          <T tone="small" style={styles.soft}>
+            {league.goalMet ? `You reached ${league.goal} XP, so you move up to ${next} on Monday.` : `Earn ${league.goal} XP or finish in the top ${league.promotionZone} to move up to ${next}. You have ${score}.`}
+          </T>
+        </>
+      ) : (
+        <T tone="small" style={styles.soft}>
+          This is the top league.
+        </T>
+      )}
+    </View>
+  );
+}
+
+function Board({ entries, unit, zone, up }: { entries: readonly BoardEntry[]; unit: string; zone: number; up: string | null }) {
+  return (
+    <Rows>
+      {entries.map((entry, index) => {
+        const lastUp = up !== null && entry.rank <= zone && (entries[index + 1]?.rank ?? 0) > zone;
+        return (
+          <View key={`${entry.rank}-${entry.name}-${index}`}>
+            <View style={[styles.entry, index > 0 && styles.divided, entry.isYou && styles.you]}>
+              <T tone="label" style={styles.rank}>
+                {entry.rank}
+              </T>
+              <View aria-hidden style={[styles.initial, entry.rank <= 3 && { backgroundColor: color.marker }]}>
+                <T tone="label">{entry.name.charAt(0).toUpperCase()}</T>
+              </View>
+              <T tone="label" style={[styles.grow, entry.isYou && { fontFamily: font.bold }]} numberOfLines={1}>
+                {entry.isYou ? "You" : entry.name}
+              </T>
+              <T tone="label" style={{ color: color.muted }}>
+                {entry.score.toLocaleString()} {unit}
+              </T>
+            </View>
+            {lastUp ? (
+              <T tone="small" style={styles.zone}>
+                Everyone above this line moves up to {tierName(up)}
+              </T>
+            ) : null}
+          </View>
+        );
+      })}
+    </Rows>
+  );
+}
+
+/** Level and career stay for good, unlike the weekly board. */
+function Growth({ you }: { you: Gamification }) {
+  const { level, career, xp } = you;
+  if (!level && !career) return null;
+  const need = career?.requiredForNext;
+  return (
+    <Section title="Yours to keep">
+      {level ? (
+        <View style={styles.growth}>
+          <View style={styles.between}>
+            <T tone="title">Level {level.level}</T>
+            {xp ? <T tone="small">{xp.total.toLocaleString()} XP</T> : null}
+          </View>
+          <ProgressBar percent={level.percent} label={`Level ${level.level}, ${Math.round(level.percent)}% of the way to the next`} />
+          <T tone="small">
+            {level.toNext} XP to level {level.level + 1}
+          </T>
+        </View>
+      ) : null}
+      {career ? (
+        <View style={styles.growth}>
+          <View style={styles.between}>
+            <T tone="title">{career.title}</T>
+            <T tone="small">
+              Career step {career.tierIndex} of {career.totalTiers}
+            </T>
+          </View>
+          <View role="img" aria-label={`Step ${career.tierIndex} of ${career.totalTiers}`} style={styles.steps}>
+            {Array.from({ length: career.totalTiers }, (_, index) => (
+              <View key={index} style={[styles.step, index < career.tierIndex && { backgroundColor: color.cobalt }]} />
+            ))}
+          </View>
+          <T tone="small">
+            {career.nextTitle && need
+              ? `${career.nextTitle} is next: finish ${need.courses} ${need.courses === 1 ? "course" : "courses"} in total, with an average of ${need.minScore}% or more.`
+              : "You reached the top of the ladder."}
+          </T>
+        </View>
+      ) : null}
+    </Section>
+  );
+}
+
+const styles = StyleSheet.create({
+  grow: { flex: 1 },
+  tabs: { flexDirection: "row", marginHorizontal: -gutter, paddingHorizontal: gutter - 12, borderBottomWidth: 1, borderBottomColor: color.line, marginTop: -12 },
+  tab: { minHeight: touch, paddingHorizontal: 12, justifyContent: "center", borderBottomWidth: 3, borderBottomColor: "transparent", marginBottom: -1 },
+  tabOn: { borderBottomColor: color.cobalt },
+  tabOnText: { color: color.ink, fontFamily: font.bold },
+  league: { marginHorizontal: -gutter, marginTop: -28, padding: gutter, paddingVertical: 24, gap: 12, backgroundColor: color.ink },
+  leagueTop: { flexDirection: "row", alignItems: "center", gap: 16 },
+  white: { color: "#FFFFFF" },
+  soft: { color: color.onInk },
+  bigPlace: { fontFamily: font.heading, fontSize: 40, lineHeight: 50, color: color.marker },
+  goal: { height: 8, borderRadius: 4, backgroundColor: "#2A3157", overflow: "hidden" },
+  goalFill: { height: 8, borderRadius: 4, backgroundColor: color.marker },
+  entry: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingHorizontal: gutter },
+  divided: { borderTopWidth: 1, borderTopColor: color.line },
+  you: { backgroundColor: color.cobaltSoft },
+  rank: { width: 28, textAlign: "right", fontVariant: ["tabular-nums"] },
+  initial: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: color.line },
+  zone: { paddingHorizontal: gutter, paddingVertical: 8, backgroundColor: color.paper, borderTopWidth: 1, borderTopColor: color.line },
+  growth: { gap: 8 },
+  leave: { minHeight: touch, justifyContent: "center", alignItems: "center" },
+  between: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
+  steps: { flexDirection: "row", gap: 4 },
+  step: { flex: 1, height: 8, backgroundColor: color.line },
+});

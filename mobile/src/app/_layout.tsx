@@ -35,7 +35,7 @@ export default function RootLayout() {
         screenOptions={{
           headerStyle: { backgroundColor: color.paper },
           headerShadowVisible: false,
-          headerTintColor: color.cobalt,
+          headerTintColor: color.ink,
           headerTitleStyle: { fontFamily: font.bold, color: color.ink },
           headerBackButtonDisplayMode: "minimal",
           contentStyle: { backgroundColor: color.paper },
@@ -43,10 +43,12 @@ export default function RootLayout() {
       >
         <Stack.Protected guard={status === "signed-in"}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Edorax" }} />
-          <Stack.Screen name="course/[slug]/index" options={{ title: "Course" }} />
-          <Stack.Screen name="course/[slug]/listen" options={{ title: "Listen" }} />
+          <Stack.Screen name="course/[slug]/index" options={{ title: "" }} />
+          <Stack.Screen name="course/[slug]/listen" options={{ title: "" }} />
+          <Stack.Screen name="highlights" options={{ title: "Highlights" }} />
+          <Stack.Screen name="activity" options={{ title: "" }} />
           <Stack.Screen name="lesson/[course]/[chapter]" options={{ headerShown: false, title: "Lesson" }} />
-          <Stack.Screen name="player" options={{ presentation: "modal", title: "Now playing" }} />
+          <Stack.Screen name="player" options={{ presentation: "modal", title: "Now playing", headerStyle: { backgroundColor: color.ink }, headerTintColor: "#FFFFFF", headerTitleStyle: { fontFamily: font.bold, color: "#FFFFFF" }, contentStyle: { backgroundColor: color.ink } }} />
         </Stack.Protected>
         <Stack.Protected guard={status === "signed-out"}>
           <Stack.Screen name="sign-in" options={{ headerShown: false, title: "Sign in" }} />

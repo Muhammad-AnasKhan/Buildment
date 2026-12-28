@@ -8,7 +8,6 @@ const icon = (on: IconName, off: IconName) =>
     return <Icon name={focused ? on : off} size={24} color={focused ? color.cobalt : color.muted} />;
   };
 
-// Games get their own tab here once they are ready.
 export default function TabsLayout() {
   const { bottom } = useSafeAreaInsets();
   return (
@@ -22,7 +21,9 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Learn", tabBarIcon: icon("book", "book-outline") }} />
+      <Tabs.Screen name="practice" options={{ title: "Practice", tabBarIcon: icon("extension-puzzle", "extension-puzzle-outline") }} />
       <Tabs.Screen name="listen" options={{ title: "Listen", tabBarIcon: icon("headset", "headset-outline") }} />
+      <Tabs.Screen name="ranks" options={{ title: "Ranks", tabBarIcon: icon("trophy", "trophy-outline") }} />
       <Tabs.Screen name="profile" options={{ title: "You", tabBarIcon: icon("person", "person-outline") }} />
     </Tabs>
   );
