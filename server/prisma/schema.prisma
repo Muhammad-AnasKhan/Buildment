@@ -443,15 +443,17 @@ model AiCredential {
   lastUsedAt DateTime?
 }
 
-/// One run of an AI_INTERVIEW block. The transcript and feedback are the
-/// learner's own words plus the interviewer's questions; the rubric lives only
-/// in Block.config and is never copied here.
+/// A block interview or a standalone track attempt. PostgreSQL snapshots timing only for tracks.
 model AiInterviewSession {
   id         String            @id @default(cuid())
   userId     String
   user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  blockId    String
-  block      Block             @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  blockId    String?
+  block      Block?            @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  trackId    String?
+  track      InterviewTrack?   @relation(fields: [trackId], references: [id], onDelete: Restrict)
+  configuredDurationSeconds Int?
+  configuredInactivitySeconds Int?
   status     AiInterviewStatus @default(ACTIVE)
   /// Resume or project text the learner pasted, when the block asks for it.
   context    String?           @db.Text
@@ -470,6 +472,8 @@ model AiInterviewSession {
   finishedAt DateTime?
 
   @@index([userId, blockId, status])
+  @@index([userId, trackId, status, createdAt])
+  @@index([trackId])
   @@index([blockId])
 }
 
@@ -2972,6 +2976,47 @@ model Kudos {
   @@index([enrollmentId])
 }
 
+model InterviewTrack {
+  id                 String   @id @default(cuid())
+  slug               String   @unique
+  name               String
+  description        String
+  questionGuidance   String
+  evaluationGuidance String
+  rubricVersion      Int      @default(1)
+  weakBelow          Int      @default(60)
+  isActive           Boolean  @default(true)
+  sortOrder          Int
+  durationSeconds    Int?
+  sessions           AiInterviewSession[]
+  topics             InterviewTopic[]
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+model InterviewTopic {
+  id        String         @id @default(cuid())
+  trackId   String
+  track     InterviewTrack @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  slug      String
+  name      String
+  criteria  String[]
+  weight    Int
+  sortOrder Int
+
+  @@unique([trackId, slug])
+  @@index([trackId, sortOrder])
+}
+
+model InterviewSettings {
+  id                       String   @id @default("default")
+  defaultDurationSeconds   Int      @default(1500)
+  inactivityTimeoutSeconds Int      @default(60)
+  updatedAt                DateTime @default(now()) @updatedAt
+}
+  
 /// One daily puzzle of one game (shared/games/catalog.ts), the same for everybody. Made at random by
 /// the server on the first request of the day and kept, so nobody can work out tomorrow's puzzle.
 model GameDay {

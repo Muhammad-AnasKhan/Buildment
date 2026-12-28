@@ -454,3 +454,11 @@ projection and must be covered by a test that fails if a `correct`, `rubric`, `s
 `TrustedDevice` (`userId`, `tokenHash`, `userAgent`, `createdAt`, `lastUsedAt`) is unique per user and
 token hash. Password reset and device sign-in codes are hashed rows in `VerificationToken`, under the
 `password-reset:` and `device-code:` identifier prefixes.
+
+## Interview catalog
+
+InterviewTrack owns ordered InterviewTopic rows. Track slugs are unique globally and topic slugs within a track. The versioned rubric combines evaluation guidance, topic criteria and percentage weights totaling 100. Scores below the track's weakBelow threshold flag a topic for review. The public catalog should omit private evaluation fields.
+
+## Interview timing
+
+InterviewSettings holds one default row with a 1,500-second duration and 60-second inactivity window. InterviewTrack.durationSeconds overrides duration when set. The PostgreSQL interview_timing function resolves both values for active tracks. A trigger sets immutable configuredDurationSeconds and configuredInactivitySeconds when AiInterviewSession is inserted with a trackId. Each session belongs to exactly one block or track. Existing block sessions keep null timing fields.

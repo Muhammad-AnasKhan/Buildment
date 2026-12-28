@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { seedInterviewTracks } from "./interview-tracks.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client.js";
 import { SEED_COURSE, SEED_USERS } from "../src/shared/lib/seed-data.js";
@@ -9,6 +10,7 @@ const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
+  await seedInterviewTracks(prisma);
   const mentorSeed = SEED_USERS.find((u) => u.role === "MENTOR");
   const menteeSeeds = SEED_USERS.filter((u) => u.role === "MENTEE");
   if (!mentorSeed) throw new Error("SEED_USERS must include exactly one MENTOR");

@@ -24,6 +24,7 @@
     "db:studio": "prisma studio",
     "db:seed:showcase": "tsx scripts/seed-demo-showcase.ts",
     "db:seed:integration": "tsx scripts/seed-integration-demo.ts",
+    "db:seed:interview-tracks": "tsx scripts/seed-interview-tracks.ts",
     "db:pull-production": "tsx scripts/pull-production-db.ts",
     "db:save-production-backup": "tsx scripts/pull-production-db.ts --save-backup",
     "db:restore-production-backup": "tsx scripts/pull-production-db.ts --restore-backup",
