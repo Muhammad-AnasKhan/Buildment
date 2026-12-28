@@ -2,10 +2,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { Fragment } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { Cover } from "@/components/cover";
 import { Icon } from "@/components/icon";
 import { Screen } from "@/components/screen";
-import { color, radius, touch } from "@/components/theme";
-import { Button, Empty, T } from "@/components/ui";
+import { color, font, gutter, touch } from "@/components/theme";
+import { Button, Empty, Rows, T } from "@/components/ui";
 import { clock, listenLength, readListenState, resumeAt, resumeTarget } from "@/lib/listening";
 import { listenKey } from "@/lib/player-store";
 import { bookFor } from "@/state/books";
@@ -19,8 +20,9 @@ export default function ListenToCourseScreen() {
   const userId = now.status === "signed-in" ? now.user.id : "";
   const playing = usePlayer();
   const { data, error, busy, reload } = useLoad(async () => {
-    const book = await bookFor(await api.course(slug));
-    return { book, saved: readListenState(await AsyncStorage.getItem(listenKey(userId, slug)).catch(() => null)) };
+    const overview = await api.course(slug);
+    const book = await bookFor(overview);
+    return { book, cover: overview.course.coverUrl, saved: readListenState(await AsyncStorage.getItem(listenKey(userId, slug)).catch(() => null)) };
   }, `${userId}/${slug}`);
 
   if (!data) {
@@ -30,7 +32,7 @@ export default function ListenToCourseScreen() {
       </Screen>
     );
   }
-  const { book, saved } = data;
+  const { book, cover, saved } = data;
   if (book.tracks.length === 0) {
     return (
       <Screen>
@@ -44,17 +46,20 @@ export default function ListenToCourseScreen() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: "Listen" }} />
+      <Stack.Screen options={{ title: "" }} />
       <View style={styles.head}>
-        <T tone="heading">{book.title}</T>
-        <T tone="small">
-          {book.tracks.length} chapters, {listenLength(total)}
-        </T>
+        <Cover url={cover} slug={slug} ratio={1} style={styles.cover} />
+        <View style={styles.words}>
+          <T tone="heading">{book.title}</T>
+          <T tone="small">
+            {book.tracks.length} chapters, {listenLength(total)}
+          </T>
+        </View>
       </View>
       {active ? null : (
         <Button label={saved ? `Resume: ${book.tracks[target.index]!.title}` : "Start listening"} onPress={() => void player.open(userId, book)} />
       )}
-      <View style={styles.box}>
+      <Rows>
         {book.tracks.map((track, index) => {
           const state = saved?.tracks[track.chapter];
           const on = track.chapter === active;
@@ -63,7 +68,7 @@ export default function ListenToCourseScreen() {
           return (
             <Fragment key={track.chapter}>
               {opensModule ? (
-                <T tone="small" role="heading" style={[styles.module, index > 0 && styles.divided]}>
+                <T tone="label" role="heading" style={[styles.module, index > 0 && styles.divided]}>
                   {track.module}
                 </T>
               ) : null}
@@ -82,17 +87,18 @@ export default function ListenToCourseScreen() {
             </Fragment>
           );
         })}
-      </View>
+      </Rows>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { gap: 6 },
+  head: { flexDirection: "row", alignItems: "center", gap: 16 },
+  cover: { width: 112 },
+  words: { flex: 1, gap: 6 },
   grow: { flex: 1 },
-  box: { backgroundColor: color.card, borderColor: color.line, borderWidth: 1, borderRadius: radius, overflow: "hidden" },
-  track: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: touch + 12, paddingHorizontal: 16, paddingVertical: 10 },
-  module: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 },
+  track: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: touch + 12, paddingHorizontal: gutter, paddingVertical: 10 },
+  module: { paddingHorizontal: gutter, paddingTop: 18, paddingBottom: 10, fontFamily: font.bold, backgroundColor: color.paper },
   divided: { borderTopWidth: 1, borderTopColor: color.line },
   on: { backgroundColor: color.cobaltSoft },
 });

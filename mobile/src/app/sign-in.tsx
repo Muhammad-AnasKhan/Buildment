@@ -56,11 +56,13 @@ export default function SignInScreen() {
       <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.column}>
+            <Wordmark height={30} />
             <View style={styles.brand}>
-              <Wordmark height={40} />
-              <Dot mood="wave" size={88} />
+              <Dot mood="wave" size={104} />
+              <T tone="display" style={styles.hello}>
+                {onCode ? "Enter your code" : "Pick up where you left off"}
+              </T>
             </View>
-            <T tone="heading">{onCode ? "Enter your code" : "Sign in"}</T>
             {expired && !onCode ? <Notice>You were signed out. Sign in again to carry on.</Notice> : null}
 
             {onCode ? (
@@ -133,8 +135,9 @@ function Field({ label, ref, ...props }: TextInputProps & { label: string; ref?:
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.paper },
   content: { flexGrow: 1, alignItems: "center", padding: 24 },
-  column: { width: "100%", maxWidth: 420, gap: 16 },
-  brand: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 24, marginBottom: 16 },
+  column: { width: "100%", maxWidth: 420, gap: 16, flexGrow: 1, justifyContent: "center" },
+  brand: { gap: 12, marginTop: 28, marginBottom: 12 },
+  hello: { fontSize: 30, lineHeight: 39 },
   field: { gap: 6 },
   input: { minHeight: touch, borderRadius: radius, borderWidth: 1, borderColor: color.line, backgroundColor: color.card, paddingHorizontal: 14, fontFamily: font.body, fontSize: 17, color: color.ink },
   inputFocused: { borderColor: color.cobalt, outlineColor: color.cobalt },

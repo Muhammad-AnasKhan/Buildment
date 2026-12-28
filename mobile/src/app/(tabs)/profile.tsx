@@ -1,42 +1,61 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
+import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { Dot } from "@/components/dot";
+import { Icon } from "@/components/icon";
 import { Screen } from "@/components/screen";
-import { color, radius, touch } from "@/components/theme";
-import { Button, Notice, T } from "@/components/ui";
+import { color, font, gutter, radius, touch } from "@/components/theme";
+import { Notice, Row, Rows, Section, T } from "@/components/ui";
 import { WEB_URL } from "@/lib/config";
 import { hourLabel, readReminder, REMINDER_HOURS, REMINDER_OFF, type Reminder } from "@/lib/reminder";
 import { clearDailyReminder, remindersWork, setDailyReminder } from "@/state/reminders";
-import { session, useSession } from "@/state/session";
+import { api, session, useSession } from "@/state/session";
+import { useLoad } from "@/state/use-load";
 
+const go = <Icon name="chevron-forward" size={18} color={color.muted} />;
 const open = (path: string) => void WebBrowser.openBrowserAsync(`${WEB_URL}${path}`);
 
 export default function ProfileScreen() {
   const now = useSession();
   const [leaving, setLeaving] = useState(false);
+  const { data } = useLoad(api.dashboard, "you");
   if (now.status !== "signed-in") return null;
 
   return (
     <Screen inTabs>
-      <T tone="heading">You</T>
-      <View style={styles.card}>
-        {now.user.name ? <T tone="title">{now.user.name}</T> : null}
-        <T style={{ color: color.muted }}>{now.user.email}</T>
+      <View style={styles.who}>
+        <Dot size={72} />
+        <View style={styles.grow}>
+          <T tone="heading">{now.user.name || "You"}</T>
+          <T tone="small">{now.user.email}</T>
+        </View>
       </View>
+
+      {data ? (
+        <View style={styles.numbers}>
+          <Stat value={data.habit.streakCount} words={data.habit.streakCount === 1 ? "day in a row" : "days in a row"} />
+          <Stat value={data.overview.chaptersCompleted} words={data.overview.chaptersCompleted === 1 ? "chapter done" : "chapters done"} />
+          {!data.gamification.hidden && data.gamification.level ? <Stat value={data.gamification.level.level} words="level" /> : null}
+        </View>
+      ) : null}
+
+      <Rows>
+        <Row title="Highlights and notes" text="Everything you marked in a lesson" front={<Icon name="bookmark" size={22} color={color.cobalt} />} end={go} last onPress={() => router.push("/highlights")} />
+      </Rows>
 
       {remindersWork ? <DailyReminder /> : null}
 
-      <View style={styles.card}>
-        <Row label="Privacy" onPress={() => open("/legal/privacy")} />
-        <Row label="Terms" onPress={() => open("/legal/terms")} />
-      </View>
-
-      <Button
-        label="Sign out"
-        kind="danger"
-        busy={leaving}
+      <Rows>
+        <Row title="Privacy" end={go} onPress={() => open("/legal/privacy")} />
+        <Row title="Terms" end={go} onPress={() => open("/legal/terms")} />
+      <Row
+        role="button"
+        title={leaving ? "Signing out" : "Sign out"}
+        disabled={leaving}
+        last
         onPress={() => {
           setLeaving(true);
           // The next person on this phone should not get this learner's reminder.
@@ -44,10 +63,20 @@ export default function ProfileScreen() {
           void session.signOut();
         }}
       />
+      </Rows>
       <T tone="small" style={styles.version}>
         Edorax {Constants.expoConfig?.version}
       </T>
     </Screen>
+  );
+}
+
+function Stat({ value, words }: { value: number; words: string }) {
+  return (
+    <View style={styles.grow}>
+      <T style={styles.number}>{value}</T>
+      <T tone="small">{words}</T>
+    </View>
   );
 }
 
@@ -79,11 +108,10 @@ function DailyReminder() {
   }
 
   return (
-    <View style={styles.card}>
+    <Section title="Daily reminder">
       <View style={styles.row}>
         <View style={styles.grow}>
-          <T tone="label">Daily reminder</T>
-          <T tone="small">One a day, at the time you pick.</T>
+          <T style={{ color: color.muted }}>One a day, at the time you pick.</T>
         </View>
         <Switch accessibilityLabel="Daily reminder" value={reminder.on} onValueChange={(on) => void change({ ...reminder, on })} trackColor={{ true: color.cobalt, false: color.line }} thumbColor="#FFFFFF" />
       </View>
@@ -102,27 +130,18 @@ function DailyReminder() {
         </View>
       ) : null}
       {problem ? <Notice tone="error">{problem}</Notice> : null}
-    </View>
-  );
-}
-
-function Row({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable role="link" onPress={onPress} style={styles.link}>
-      <T tone="label" style={{ color: color.cobalt }}>
-        {label}
-      </T>
-    </Pressable>
+    </Section>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: color.card, borderColor: color.line, borderWidth: 1, borderRadius: radius, padding: 16, gap: 12 },
+  who: { flexDirection: "row", alignItems: "center", gap: 16 },
+  numbers: { flexDirection: "row", gap: 12, marginHorizontal: -gutter, paddingHorizontal: gutter, paddingVertical: 18, backgroundColor: color.cobaltSoft },
+  number: { fontFamily: font.heading, fontSize: 28, lineHeight: 36 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   grow: { flex: 1 },
   hours: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   hour: { minHeight: touch, minWidth: 68, alignItems: "center", justifyContent: "center", borderRadius: radius, borderWidth: 1, borderColor: color.line },
   hourOn: { backgroundColor: color.cobalt, borderColor: color.cobalt },
-  link: { minHeight: touch, justifyContent: "center" },
   version: { textAlign: "center" },
 });

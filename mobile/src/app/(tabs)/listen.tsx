@@ -1,8 +1,7 @@
 import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Icon } from "@/components/icon";
+import { Cover } from "@/components/cover";
 import { Screen } from "@/components/screen";
-import { color, radius } from "@/components/theme";
 import { Button, Empty, Notice, T } from "@/components/ui";
 import { openCourses } from "@/lib/courses";
 import { hasAudio } from "@/state/books";
@@ -20,7 +19,7 @@ export default function ListenScreen() {
 
   return (
     <Screen inTabs onRefresh={reload} refreshing={busy && data !== null}>
-      <T tone="heading">Listen</T>
+      <T tone="display">Listen</T>
       {error && data ? <Notice tone="error">{error}</Notice> : null}
       {!data ? (
         error ? (
@@ -37,13 +36,10 @@ export default function ListenScreen() {
               key={course.id}
               role="link"
               onPress={() => router.push({ pathname: "/course/[slug]/listen", params: { slug: course.slug } })}
-              style={({ pressed }) => [styles.row, pressed && { backgroundColor: color.cobaltSoft }]}
+              style={({ pressed }) => [styles.book, pressed && { opacity: 0.7 }]}
             >
-              <Icon name="headset" size={24} color={color.cobalt} />
-              <T tone="label" style={styles.grow}>
-                {course.title}
-              </T>
-              <Icon name="chevron-forward" size={20} color={color.muted} />
+              <Cover url={course.coverUrl} slug={course.slug} ratio={1} />
+              <T tone="label">{course.title}</T>
             </Pressable>
           ))}
         </View>
@@ -53,7 +49,6 @@ export default function ListenScreen() {
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 12 },
-  row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 64, padding: 16, backgroundColor: color.card, borderColor: color.line, borderWidth: 1, borderRadius: radius },
-  grow: { flex: 1 },
+  list: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 24 },
+  book: { width: "47.5%", gap: 8 },
 });

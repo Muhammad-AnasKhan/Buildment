@@ -1,48 +1,71 @@
 import { router } from "expo-router";
-import { useState } from "react";
+import { StatusBar } from "expo-status-bar";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Dot } from "@/components/dot";
+import { Cover } from "@/components/cover";
 import { Icon, type IconName } from "@/components/icon";
-import { color, pageWidth, radius } from "@/components/theme";
+import { color, gutter, pageWidth, touch } from "@/components/theme";
 import { Button, Empty, Notice, T } from "@/components/ui";
 import { clock, SKIP_BACK, SKIP_FORWARD } from "@/lib/listening";
 import { hrefFor } from "@/lib/open";
 import { player, usePlayer } from "@/state/player";
+import { api } from "@/state/session";
 
 export default function PlayerScreen() {
   const { book, index, position, duration, playing, waiting, error, speed } = usePlayer();
   const track = book?.tracks[index];
+  const course = book?.course;
+  const [cover, setCover] = useState<string | null>(null);
+  useEffect(() => {
+    let here = true;
+    if (course) void api.course(course).then((found) => here && setCover(found.course.coverUrl), () => undefined);
+    return () => void (here = false);
+  }, [course]);
   if (!book || !track) {
-    return <Empty title="Nothing is playing" mood="sleep" action={<Button label="Close" onPress={() => router.back()} />} />;
+    return (
+      <View style={{ flex: 1, backgroundColor: color.paper }}>
+        <Empty title="Nothing is playing" mood="sleep" action={<Button label="Close" onPress={() => router.back()} />} />
+      </View>
+    );
   }
   return (
     <SafeAreaView style={styles.page} edges={["left", "right", "bottom"]}>
+      <StatusBar style="light" />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.column}>
-          <View style={styles.art}>
-            <Dot size={148} mood={playing ? "wave" : "happy"} />
-          </View>
+          <Cover url={cover} slug={book.course} ratio={4 / 3} style={styles.art} />
           <View style={styles.words}>
-            <T tone="small">
-              {book.title}, {index + 1} of {book.tracks.length}
+            <T tone="heading" style={styles.white}>
+              {track.title}
             </T>
-            <T tone="heading">{track.title}</T>
+            <T style={styles.soft}>{book.title}</T>
           </View>
           {error ? <Notice tone="error">This chapter could not be played. Check your connection, then press play.</Notice> : null}
           <Scrubber position={position} duration={duration} />
           <View style={styles.controls}>
             <IconButton icon="play-skip-back" label="Previous chapter" disabled={index === 0} onPress={() => player.jump(index - 1)} />
             <SkipButton seconds={SKIP_BACK} back onPress={player.back} />
-            <Pressable role="button" aria-label={playing || waiting ? "Pause" : "Play"} onPress={() => player.toggle()} style={({ pressed }) => [styles.play, pressed && { backgroundColor: color.cobaltPressed }]}>
-              {waiting ? <ActivityIndicator size="large" color="#FFFFFF" /> : <Icon name={playing ? "pause" : "play"} size={38} color="#FFFFFF" />}
+            <Pressable role="button" aria-label={playing || waiting ? "Pause" : "Play"} onPress={() => player.toggle()} style={({ pressed }) => [styles.play, pressed && { opacity: 0.8 }]}>
+              {waiting ? <ActivityIndicator size="large" color={color.ink} /> : <Icon name={playing ? "pause" : "play"} size={38} color={color.ink} />}
             </Pressable>
             <SkipButton seconds={SKIP_FORWARD} onPress={player.forward} />
             <IconButton icon="play-skip-forward" label="Next chapter" disabled={index === book.tracks.length - 1} onPress={() => player.jump(index + 1)} />
           </View>
           <View style={styles.row}>
-            <Button style={styles.grow} kind="quiet" label={`Speed ${speed}x`} aria-label={`Speed ${speed} times. Tap to change.`} onPress={player.changeSpeed} />
-            <Button style={styles.grow} kind="quiet" label="Read it" onPress={() => router.dismissTo(hrefFor({ kind: "lesson", course: book.course, chapter: track.chapter }))} />
+            <Pressable role="button" aria-label={`Speed ${speed} times. Tap to change.`} onPress={player.changeSpeed} style={styles.small}>
+              <T tone="label" style={styles.white}>
+                {speed}x speed
+              </T>
+            </Pressable>
+            <T tone="small" style={styles.soft}>
+              {index + 1} of {book.tracks.length}
+            </T>
+            <Pressable role="link" onPress={() => router.dismissTo(hrefFor({ kind: "lesson", course: book.course, chapter: track.chapter }))} style={styles.small}>
+              <T tone="label" style={styles.white}>
+                Read it
+              </T>
+            </Pressable>
           </View>
         </View>
       </ScrollView>
@@ -86,8 +109,12 @@ function Scrubber({ position, duration }: { position: number; duration: number }
         <View style={[styles.knob, { left: Math.max(0, part * width - 9) }]} pointerEvents="none" />
       </View>
       <View style={styles.times}>
-        <T tone="small">{clock(shown)}</T>
-        <T tone="small">{clock(duration)}</T>
+        <T tone="small" style={styles.soft}>
+          {clock(shown)}
+        </T>
+        <T tone="small" style={styles.soft}>
+          {clock(duration)}
+        </T>
       </View>
     </View>
   );
@@ -96,7 +123,7 @@ function Scrubber({ position, duration }: { position: number; duration: number }
 function IconButton({ icon, label, disabled, onPress }: { icon: IconName; label: string; disabled?: boolean; onPress: () => void }) {
   return (
     <Pressable role="button" aria-label={label} disabled={disabled} onPress={onPress} style={[styles.icon, disabled && { opacity: 0.35 }]}>
-      <Icon name={icon} size={26} color={color.ink} />
+      <Icon name={icon} size={26} color="#FFFFFF" />
     </Pressable>
   );
 }
@@ -104,8 +131,8 @@ function IconButton({ icon, label, disabled, onPress }: { icon: IconName; label:
 function SkipButton({ seconds, back, onPress }: { seconds: number; back?: boolean; onPress: () => void }) {
   return (
     <Pressable role="button" aria-label={back ? `Back ${seconds} seconds` : `Forward ${seconds} seconds`} onPress={onPress} style={styles.icon}>
-      <Icon name={back ? "play-back" : "play-forward"} size={22} color={color.ink} />
-      <T tone="small" style={{ color: color.ink }}>
+      <Icon name={back ? "play-back" : "play-forward"} size={22} color="#FFFFFF" />
+      <T tone="small" style={styles.white}>
         {seconds}s
       </T>
     </Pressable>
@@ -113,20 +140,22 @@ function SkipButton({ seconds, back, onPress }: { seconds: number; back?: boolea
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: color.paper },
-  content: { flexGrow: 1, alignItems: "center", padding: 24 },
+  page: { flex: 1, backgroundColor: color.ink },
+  content: { flexGrow: 1, alignItems: "center", padding: gutter, paddingTop: 0 },
   column: { width: "100%", maxWidth: pageWidth, gap: 24 },
-  art: { alignItems: "center", justifyContent: "center", backgroundColor: color.cobaltSoft, borderRadius: radius, paddingVertical: 36 },
+  art: { marginHorizontal: -gutter },
+  white: { color: "#FFFFFF" },
+  soft: { color: color.onInk },
   words: { gap: 6 },
   scrub: { gap: 2 },
   touchArea: { height: 48, justifyContent: "center" },
-  line: { height: 6, borderRadius: 3, backgroundColor: color.line, overflow: "hidden" },
-  heard: { height: 6, backgroundColor: color.cobalt },
-  knob: { position: "absolute", width: 18, height: 18, borderRadius: 9, backgroundColor: color.cobalt },
+  line: { height: 6, borderRadius: 3, backgroundColor: "#2A3157", overflow: "hidden" },
+  heard: { height: 6, backgroundColor: color.marker },
+  knob: { position: "absolute", width: 18, height: 18, borderRadius: 9, backgroundColor: color.marker },
   times: { flexDirection: "row", justifyContent: "space-between" },
   controls: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   icon: { width: 52, height: 56, alignItems: "center", justifyContent: "center" },
-  play: { width: 80, height: 80, borderRadius: 40, alignItems: "center", justifyContent: "center", backgroundColor: color.cobalt },
-  row: { flexDirection: "row", gap: 12 },
-  grow: { flex: 1 },
+  play: { width: 80, height: 80, borderRadius: 40, alignItems: "center", justifyContent: "center", backgroundColor: color.marker },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  small: { minHeight: touch, minWidth: 96, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#3A4270" },
 });
