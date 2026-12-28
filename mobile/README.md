@@ -36,15 +36,17 @@ In a browser, the live audio server does not answer requests from `localhost`. S
 
 ## Decisions
 
-- **No sign-up, prices or "buy" links in the app.** Apple and Google do not allow a link to pay on a
-  website from an app like this, and an app that creates accounts must also delete them in the app. A
-  course that is not open just says so.
+- **No sign-up, prices or "buy" links in the app.** Google Play does not allow this kind of app to
+  link to a purchase, Apple does not outside the US, and an app that creates accounts must also let people
+  delete them in it. A course that is not open just says so.
 - **Email and password only.** Google sign-in on iPhone also needs "Sign in with Apple". Someone who joined
   with Google sets a password from the sign-in screen.
 - **One session.** The app keeps its session token in the phone's secure storage. Opening a lesson asks the
   API for a one-time code (`POST /auth/web-handoff`), which signs the reader in to that same session, so
   signing out ends both. Without that route on the server, the app falls back to the cookie that signing in
-  left behind.
+  left behind. The live server does not have the route yet.
+- **One alert email per sign-in.** The reader looks like a new browser to the server, so the first lesson
+  after signing in sends the learner one "new sign-in" email.
 - **The reader is held to lessons.** `src/lib/links.ts` decides every link: a lesson stays, a course opens
   the native page, an outside site opens in the browser, and checkout, catalog and admin pages do not open.
   `src/lib/reader-script.ts` runs inside the page, because the website changes pages without loading them.
@@ -61,8 +63,9 @@ Labs, instructor and admin tools, sign-up, buying, offline lessons, offline audi
 A browser cannot show these, so check them on a phone before any release:
 
 1. A lesson opens signed in, the website's audio card is hidden, and the back arrow returns to the course.
-2. A lesson video plays, also full screen, and pauses the app's audio.
-3. Audio keeps playing with the screen locked, with controls on the lock screen. This needs a real build:
+2. The emailed sign-in code, and "Forgot or never set a password".
+3. A lesson video plays, also full screen, and pauses the app's audio.
+4. Audio keeps playing with the screen locked, with controls on the lock screen. This needs a real build:
    Expo Go cannot do it.
-4. The daily reminder arrives at the chosen hour.
-5. Text at the phone's largest size, and VoiceOver or TalkBack.
+5. The daily reminder arrives at the chosen hour.
+6. Text at the phone's largest size, and VoiceOver or TalkBack.
