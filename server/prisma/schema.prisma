@@ -3015,6 +3015,7 @@ model InterviewSettings {
   defaultDurationSeconds   Int      @default(1500)
   inactivityTimeoutSeconds Int      @default(60)
   updatedAt                DateTime @default(now()) @updatedAt
+}
   
 /// One daily puzzle of one game (shared/games/catalog.ts), the same for everybody. Made at random by
 /// the server on the first request of the day and kept, so nobody can work out tomorrow's puzzle.
