@@ -28,7 +28,7 @@ describe("remembering the place", () => {
       s.pass(1);
       s.report({ currentTime: second });
     }
-    expect(s.storage.set.mock.calls.length).toBeLessThanOrEqual(3);
+    expect(s.storage.set.mock.calls.filter(([key]) => key === listenKey("u1", "net")).length).toBeLessThanOrEqual(3);
     expect(s.place()).toMatchObject({ chapter: "a", tracks: { a: { d: 300 } } });
     expect(s.place()!.tracks.a!.p).toBeGreaterThanOrEqual(5);
   });
@@ -242,6 +242,23 @@ describe("the sleep timer", () => {
     expect(s.player.get()).toMatchObject({ index: 0, sleep: null });
   });
 
+  // The lock screen's play button goes past the app: only the report tells of it.
+  it.each(["the play button", "another chapter", "the lock screen"])("does not stop sound started again after the time ran out, from %s", async (from) => {
+    await s.player.open("u1", book);
+    s.report({ currentTime: 0 });
+    s.player.changeSleep();
+    s.player.toggle();
+    s.report({ currentTime: 0, playing: false });
+    s.pass(20 * 60);
+    s.sound.pause.mockClear();
+    if (from === "the play button") s.player.toggle();
+    if (from === "another chapter") s.player.jump(1);
+    s.report({ currentTime: 0 });
+    s.report({ currentTime: 1 });
+    expect(s.sound.pause).not.toHaveBeenCalled();
+    expect(s.player.get()).toMatchObject({ playing: true, sleep: null });
+  });
+
   it("turns off after the last choice, and when the player closes", async () => {
     await s.player.open("u1", book);
     for (let press = 0; press < 5; press++) s.player.changeSleep();
@@ -249,5 +266,30 @@ describe("the sleep timer", () => {
     s.player.changeSleep();
     s.player.close();
     expect(s.player.get().sleep).toBeNull();
+  });
+});
+
+describe("what was heard last", () => {
+  const last = () => JSON.parse(s.box.get("edorax.heard.u1") ?? "null");
+
+  it("is kept with the place, for a card that offers to carry on", async () => {
+    await s.player.open("u1", book);
+    s.report({ currentTime: 0 });
+    s.report({ currentTime: 41 });
+    s.player.toggle();
+    expect(last()).toEqual({ course: "net", courseTitle: "Networking", coverUrl: null, title: "Title a", position: 41, duration: 300 });
+  });
+
+  it("is the next chapter once one ends, and nothing after the last", async () => {
+    await s.player.open("u1", book, "b");
+    s.report({ currentTime: 0 });
+    s.player.changeSleep();
+    while (s.player.get().sleep?.choice !== "chapter") s.player.changeSleep();
+    s.report({ currentTime: 300, playing: false, didJustFinish: true });
+    expect(last()).toMatchObject({ title: "Title c", position: 0 });
+    s.player.jump(2);
+    s.report({ currentTime: 0 });
+    s.report({ currentTime: 300, playing: false, didJustFinish: true });
+    expect(last()).toBeNull();
   });
 });

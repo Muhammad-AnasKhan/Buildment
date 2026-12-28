@@ -7,7 +7,7 @@ import type { Book } from "@/lib/player-store";
 import type { CourseOverview, DashboardCourse } from "@/lib/api-types";
 import { downloads } from "./downloads";
 import { player } from "./player";
-import { api } from "./session";
+import { api, session } from "./session";
 
 // A course's recordings are listed in a public file next to them. A course without one has no audio.
 
@@ -59,8 +59,18 @@ export async function hasAudio(course: string): Promise<boolean> {
 }
 
 export async function bookFor(overview: CourseOverview): Promise<Book> {
-  const { slug, title } = overview.course;
+  const { slug, title, coverUrl } = overview.course;
   const listed = audioList(slug).then((manifest) => tracksFor({ manifest, baseUrl: NARRATION_URL, course: slug, modules: overview.syllabus?.modules ?? [], variant: overview.track?.variantSlug }));
   const { data: tracks } = await orSaved(listed, () => downloads.tracks(slug));
-  return { course: slug, title, tracks };
+  return { course: slug, title, coverUrl, tracks };
+}
+
+/** Plays a course from where the learner stopped. False when there is nothing to play. */
+export async function playCourse(slug: string): Promise<boolean> {
+  const now = session.get();
+  if (now.status !== "signed-in") return false;
+  const book = await bookFor((await courseFor(slug)).data);
+  if (book.tracks.length === 0) return false;
+  await player.open(now.user.id, book);
+  return true;
 }

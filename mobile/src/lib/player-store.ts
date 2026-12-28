@@ -1,9 +1,9 @@
-import { nextSleep, nextSpeed, readListenState, resumeAt, resumeTarget, savePosition, SKIP_BACK, SKIP_FORWARD, SPEEDS, type ListenState, type Sleep, type Track } from "./listening";
+import { lastHeard, nextSleep, nextSpeed, readListenState, resumeAt, resumeTarget, savePosition, SKIP_BACK, SKIP_FORWARD, SPEEDS, type ListenState, type Sleep, type Track } from "./listening";
 
 // The listen-along player without its screen or its sound: which chapter plays, from where, and what is
 // remembered. The sound itself comes in as `Sound`, so all of this is tested without a phone.
 
-export type Book = { course: string; title: string; tracks: Track[] };
+export type Book = { course: string; title: string; coverUrl?: string | null; tracks: Track[] };
 
 export type SoundStatus = { currentTime: number; duration: number; playing: boolean; isLoaded: boolean; isBuffering: boolean; didJustFinish: boolean; error?: unknown };
 
@@ -43,6 +43,7 @@ const SEEK_EVERY = 0.4;
 /** Seconds a sound may take to start before "not playing" is believed. */
 const START_WITHIN = 10;
 
+export const lastHeardKey = (userId: string) => `edorax.heard.${userId}`;
 export const listenKey = (userId: string, course: string) => `edorax.listen.${userId}.${course}`;
 
 export function createPlayerStore({ sound, storage, now = Date.now }: { sound: Sound; storage: Storage; now?: () => number }) {
@@ -70,12 +71,18 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
     lastSave = now();
     saved = savePosition(saved, current.chapter, position, state.duration, now());
     void storage.set(listenKey(userId, state.book.course), JSON.stringify(saved)).catch(() => undefined);
+    void storage.set(lastHeardKey(userId), JSON.stringify(lastHeard(state.book, state.index, position, state.duration))).catch(() => undefined);
   }
 
   /** A player reports "not playing" for a moment between being asked and the first sound. */
   function play() {
     begun = { from: settling?.target ?? state.position, until: now() + START_WITHIN * 1000 };
     sound.play();
+  }
+
+  /** A sleep timer that ran out while nothing played has done its job: sound started after that is wanted. */
+  function dropOldTimer() {
+    if (state.sleep?.until && now() >= state.sleep.until && !state.playing && !state.waiting) set({ sleep: null });
   }
 
   function start(index: number, at: number) {
@@ -111,6 +118,7 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
 
   sound.onStatus((status) => {
     if (!state.book) return;
+    dropOldTimer();
     if (status.error) {
       settling = null;
       begun = null;
@@ -177,6 +185,7 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
       userId = forUser;
       const chosen = chapter ? book.tracks.findIndex((item) => item.chapter === chapter) : -1;
       const target = chosen >= 0 ? { index: chosen, at: resumeAt(saved?.tracks[book.tracks[chosen]!.chapter]) } : resumeTarget(book.tracks, saved);
+      dropOldTimer();
       set({ book });
       start(target.index, target.at);
     },
@@ -189,6 +198,7 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
         save();
         return set({ playing: false, waiting: false });
       }
+      dropOldTimer();
       if (state.error || state.position >= state.duration - 1) return restart();
       set({ waiting: true });
       if (settling) settling.play = true;
@@ -202,6 +212,7 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
     jump(index: number) {
       const next = state.book?.tracks[index];
       if (!next) return;
+      dropOldTimer();
       save();
       start(index, resumeAt(saved?.tracks[next.chapter]));
     },
