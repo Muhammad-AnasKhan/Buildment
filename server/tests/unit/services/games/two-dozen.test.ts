@@ -2,18 +2,11 @@ import { describe, expect, it } from "vitest";
 import { combine, fraction, fractionText, isWhole } from "../../../../src/shared/games/fraction.js";
 import { checkTwoDozen, replaySteps, type TwoDozenStep } from "../../../../src/shared/games/two-dozen.js";
 import { shiftDayKey } from "../../../../src/shared/lib/local-date.js";
-import { countWays, everyHand, levelForDay, solvableHands, twoDozen } from "../../../../src/services/games/two-dozen.js";
+import { levelForDay } from "../../../../src/services/games/level.js";
+import { countWays, everyHand, solvableHands, twoDozen } from "../../../../src/services/games/two-dozen.js";
+import { seeded } from "./seeded.js";
 
 const step = (left: number, sign: TwoDozenStep["sign"], right: number): TwoDozenStep => ({ left, sign, right });
-
-/** A repeatable stand-in for the server's random numbers. */
-function seeded(seed: number) {
-  let state = seed;
-  return (max: number) => {
-    state = (state * 1103515245 + 12345) % 2147483648;
-    return Math.floor((state / 2147483648) * max);
-  };
-}
 
 /** A second solver written a different way: it splits the numbers into two groups, never merging in pairs. */
 function reachable(numbers: number[]): Set<string> {

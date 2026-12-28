@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { MATH_SIGNS, combine, fraction, isWhole, type Fraction } from "../../shared/games/fraction.js";
-import { TWO_DOZEN_COUNT, TWO_DOZEN_TARGET, checkTwoDozen, type PuzzleLevel, type TwoDozenAnswer, type TwoDozenPuzzle } from "../../shared/games/two-dozen.js";
-import { dayKeyToDate } from "../../shared/lib/local-date.js";
+import type { PuzzleLevel } from "../../shared/games/level.js";
+import { TWO_DOZEN_COUNT, TWO_DOZEN_TARGET, checkTwoDozen, type TwoDozenAnswer, type TwoDozenPuzzle } from "../../shared/games/two-dozen.js";
 import type { PuzzleGame } from "./game.js";
+import { levelForDay } from "./level.js";
+import { shuffled } from "./random.js";
 
 // Two Dozen: the solver that proves a hand works, and the maker that picks one for the day.
 
@@ -60,13 +62,6 @@ export function solvableHands(): Record<PuzzleLevel, number[][]> {
   return handsByLevel;
 }
 
-// Easy at the start of the week, hard at the weekend. Index 0 is Sunday.
-const LEVEL_BY_WEEKDAY: readonly PuzzleLevel[] = ["hard", "easy", "easy", "medium", "medium", "medium", "hard"];
-
-export function levelForDay(day: string): PuzzleLevel {
-  return LEVEL_BY_WEEKDAY[dayKeyToDate(day).getUTCDay()]!;
-}
-
 const answerSchema: z.ZodType<TwoDozenAnswer> = z.object({
   steps: z
     .array(
@@ -89,12 +84,7 @@ export const twoDozen: PuzzleGame<TwoDozenPuzzle> = {
     const pool = fresh.length > 0 ? fresh : hands;
     const hand = pool[random(pool.length)]!;
     // Shuffled for show; the key is the sorted hand, so the same numbers in another order still count as a repeat.
-    const numbers = [...hand];
-    for (let i = numbers.length - 1; i > 0; i -= 1) {
-      const j = random(i + 1);
-      [numbers[i], numbers[j]] = [numbers[j]!, numbers[i]!];
-    }
-    return { puzzle: { numbers, level }, key: hand.join("-") };
+    return { puzzle: { numbers: shuffled(hand, random), level }, key: hand.join("-") };
   },
   check(puzzle, answer) {
     const parsed = answerSchema.safeParse(answer);
