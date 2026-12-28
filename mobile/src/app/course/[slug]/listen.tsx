@@ -4,13 +4,16 @@ import { Fragment } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Cover } from "@/components/cover";
 import { DownloadBox } from "@/components/download-box";
+import { ListGhost } from "@/components/ghosts";
 import { Icon } from "@/components/icon";
 import { Screen } from "@/components/screen";
 import { color, font, gutter, touch } from "@/components/theme";
 import { Button, Empty, Notice, Rows, T } from "@/components/ui";
+import { splitTitle } from "@/lib/courses";
 import { clock, listenLength, readListenState, resumeAt, resumeTarget } from "@/lib/listening";
 import { listenKey } from "@/lib/player-store";
 import { bookFor, courseFor } from "@/state/books";
+import { feel } from "@/state/feel";
 import { player, usePlayer } from "@/state/player";
 import { useSession } from "@/state/session";
 import { useLoad } from "@/state/use-load";
@@ -20,20 +23,17 @@ export default function ListenToCourseScreen() {
   const now = useSession();
   const userId = now.status === "signed-in" ? now.user.id : "";
   const playing = usePlayer();
-  const { data, error, busy, reload } = useLoad(async () => {
+  const { data, error, busy, fresh, reload } = useLoad(async () => {
     const { data: overview, offline } = await courseFor(slug);
     const book = await bookFor(overview);
     return { book, overview, offline, saved: readListenState(await AsyncStorage.getItem(listenKey(userId, slug)).catch(() => null)) };
-  }, `${userId}/${slug}`);
+  }, `listen.${slug}`);
 
   if (!data) {
-    return (
-      <Screen>
-        {error ? <Empty title="Could not load the audio" text={error} mood="sleep" action={<Button label="Try again" onPress={reload} busy={busy} />} /> : <Empty title="Loading the audio" busy />}
-      </Screen>
-    );
+    return <Screen>{error ? <Empty title="Could not load the audio" text={error} mood="sleep" action={<Button label="Try again" onPress={reload} busy={busy} />} /> : <ListGhost label="Loading the audio" count={7} />}</Screen>;
   }
-  const { book, overview, offline, saved } = data;
+  const { book, overview, saved } = data;
+  const offline = error !== null || (fresh && data.offline);
   if (book.tracks.length === 0) {
     return (
       <Screen>
@@ -41,27 +41,30 @@ export default function ListenToCourseScreen() {
       </Screen>
     );
   }
+  const play = (chapter?: string) => {
+    feel.press();
+    void player.open(userId, book, chapter);
+  };
   const total = book.tracks.reduce((sum, track) => sum + track.minutes, 0);
   const target = resumeTarget(book.tracks, saved);
   const active = playing.book?.course === slug ? playing.book.tracks[playing.index]?.chapter : null;
 
   return (
-    <Screen>
+    <Screen foot={active ? undefined : <Button lines={1} icon="play" label={saved ? `Resume: ${book.tracks[target.index]!.title}` : "Start listening"} onPress={() => play()} />}>
       <Stack.Screen options={{ title: "" }} />
       <View style={styles.head}>
         <Cover url={overview.course.coverUrl} slug={slug} ratio={1} style={styles.cover} />
         <View style={styles.words}>
-          <T tone="heading">{book.title}</T>
+          <T tone="heading">{splitTitle(book.title).name}</T>
           <T tone="small">
             {book.tracks.length} chapters, {listenLength(total)}
           </T>
         </View>
       </View>
-      {active ? null : (
-        <Button label={saved ? `Resume: ${book.tracks[target.index]!.title}` : "Start listening"} onPress={() => void player.open(userId, book)} />
-      )}
       {offline ? <Notice>No connection to Edorax. Chapters on your phone still play.</Notice> : null}
-      <DownloadBox overview={overview} offline={offline || error !== null} />
+      <Rows>
+        <DownloadBox overview={overview} offline={offline} />
+      </Rows>
       <Rows>
         {book.tracks.map((track, index) => {
           const state = saved?.tracks[track.chapter];
@@ -78,10 +81,10 @@ export default function ListenToCourseScreen() {
               <Pressable
                 role="button"
                 aria-label={`Play ${track.title}`}
-                onPress={() => void player.open(userId, book, track.chapter)}
+                onPress={() => play(track.chapter)}
                 style={({ pressed }) => [styles.track, styles.divided, on && styles.on, pressed && { backgroundColor: color.cobaltSoft }]}
               >
-                <Icon name={on ? "volume-high" : state?.done ? "checkmark-circle" : "play-circle-outline"} size={24} color={state?.done && !on ? color.ok : color.cobalt} />
+                <Icon name={on ? "volume-high" : state?.done ? "checkmark-circle" : "play-circle-outline"} size={24} color={color.cobalt} />
                 <View style={styles.grow}>
                   <T tone="label">{track.title}</T>
                   <T tone="small">{on ? (playing.playing || playing.waiting ? "Playing now" : "Paused") : from > 0 ? `${listenLength(track.minutes)}, stopped at ${clock(from)}` : listenLength(track.minutes)}</T>
