@@ -65,11 +65,21 @@ file must remove it before installing the store one.
   levels on the website sees none here.
 - **Listening position is saved on the phone, per learner.** The website does the same per browser, so the
   two do not share a position yet.
+- **A course can be kept on the phone.** One tap saves the audio first, then the lesson text. The rules are in
+  `src/lib/downloads.ts`: a cut-off download keeps what arrived and carries on from there, one course downloads at a
+  time, and a recording only gets its name once all of it is there. The app has to stay open while it downloads.
+- **Saved lessons are text, and hold no answers.** The website's reader needs the internet, so `src/lib/lesson-text.ts`
+  shows a saved lesson as a plain page without scripts. Quizzes, videos, diagrams and labs become a line saying they
+  need the internet, and anything that could hold an answer is cut out before the file is written.
+- **Reading or listening offline does not mark a lesson as done.** The app says so. Finishing a lesson still needs the
+  website's reader.
+- **Downloads belong to one learner.** Signing out deletes them, and so does losing access to the course.
 - **The reminder is set on the phone.** No push service is involved.
 
 ## Not in the first version
 
-Labs, instructor and admin tools, sign-up, buying, offline lessons, offline audio, dark mode.
+Labs, instructor and admin tools, sign-up, buying, quizzes and progress without internet, downloads that go on
+while the app is closed, dark mode.
 
 ## What needs a real phone
 
@@ -84,4 +94,7 @@ A browser cannot show these, so check them on a phone before any release:
 6. A puzzle opens signed in, can be solved, and shows as solved in Practice.
 7. A tutor or interview call hears the learner and can be heard. The microphone needs its own permission.
 8. Marking a sentence in a lesson, then finding it under Highlights.
-9. Text at the phone's largest size, and VoiceOver or TalkBack.
+9. In airplane mode, a downloaded course opens, its audio plays (also with the screen locked) and its text reads well.
+10. Switching the connection off halfway through a download, then "Carry on".
+11. Signing out gives the storage back.
+12. Text at the phone's largest size, and VoiceOver or TalkBack.

@@ -14,6 +14,7 @@ import type { DashboardCourse } from "@/lib/api-types";
 import { WEB_URL } from "@/lib/config";
 import { continueCourse, nextPlace, openCourses, stateLabel } from "@/lib/courses";
 import { hrefFor } from "@/lib/open";
+import { checkSaved } from "@/state/books";
 import { api } from "@/state/session";
 import { useLoad } from "@/state/use-load";
 
@@ -24,6 +25,7 @@ async function today() {
     api.games().then(({ games }) => games, () => []),
     api.highlights().catch(() => []),
   ]);
+  checkSaved(dashboard.courses);
   return { ...dashboard, games, highlight: highlights[0] ?? null };
 }
 

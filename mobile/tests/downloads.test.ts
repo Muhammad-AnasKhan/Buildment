@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ApiError, OFFLINE } from "../src/lib/api";
 import type { CourseOverview } from "../src/lib/api-types";
-import { createDownloads, newSince, orSaved, planFor, size, TEXT_BYTES, type Disk } from "../src/lib/downloads";
+import { createDownloads, newSince, orSaved, planFor, size, statusIn, TEXT_BYTES, type Disk } from "../src/lib/downloads";
 import type { Track } from "../src/lib/listening";
 
 const track = (chapter: string, version = 1): Track => ({ chapter, title: chapter, module: "One", minutes: 5, src: `https://audio.test/net/${chapter}.v${version}.mp3`, bytes: 1000 });
@@ -340,4 +340,11 @@ describe("choosing between the server and the phone's copy", () => {
     const slow = new Promise<string>((done) => setTimeout(() => done("new"), 30));
     expect(await orSaved(slow, () => null, 0.01)).toEqual({ data: "new", offline: false });
   });
+});
+
+it("finds the status in what each phone says about a refused address", () => {
+  expect(statusIn("Error: Unable to download a file: response has status: 404")).toBe(404);
+  expect(statusIn("response has status 503")).toBe(503);
+  expect(statusIn("server returned HTTP 404")).toBe(404);
+  expect(statusIn("The network connection was lost.")).toBeNull();
 });

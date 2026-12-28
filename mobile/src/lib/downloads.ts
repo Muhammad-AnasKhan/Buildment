@@ -103,6 +103,12 @@ function readSaved(raw: string | null): Saved | null {
   }
 }
 
+/** The phone reports a refused address only as a sentence, such as "response has status: 404". */
+export function statusIn(sentence: string): number | null {
+  const found = /(?:status|HTTP)\D{0,3}(\d{3})\b/.exec(sentence);
+  return found ? Number(found[1]) : null;
+}
+
 /** Ends a download with words for the learner. */
 class Halt extends Error {}
 class Stopped extends Error {}

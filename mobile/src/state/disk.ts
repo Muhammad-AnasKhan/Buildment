@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { ApiError } from "@/lib/api";
-import type { Disk } from "@/lib/downloads";
+import { statusIn, type Disk } from "@/lib/downloads";
 
 // The app's own folder on the phone. No other app can read it, and the phone does not clear it by itself.
 // The browser copy is disk.web.ts.
@@ -32,14 +32,23 @@ export const disk: Disk = {
   async fetch(url, path, { signal, onBytes }) {
     makeRoom(path);
     const part = file(`${path}.part`);
+    let expected = 0;
     try {
-      await File.downloadFileAsync(url, part, { idempotent: true, signal, onProgress: ({ bytesWritten }) => onBytes(bytesWritten) });
+      await File.downloadFileAsync(url, part, {
+        idempotent: true,
+        signal,
+        onProgress({ bytesWritten, totalBytes }) {
+          expected = totalBytes;
+          onBytes(bytesWritten);
+        },
+      });
+      // A connection that closes early can look like the end of the file.
+      if (expected > 0 && file(`${path}.part`).size !== expected) throw new Error("Only a part of the recording arrived.");
       await part.move(file(path), { overwrite: true });
     } catch (error) {
       const half = file(`${path}.part`);
       if (half.exists) half.delete();
-      // The phone only gives a refused address as a sentence.
-      const status = Number(/status\D{0,3}(\d{3})/.exec(String(error))?.[1]);
+      const status = statusIn(String(error));
       throw status ? new ApiError("Edorax could not send a recording just now.", status, "RECORDING") : error;
     }
   },
