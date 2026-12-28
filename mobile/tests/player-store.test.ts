@@ -216,3 +216,38 @@ describe("the moment between pressing play and the first sound", () => {
     expect(s.player.get()).toMatchObject({ playing: false, waiting: false });
   });
 });
+
+describe("the sleep timer", () => {
+  it("pauses when the time is up and keeps the place", async () => {
+    await s.player.open("u1", book);
+    s.report({ currentTime: 0 });
+    s.player.changeSleep();
+    s.pass(14 * 60);
+    s.report({ currentTime: 100 });
+    expect(s.sound.pause).not.toHaveBeenCalled();
+    s.pass(61);
+    s.report({ currentTime: 161 });
+    expect(s.sound.pause).toHaveBeenCalledTimes(1);
+    expect(s.player.get()).toMatchObject({ playing: false, sleep: null });
+    expect(s.place()!.tracks.a!.p).toBe(161);
+  });
+
+  it("can stop at the end of the chapter instead of starting the next", async () => {
+    await s.player.open("u1", book);
+    s.report({ currentTime: 0 });
+    for (let press = 0; press < 4; press++) s.player.changeSleep();
+    expect(s.player.get().sleep).toEqual({ choice: "chapter", until: null });
+    s.report({ currentTime: 300, playing: false, didJustFinish: true });
+    expect(s.sound.load).toHaveBeenCalledTimes(1);
+    expect(s.player.get()).toMatchObject({ index: 0, sleep: null });
+  });
+
+  it("turns off after the last choice, and when the player closes", async () => {
+    await s.player.open("u1", book);
+    for (let press = 0; press < 5; press++) s.player.changeSleep();
+    expect(s.player.get().sleep).toBeNull();
+    s.player.changeSleep();
+    s.player.close();
+    expect(s.player.get().sleep).toBeNull();
+  });
+});
