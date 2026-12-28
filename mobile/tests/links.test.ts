@@ -43,6 +43,11 @@ describe("what the lesson page may open", () => {
     expect(decideLink(handoffUrl(site, "code", lessonPath("networking", "1-1-start")), site)).toEqual({ action: "stay" });
   });
 
+  it("keeps a page's own question mark when it signs the page in", () => {
+    const url = new URL(handoffUrl(site, "code", "/mock-interviews?topic=sql-data"));
+    expect([...url.searchParams]).toEqual([["code", "code"], ["redirectTo", "/mock-interviews?topic=sql-data"]]);
+  });
+
   it("hands course and home links to the app's own screens", () => {
     expect(decideLink("/courses/networking", site)).toEqual({ action: "go", place: { kind: "course", course: "networking" } });
     expect(decideLink("/dashboard", site)).toEqual({ action: "go", place: { kind: "home" } });

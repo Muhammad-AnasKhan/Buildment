@@ -2,9 +2,11 @@
 
 One app for iPhone and Android, for learners. Built with Expo (React Native), SDK 58.
 
-- **Native screens:** sign in, courses, course page, Listen and the audio player, daily reminder.
+- **Five tabs:** Learn, Practice, Listen, Ranks and You. Highlights open from Learn and You.
 - **Lessons** open in the website's own lesson reader, inside the app. A chapter's blocks, quizzes and
   videos work the same as on the web, and progress is saved by the same code.
+- **Puzzles, mock interviews and tutor calls** open the website's own page inside the app too, without the
+  website's menus. The lists, scores and reports around them are the app's own screens.
 - **No server of its own.** It uses the API the website uses, through `https://www.edorax.com/api/v1`.
 
 ## Run it
@@ -28,7 +30,7 @@ In a browser, the live audio server does not answer requests from `localhost`. S
 
 | Folder | What |
 | --- | --- |
-| `src/app` | One file per screen (expo-router). Games can become a tab in `(tabs)/_layout.tsx`. |
+| `src/app` | One file per screen (expo-router). |
 | `src/lib` | The rules, without React: sign-in steps, session, links, listening, player. Tested. |
 | `src/state` | Joins those rules to the phone: storage, audio, notifications. |
 | `src/components` | Shared pieces and the theme. |
@@ -44,12 +46,16 @@ In a browser, the live audio server does not answer requests from `localhost`. S
 - **One session.** The app keeps its session token in the phone's secure storage. Opening a lesson asks the
   API for a one-time code (`POST /auth/web-handoff`), which signs the reader in to that same session, so
   signing out ends both. Without that route on the server, the app falls back to the cookie that signing in
-  left behind. The live server does not have the route yet.
+  left behind. Puzzles and calls use that fallback until the route accepts
+  their addresses. The page then says whose account it is on, and the app stops if it is not the same one.
 - **One alert email per sign-in.** The reader looks like a new browser to the server, so the first lesson
   after signing in sends the learner one "new sign-in" email.
-- **The reader is held to lessons.** `src/lib/links.ts` decides every link: a lesson stays, a course opens
+- **Each web page is held to its own kind.** `src/lib/links.ts` decides every link: in a lesson, a lesson stays, a course opens
   the native page, an outside site opens in the browser, and checkout, catalog and admin pages do not open.
-  `src/lib/reader-script.ts` runs inside the page, because the website changes pages without loading them.
+  `src/lib/reader-script.ts` runs inside the page, because the website changes pages without loading them. It also hides the website's menus by name;
+  `tests/reader-script.test.ts` fails when the website renames one.
+- **Ranks follow the learner's own choices.** Joining the leaderboard is a choice, and an account that hides
+  levels on the website sees none here.
 - **Listening position is saved on the phone, per learner.** The website does the same per browser, so the
   two do not share a position yet.
 - **The reminder is set on the phone.** No push service is involved.
@@ -68,4 +74,7 @@ A browser cannot show these, so check them on a phone before any release:
 4. Audio keeps playing with the screen locked, with controls on the lock screen. This needs a real build:
    Expo Go cannot do it.
 5. The daily reminder arrives at the chosen hour.
-6. Text at the phone's largest size, and VoiceOver or TalkBack.
+6. A puzzle opens signed in, can be solved, and shows as solved in Practice.
+7. A tutor or interview call hears the learner and can be heard. The microphone needs its own permission.
+8. Marking a sentence in a lesson, then finding it under Highlights.
+9. Text at the phone's largest size, and VoiceOver or TalkBack.
