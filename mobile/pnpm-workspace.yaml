@@ -1,0 +1,2 @@
+# This folder is its own package, like desktop/ and server/. Metro needs a flat node_modules.
+nodeLinker: hoisted
