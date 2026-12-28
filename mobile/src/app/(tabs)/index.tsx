@@ -4,6 +4,7 @@ import { Cover } from "@/components/cover";
 import { Icon } from "@/components/icon";
 import { PuzzleTiles } from "@/components/puzzle-tiles";
 import { Quote } from "@/components/quote";
+import { SavedCourses } from "@/components/saved-courses";
 import { Screen } from "@/components/screen";
 import { color, gutter } from "@/components/theme";
 import { Button, Empty, Notice, ProgressBar, Row, Rows, Section, T } from "@/components/ui";
@@ -33,7 +34,10 @@ export default function LearnScreen() {
     return (
       <Screen inTabs>
         {error ? (
-          <Empty title="Could not load your courses" text={error} mood="sleep" action={<Button label="Try again" onPress={reload} busy={busy} />} />
+          <>
+            <Empty title="Could not load your courses" text={error} mood="sleep" action={<Button label="Try again" onPress={reload} busy={busy} />} />
+            <SavedCourses title="On this phone" />
+          </>
         ) : (
           <Empty title="Loading your courses" busy />
         )}

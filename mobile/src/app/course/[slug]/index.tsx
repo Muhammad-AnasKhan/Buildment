@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Cover } from "@/components/cover";
+import { DownloadBox } from "@/components/download-box";
 import { Icon } from "@/components/icon";
 import { Screen } from "@/components/screen";
 import { color, font, gutter, touch } from "@/components/theme";
@@ -10,13 +11,14 @@ import type { SyllabusChapter, SyllabusModule } from "@/lib/api-types";
 import { WEB_URL } from "@/lib/config";
 import { placeFor } from "@/lib/links";
 import { hrefFor } from "@/lib/open";
-import { hasAudio } from "@/state/books";
-import { api } from "@/state/session";
+import { courseFor, hasAudio } from "@/state/books";
 import { useLoad } from "@/state/use-load";
 
 export default function CourseScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const { data, error, busy, reload } = useLoad(() => api.course(slug), slug);
+  const { data: loaded, error, busy, reload } = useLoad(() => courseFor(slug), slug);
+  const data = loaded?.data;
+  const offline = loaded?.offline ?? false;
   const [audio, setAudio] = useState(false);
   useEffect(() => {
     let here = true;
@@ -62,7 +64,8 @@ export default function CourseScreen() {
           {audio ? <Button style={styles.grow} kind="quiet" label="Listen" onPress={() => router.push({ pathname: "/course/[slug]/listen", params: { slug } })} /> : null}
         </View>
       </View>
-      {error ? <Notice tone="error">{error}</Notice> : null}
+      {error ? <Notice tone="error">{error}</Notice> : offline ? <Notice>No connection to Edorax. This is the copy on your phone.</Notice> : null}
+      <DownloadBox overview={data} offline={offline || error !== null} />
       <Rows>
         {syllabus.modules.map((module, index) => (
           <ModuleList key={module.id} course={slug} module={module} first={index === 0} here={next?.kind === "lesson" ? next.chapter : null} />

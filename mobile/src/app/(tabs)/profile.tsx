@@ -11,6 +11,7 @@ import { color, font, gutter, radius, touch } from "@/components/theme";
 import { Notice, Row, Rows, Section, T } from "@/components/ui";
 import { WEB_URL } from "@/lib/config";
 import { hourLabel, readReminder, REMINDER_HOURS, REMINDER_OFF, type Reminder } from "@/lib/reminder";
+import { useDownloads } from "@/state/downloads";
 import { clearDailyReminder, remindersWork, setDailyReminder } from "@/state/reminders";
 import { api, session, useSession } from "@/state/session";
 import { useLoad } from "@/state/use-load";
@@ -21,6 +22,7 @@ const open = (path: string) => void WebBrowser.openBrowserAsync(`${WEB_URL}${pat
 export default function ProfileScreen() {
   const now = useSession();
   const [leaving, setLeaving] = useState(false);
+  const kept = Object.keys(useDownloads().courses).length;
   const { data } = useLoad(api.dashboard, "you");
   if (now.status !== "signed-in") return null;
 
@@ -43,7 +45,8 @@ export default function ProfileScreen() {
       ) : null}
 
       <Rows>
-        <Row title="Highlights and notes" text="Everything you marked in a lesson" front={<Icon name="bookmark" size={22} color={color.cobalt} />} end={go} last onPress={() => router.push("/highlights")} />
+        <Row title="Highlights and notes" text="Everything you marked in a lesson" front={<Icon name="bookmark" size={22} color={color.cobalt} />} end={go} onPress={() => router.push("/highlights")} />
+        <Row title="Downloads" text={kept === 0 ? "Courses to use without internet" : kept === 1 ? "1 course on this phone" : `${kept} courses on this phone`} front={<Icon name="download-outline" size={22} color={color.cobalt} />} end={go} last onPress={() => router.push("/downloads")} />
       </Rows>
 
       {remindersWork ? <DailyReminder /> : null}
@@ -54,6 +57,7 @@ export default function ProfileScreen() {
       <Row
         role="button"
         title={leaving ? "Signing out" : "Sign out"}
+        text={kept > 0 ? "Also deletes your downloads from this phone" : undefined}
         disabled={leaving}
         last
         onPress={() => {

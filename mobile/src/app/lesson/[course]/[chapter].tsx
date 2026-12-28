@@ -1,21 +1,25 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
 import { Icon } from "@/components/icon";
 import { LessonPage } from "@/components/lesson-page";
 import { MiniPlayer } from "@/components/mini-player";
 import { PageSkeleton } from "@/components/page-skeleton";
-import { color } from "@/components/theme";
+import { SavedLesson } from "@/components/saved-lesson";
+import { color, gutter } from "@/components/theme";
 import { Button, Empty, T } from "@/components/ui";
 import { isMissingRoute } from "@/lib/api";
 import { WEB_URL } from "@/lib/config";
-import { handoffUrl, lessonPath, placeFor, type LinkDecision } from "@/lib/links";
+import { orSaved } from "@/lib/downloads";
+import { lessonPage } from "@/lib/lesson-text";
+import { decideLink, handoffUrl, lessonPath, placeFor, type LinkDecision } from "@/lib/links";
 import { listenLength } from "@/lib/listening";
 import { hrefFor } from "@/lib/open";
 import type { Book } from "@/lib/player-store";
-import { bookFor } from "@/state/books";
+import { bookFor, courseFor } from "@/state/books";
+import { downloads } from "@/state/downloads";
 import { player, usePlayer } from "@/state/player";
 import { api, useSession } from "@/state/session";
 
@@ -35,6 +39,7 @@ export default function LessonScreen() {
   const params = useLocalSearchParams<{ course: string; chapter: string }>();
   const { course } = params;
   const [page, setPage] = useState<{ url: string; turn: number } | null>(null);
+  const [copy, setCopy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [chapter, setChapter] = useState(params.chapter);
   const turn = useRef(0);
@@ -43,13 +48,33 @@ export default function LessonScreen() {
   const open = useCallback(async (slug: string) => {
     const mine = ++turn.current;
     setProblem(null);
+    setPage(null);
+    setCopy(null);
     try {
-      const url = await lessonAddress(course, slug);
-      if (mine === turn.current) setPage({ url, turn: mine });
+      const saved = await downloads.lesson(course, slug).catch(() => null);
+      const { data } = await orSaved<{ url?: string; saved?: string }>(lessonAddress(course, slug).then((url) => ({ url })), () => (saved === null ? null : { saved }));
+      if (mine !== turn.current) return;
+      if (data.url) setPage({ url: data.url, turn: mine });
+      else setCopy(data.saved!);
     } catch (error) {
       if (mine === turn.current) setProblem(error instanceof Error ? error.message : "Something went wrong.");
     }
   }, [course]);
+
+  /** The website's page did not load. The phone's copy, if there is one, is better than an error. */
+  async function pageFailed() {
+    const mine = turn.current;
+    const saved = await downloads.lesson(course, chapter).catch(() => null);
+    if (mine !== turn.current) return;
+    if (saved === null) return setProblem("Check your connection and try again.");
+    setPage(null);
+    setCopy(saved);
+  }
+
+  function show(slug: string) {
+    setChapter(slug);
+    void open(slug);
+  }
 
   useEffect(() => {
     signInTries.current = 0;
@@ -99,7 +124,21 @@ export default function LessonScreen() {
             const now = player.get();
             if (now.playing || now.waiting) player.toggle();
           }}
-          onFailed={() => setProblem("Check your connection and try again.")}
+          onFailed={() => void pageFailed()}
+        />
+      ) : copy !== null ? (
+        <Saved
+          course={course}
+          chapter={chapter}
+          source={copy}
+          onChapter={show}
+          onLink={(href) => {
+            const place = placeFor(href, WEB_URL);
+            if (place?.kind === "lesson" && place.course === course) return show(place.chapter);
+            const decision = decideLink(href, WEB_URL);
+            if (decision.action === "stay") return place ? router.push(hrefFor(place)) : undefined;
+            leave(decision);
+          }}
         />
       ) : (
         <PageSkeleton frame="lesson" />
@@ -107,6 +146,35 @@ export default function LessonScreen() {
       <ListenBar course={course} chapter={chapter} />
       <NowPlaying course={course} chapter={chapter} />
     </SafeAreaView>
+  );
+}
+
+/** The phone's own copy of a lesson, with the way to its neighbours. */
+function Saved({ course, chapter, source, onChapter, onLink }: { course: string; chapter: string; source: string; onChapter: (slug: string) => void; onLink: (href: string) => void }) {
+  const chapters = (downloads.overview(course)?.syllabus?.modules ?? []).flatMap((module) => module.chapters);
+  const at = chapters.findIndex((item) => item.slug === chapter);
+  const title = chapters[at]?.title ?? "Lesson";
+  const html = useMemo(() => lessonPage(title, source), [title, source]);
+  const next = chapters[at + 1];
+  return (
+    <>
+      <View style={styles.copy}>
+        <Pressable role="button" aria-label="Back to the course" hitSlop={12} onPress={() => router.dismissTo(hrefFor({ kind: "course", course }))}>
+          <Icon name="chevron-back" size={24} color={color.ink} />
+        </Pressable>
+        <View style={styles.grow}>
+          <T tone="label">Saved copy</T>
+          <T tone="small">Reading it here does not mark it as done.</T>
+        </View>
+        <Pressable role="button" hitSlop={12} onPress={() => onChapter(chapter)} style={({ pressed }) => pressed && { opacity: 0.6 }}>
+          <T tone="label" style={{ color: color.cobalt }}>
+            Go online
+          </T>
+        </Pressable>
+      </View>
+      <SavedLesson title={title} html={html} onLink={onLink} />
+      {next && !next.locked ? <Button kind="quiet" style={styles.next} label={`Next: ${next.title}`} onPress={() => onChapter(next.slug)} /> : null}
+    </>
   );
 }
 
@@ -124,7 +192,7 @@ function ListenBar({ course, chapter }: { course: string; chapter: string }) {
   const [book, setBook] = useState<Book | null>(null);
   useEffect(() => {
     let here = true;
-    void api.course(course).then(bookFor).then((found) => here && setBook(found), () => undefined);
+    void courseFor(course).then(({ data }) => bookFor(data)).then((found) => here && setBook(found), () => undefined);
     return () => void (here = false);
   }, [course]);
 
@@ -143,5 +211,8 @@ function ListenBar({ course, chapter }: { course: string; chapter: string }) {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.card },
+  copy: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: gutter, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: color.paper },
+  grow: { flex: 1 },
+  next: { margin: 12 },
   listen: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, minHeight: 52, borderTopWidth: 1, borderTopColor: color.line, backgroundColor: color.card },
 });
