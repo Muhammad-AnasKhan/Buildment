@@ -37,17 +37,38 @@ function initialsFor(name: string): string {
   return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
 }
 
+/** Opens the "Add learners" dialog. The dialog itself is rendered once by the page, see `AddLearnersDialog`. */
+export function AddLearnersButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button type="button" size="sm" onClick={onClick}>
+      <UserPlus className="size-4" aria-hidden />
+      Add learners
+    </Button>
+  );
+}
+
 /**
  * "Add learners" for an organisation class: pick from the organisation's learners or paste their emails.
  * People outside the organisation are not offered; they join with the class link or an organisation invite.
+ * The parent owns `open` and keeps this mounted in one place, so the result of an add stays on screen when
+ * the page refreshes and the roster swaps its empty state for the student table.
  */
-export function AddLearnersDialog({ classId, organizationName }: { classId: string; organizationName: string }) {
+export function AddLearnersDialog({
+  classId,
+  organizationName,
+  open,
+  onOpenChange,
+}: {
+  classId: string;
+  organizationName: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const searchId = useId();
   const pasteId = useId();
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<ClassLearnerCandidate[]>([]);
   const [loading, setLoading] = useState(false);
@@ -98,7 +119,7 @@ export function AddLearnersDialog({ classId, organizationName }: { classId: stri
     setResult(null);
   };
   const close = () => {
-    setOpen(false);
+    onOpenChange(false);
     reset();
   };
   const toggle = (row: ClassLearnerCandidate) =>
@@ -139,114 +160,107 @@ export function AddLearnersDialog({ classId, organizationName }: { classId: stri
   };
 
   return (
-    <>
-      <Button type="button" size="sm" onClick={() => setOpen(true)}>
-        <UserPlus className="size-4" aria-hidden />
-        Add learners
-      </Button>
-
-      <dialog
-        ref={dialogRef}
-        onClose={close}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) close();
-        }}
-        aria-labelledby={titleId}
-        className="fixed inset-0 z-50 m-0 h-full max-h-none w-full max-w-none border-0 bg-transparent p-0 backdrop:bg-foreground/40 backdrop:backdrop-blur-[2px] open:flex open:items-end open:justify-center sm:open:items-center sm:open:p-4"
+    <dialog
+      ref={dialogRef}
+      onClose={close}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) close();
+      }}
+      aria-labelledby={titleId}
+      className="fixed inset-0 z-50 m-0 h-full max-h-none w-full max-w-none border-0 bg-transparent p-0 backdrop:bg-foreground/40 backdrop:backdrop-blur-[2px] open:flex open:items-end open:justify-center sm:open:items-center sm:open:p-4"
+    >
+      <form
+        onSubmit={(event) => void submit(event)}
+        className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-border bg-card text-card-foreground shadow-2xl sm:max-h-[min(40rem,90dvh)] sm:max-w-lg sm:rounded-3xl"
       >
-        <form
-          onSubmit={(event) => void submit(event)}
-          className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-border bg-card text-card-foreground shadow-2xl sm:max-h-[min(40rem,90dvh)] sm:max-w-lg sm:rounded-3xl"
-        >
-          <div className="flex items-start justify-between gap-3 border-b border-border/70 px-5 py-4">
-            <div>
-              <h2 id={titleId} className="text-base font-semibold">Add learners</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                From {organizationName}&apos;s learners. Someone outside the organisation joins with the class link or an organisation invite.
-              </p>
-            </div>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" onClick={close}>
-              <X className="size-4" aria-hidden />
-            </Button>
+        <div className="flex items-start justify-between gap-3 border-b border-border/70 px-5 py-4">
+          <div>
+            <h2 id={titleId} className="text-base font-semibold">Add learners</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              From {organizationName}&apos;s learners. Someone outside the organisation joins with the class link or an organisation invite.
+            </p>
           </div>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" onClick={close}>
+            <X className="size-4" aria-hidden />
+          </Button>
+        </div>
 
-          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-            {result ? (
-              <div role="status" className="space-y-1 rounded-xl border border-border bg-muted/30 p-3 text-sm">
-                {result.map((line) => <p key={line}>{line}</p>)}
-              </div>
-            ) : null}
-
-            <div className="space-y-2">
-              <label htmlFor={searchId} className="text-sm font-medium">Find learners</label>
-              <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                <input
-                  id={searchId}
-                  type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search by name or email"
-                  className="h-9 w-full rounded-md border border-input bg-background pr-3 pl-8 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                />
-              </div>
-              <fieldset aria-busy={loading} className="max-h-60 overflow-y-auto rounded-xl border border-border">
-                <legend className="sr-only">Learners not in this class</legend>
-                {candidates.length === 0 ? (
-                  <p className="px-3 py-4 text-center text-xs text-muted-foreground">
-                    {loading ? "Searching..." : query.trim() ? "No learner matches that search." : "Every learner in the organisation is already in this class."}
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-border/70">
-                    {candidates.map((row) => (
-                      <li key={row.userId}>
-                        <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-muted/30">
-                          <input type="checkbox" checked={selected.has(row.userId)} onChange={() => toggle(row)} className="size-4 accent-primary" />
-                          <Avatar size="sm">
-                            {row.image ? <AvatarImage src={row.image} alt="" /> : null}
-                            <AvatarFallback className="bg-muted text-[10px] font-medium">{initialsFor(row.name)}</AvatarFallback>
-                          </Avatar>
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-medium">{row.name}</span>
-                            {row.email ? <span className="block truncate text-xs text-muted-foreground">{row.email}</span> : null}
-                          </span>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </fieldset>
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          {result ? (
+            <div role="status" className="space-y-1 rounded-xl border border-border bg-muted/30 p-3 text-sm">
+              {result.map((line) => <p key={line}>{line}</p>)}
             </div>
+          ) : null}
 
-            <div className="space-y-2">
-              <label htmlFor={pasteId} className="text-sm font-medium">Or paste emails</label>
-              <textarea
-                id={pasteId}
-                value={pasted}
-                onChange={(event) => setPasted(event.target.value)}
-                rows={3}
-                placeholder="ada@school.edu, ben@school.edu"
-                aria-describedby={`${pasteId}-hint`}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          <div className="space-y-2">
+            <label htmlFor={searchId} className="text-sm font-medium">Find learners</label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <input
+                id={searchId}
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search by name or email"
+                className="h-9 w-full rounded-md border border-input bg-background pr-3 pl-8 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
               />
-              <p id={`${pasteId}-hint`} className="text-xs text-muted-foreground">
-                {emails.length ? `${emails.length} ${emails.length === 1 ? "email" : "emails"} found. ` : ""}Only the organisation&apos;s learners are added.
-              </p>
             </div>
-
-            {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+            <fieldset aria-busy={loading} className="max-h-60 overflow-y-auto rounded-xl border border-border">
+              <legend className="sr-only">Learners not in this class</legend>
+              {candidates.length === 0 ? (
+                <p className="px-3 py-4 text-center text-xs text-muted-foreground">
+                  {loading ? "Searching..." : query.trim() ? "No learner matches that search." : "Every learner in the organisation is already in this class."}
+                </p>
+              ) : (
+                <ul className="divide-y divide-border/70">
+                  {candidates.map((row) => (
+                    <li key={row.userId}>
+                      <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-muted/30">
+                        <input type="checkbox" checked={selected.has(row.userId)} onChange={() => toggle(row)} className="size-4 accent-primary" />
+                        <Avatar size="sm">
+                          {row.image ? <AvatarImage src={row.image} alt="" /> : null}
+                          <AvatarFallback className="bg-muted text-[10px] font-medium">{initialsFor(row.name)}</AvatarFallback>
+                        </Avatar>
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium">{row.name}</span>
+                          {row.email ? <span className="block truncate text-xs text-muted-foreground">{row.email}</span> : null}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </fieldset>
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-border/70 px-5 py-3">
-            <Button type="button" variant="ghost" size="sm" onClick={close}>
-              {result ? "Done" : "Cancel"}
-            </Button>
-            <Button type="submit" size="sm" loading={busy} disabled={busy || total === 0}>
-              {total ? `Add ${total} ${total === 1 ? "learner" : "learners"}` : "Add learners"}
-            </Button>
+          <div className="space-y-2">
+            <label htmlFor={pasteId} className="text-sm font-medium">Or paste emails</label>
+            <textarea
+              id={pasteId}
+              value={pasted}
+              onChange={(event) => setPasted(event.target.value)}
+              rows={3}
+              placeholder="ada@school.edu, ben@school.edu"
+              aria-describedby={`${pasteId}-hint`}
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            />
+            <p id={`${pasteId}-hint`} className="text-xs text-muted-foreground">
+              {emails.length ? `${emails.length} ${emails.length === 1 ? "email" : "emails"} found. ` : ""}Only the organisation&apos;s learners are added.
+            </p>
           </div>
-        </form>
-      </dialog>
-    </>
+
+          {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+        </div>
+
+        <div className="flex items-center justify-end gap-2 border-t border-border/70 px-5 py-3">
+          <Button type="button" variant="ghost" size="sm" onClick={close}>
+            {result ? "Done" : "Cancel"}
+          </Button>
+          <Button type="submit" size="sm" loading={busy} disabled={busy || total === 0}>
+            {total ? `Add ${total} ${total === 1 ? "learner" : "learners"}` : "Add learners"}
+          </Button>
+        </div>
+      </form>
+    </dialog>
   );
 }
