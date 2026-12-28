@@ -6,6 +6,7 @@ import * as WebBrowser from "expo-web-browser";
 import { Icon } from "@/components/icon";
 import { LessonPage } from "@/components/lesson-page";
 import { MiniPlayer } from "@/components/mini-player";
+import { PageSkeleton } from "@/components/page-skeleton";
 import { color } from "@/components/theme";
 import { Button, Empty, T } from "@/components/ui";
 import { isMissingRoute } from "@/lib/api";
@@ -21,7 +22,7 @@ import { api, useSession } from "@/state/session";
 /** The page's address, signed in to this app's session. */
 async function lessonAddress(course: string, chapter: string): Promise<string> {
   try {
-    return handoffUrl(WEB_URL, (await api.webHandoff()).code, course, chapter);
+    return handoffUrl(WEB_URL, (await api.webHandoff()).code, lessonPath(course, chapter));
   } catch (error) {
     // The website may not have the one-time code yet. Signing in also left the phone a cookie for the
     // website, so try with that.
@@ -101,12 +102,19 @@ export default function LessonScreen() {
           onFailed={() => setProblem("Check your connection and try again.")}
         />
       ) : (
-        <Empty title="Opening the lesson" busy />
+        <PageSkeleton frame="lesson" />
       )}
       <ListenBar course={course} chapter={chapter} />
-      <MiniPlayer />
+      <NowPlaying course={course} chapter={chapter} />
     </SafeAreaView>
   );
+}
+
+/** The small player, unless it holds another chapter that is paused: then this chapter's own offer is enough. */
+function NowPlaying({ course, chapter }: { course: string; chapter: string }) {
+  const { book, index, playing, waiting } = usePlayer();
+  const here = book?.course === course && book.tracks[index]?.chapter === chapter;
+  return here || playing || waiting ? <MiniPlayer /> : null;
 }
 
 /** Offers this chapter's recording, until it is the one in the player below. */
@@ -125,9 +133,9 @@ function ListenBar({ course, chapter }: { course: string; chapter: string }) {
   if (!book || !track || already || now.status !== "signed-in") return null;
   return (
     <Pressable role="button" onPress={() => void player.open(now.user.id, book, chapter)} style={({ pressed }) => [styles.listen, pressed && { backgroundColor: color.cobaltSoft }]}>
-      <Icon name="headset" size={22} color={color.cobalt} />
+      <Icon name="play-circle" size={24} color={color.cobalt} />
       <T tone="label" style={{ color: color.cobalt }}>
-        Listen to this chapter, {listenLength(track.minutes)}
+        Listen instead, {listenLength(track.minutes)}
       </T>
     </Pressable>
   );

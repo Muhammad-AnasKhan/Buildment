@@ -23,7 +23,7 @@
       ["expo-router", { "root": "src/app" }],
       ["expo-splash-screen", { "image": "./assets/splash.png", "imageWidth": 220, "backgroundColor": "#F6F7FB" }],
       ["expo-secure-store", { "faceIDPermission": false }],
-      ["expo-audio", { "enableBackgroundPlayback": true, "microphonePermission": false, "recordAudioAndroid": false }],
+      ["expo-audio", { "enableBackgroundPlayback": true, "microphonePermission": "Edorax listens while you talk with a tutor or in a mock interview.", "recordAudioAndroid": true }],
       ["expo-notifications", { "icon": "./assets/notification.png", "color": "#2434E0" }],
       "expo-font"
     ],
