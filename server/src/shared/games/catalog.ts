@@ -34,6 +34,7 @@ export const GAMES: Readonly<Record<GameId, GameInfo>> = {
     howTo: [
       "Pick an empty cell, then a number from 1 to 6.",
       "Each row, each column and each box of six holds every number once.",
+      "A box turns green when it is full and every number in it is right.",
       "Switch on notes to pencil in small numbers while you think.",
     ],
   },

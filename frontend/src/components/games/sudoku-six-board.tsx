@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useReducer, useRef } from "react";
-import { Eraser, Pencil, RotateCcw, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useReducer, useRef } from "react";
+import { Check, Eraser, Pencil, RotateCcw, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { GameBoardProps } from "@/components/games/board-types";
 import { useGameKeys } from "@/components/games/use-game-keys";
-import { cellTowards, newSudokuPlay, playSudoku, sudokuAnswer } from "@/lib/games/sudoku-six-play";
+import { cellTowards, newSudokuPlay, playSudoku, rightBoxes, sudokuAnswer } from "@/lib/games/sudoku-six-play";
 import { cn } from "@/lib/utils";
-import { SUDOKU_NUMBERS, SUDOKU_PEERS, SUDOKU_SIZE, columnOf, rowOf, sudokuClashes, type SudokuSixAnswer, type SudokuSixPuzzle } from "@/shared/games/sudoku-six";
+import { SUDOKU_NUMBERS, SUDOKU_PEERS, SUDOKU_SIZE, boxOf, columnOf, rowOf, sudokuClashes, type SudokuSixAnswer, type SudokuSixPuzzle } from "@/shared/games/sudoku-six";
+import { solveSudokuSix } from "@/shared/games/sudoku-six-solver";
 
 export function SudokuSixBoard({ puzzle, answer, locked, solved, onAnswer }: GameBoardProps) {
   const { givens } = puzzle as SudokuSixPuzzle;
@@ -16,6 +17,8 @@ export function SudokuSixBoard({ puzzle, answer, locked, solved, onAnswer }: Gam
   const { cells, notes, selected } = play;
   const clashes = sudokuClashes(cells);
   const peers = SUDOKU_PEERS[selected]!;
+  const solution = useMemo(() => solveSudokuSix(givens, 1)[0]!, [givens]);
+  const right = rightBoxes(cells, solution);
   const full = cells.every((n) => n !== 0);
 
   useEffect(() => {
@@ -51,6 +54,7 @@ export function SudokuSixBoard({ puzzle, answer, locked, solved, onAnswer }: Gam
           const given = givens[cell] !== 0;
           const isSelected = cell === selected && !solved;
           const clash = clashes.has(cell);
+          const inRightBox = right.includes(boxOf(cell));
           return (
             <button
               key={cell}
@@ -59,7 +63,7 @@ export function SudokuSixBoard({ puzzle, answer, locked, solved, onAnswer }: Gam
               disabled={locked}
               tabIndex={cell === selected ? 0 : -1}
               aria-pressed={isSelected}
-              aria-label={`Row ${row + 1}, column ${column + 1}, ${n === 0 ? (notes[cell]!.length ? `empty, notes ${notes[cell]!.join(" ")}` : "empty") : n}${given ? ", fixed" : ""}${clash ? ", clashes" : ""}`}
+              aria-label={`Row ${row + 1}, column ${column + 1}, ${n === 0 ? (notes[cell]!.length ? `empty, notes ${notes[cell]!.join(" ")}` : "empty") : n}${given ? ", fixed" : ""}${clash ? ", clashes" : ""}${inRightBox ? ", box is right" : ""}`}
               onClick={() => select(cell)}
               className={cn(
                 "relative grid aspect-square touch-manipulation place-items-center border-border font-heading text-2xl outline-none select-none sm:text-3xl",
@@ -69,11 +73,15 @@ export function SudokuSixBoard({ puzzle, answer, locked, solved, onAnswer }: Gam
                 given ? "text-foreground" : "text-primary",
                 !solved && peers.includes(cell) && "bg-secondary/60",
                 !solved && n !== 0 && n === cells[selected] && "bg-secondary",
+                inRightBox && "bg-ok-soft text-ok",
+                inRightBox && given && "text-foreground",
                 isSelected && "bg-brand-yellow text-[#0a0f2c]",
                 clash && "text-destructive underline decoration-3 underline-offset-4",
                 clash && isSelected && "text-[#0a0f2c]",
               )}
             >
+              {/* Not by colour alone: a right box also gets a tick in its top right corner. */}
+              {inRightBox && row % 2 === 0 && column % 3 === 2 ? <Check aria-hidden strokeWidth={4} className="absolute top-1 right-1 size-3.5 text-ok" /> : null}
               {n !== 0 ? (
                 n
               ) : (
@@ -110,7 +118,7 @@ export function SudokuSixBoard({ puzzle, answer, locked, solved, onAnswer }: Gam
       </div>
 
       <p role="status" className={cn("mt-3 min-h-6 text-base font-bold", solved && "sr-only")}>
-        {clashes.size > 0 ? (full ? "The grid is full, but some numbers clash." : "Some numbers clash.") : ""}
+        {clashes.size > 0 ? (full ? "The grid is full, but some numbers clash." : "Some numbers clash.") : right.length > 0 ? `${right.length} of ${SUDOKU_SIZE} boxes are right.` : ""}
       </p>
 
       <div className={cn("mt-1 grid grid-cols-2 gap-3 sm:grid-cols-4", solved && "hidden")}>

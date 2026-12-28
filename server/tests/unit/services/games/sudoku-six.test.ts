@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SUDOKU_PEERS, checkSudokuSix, sudokuClashes } from "../../../../src/shared/games/sudoku-six.js";
-import { makeSudokuSix, solveSudokuSix, solvesWithoutGuessing, sudokuSix } from "../../../../src/services/games/sudoku-six.js";
+import { solveSudokuSix } from "../../../../src/shared/games/sudoku-six-solver.js";
+import { makeSudokuSix, solvesWithoutGuessing, sudokuSix } from "../../../../src/services/games/sudoku-six.js";
 import { shiftDayKey } from "../../../../src/shared/lib/local-date.js";
 import { seeded } from "./seeded.js";
 

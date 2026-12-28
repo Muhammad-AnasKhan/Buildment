@@ -6,7 +6,7 @@ import { env } from "../../src/config/env.js";
 import { prisma } from "../../src/db/prisma.js";
 import { createSession } from "../../src/services/auth/session.js";
 import { answerDay, checkPractice, loadGame, loadHub, loadPractice, startToday } from "../../src/services/games/daily.js";
-import { solveSudokuSix } from "../../src/services/games/sudoku-six.js";
+import { solveSudokuSix } from "../../src/shared/games/sudoku-six-solver.js";
 import type { GameView } from "../../src/shared/api/games.js";
 import type { CableRunPuzzle } from "../../src/shared/games/cable-run.js";
 import { GAME_IDS, type GameId } from "../../src/shared/games/catalog.js";

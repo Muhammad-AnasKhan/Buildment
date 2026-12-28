@@ -4,45 +4,16 @@ import {
   SUDOKU_CELLS,
   SUDOKU_GROUPS,
   SUDOKU_NUMBERS,
-  SUDOKU_PEERS,
   checkSudokuSix,
   type SudokuSixAnswer,
   type SudokuSixPuzzle,
 } from "../../shared/games/sudoku-six.js";
+import { openNumbers, solveSudokuSix } from "../../shared/games/sudoku-six-solver.js";
 import type { PuzzleGame, RandomInt } from "./game.js";
 import { levelForDay } from "./level.js";
 import { shuffled } from "./random.js";
 
 // Sudoku Six: fill a grid, then take numbers away while the puzzle still has exactly one answer.
-
-const openNumbers = (cells: readonly number[], cell: number) => SUDOKU_NUMBERS.filter((n) => !SUDOKU_PEERS[cell]!.some((other) => cells[other] === n));
-
-/** Tries the cell with the fewest choices first, and stops once `limit` answers are found. */
-function search(cells: number[], limit: number, order: (numbers: number[]) => number[], found: number[][]): void {
-  let best: { cell: number; numbers: number[] } | null = null;
-  for (let cell = 0; cell < SUDOKU_CELLS; cell += 1) {
-    if (cells[cell] !== 0) continue;
-    const numbers = openNumbers(cells, cell);
-    if (!best || numbers.length < best.numbers.length) best = { cell, numbers };
-  }
-  if (!best) {
-    found.push([...cells]);
-    return;
-  }
-  for (const n of order(best.numbers)) {
-    cells[best.cell] = n;
-    search(cells, limit, order, found);
-    cells[best.cell] = 0;
-    if (found.length >= limit) return;
-  }
-}
-
-/** The grid's answers, at most `limit` of them. Two are enough to know the answer is not the only one. */
-export function solveSudokuSix(givens: readonly number[], limit = 2): number[][] {
-  const found: number[][] = [];
-  search([...givens], limit, (numbers) => numbers, found);
-  return found;
-}
 
 /**
  * True when plain logic is enough: every step is a cell with one possible number, or a number with
@@ -74,9 +45,7 @@ function nextSureStep(cells: readonly number[]): { cell: number; number: number 
 const GIVENS: Readonly<Record<PuzzleLevel, number>> = { easy: 18, medium: 13, hard: 10 };
 
 export function makeSudokuSix(level: PuzzleLevel, random: RandomInt): number[] {
-  const full: number[][] = [];
-  search(new Array<number>(SUDOKU_CELLS).fill(0), 1, (numbers) => shuffled(numbers, random), full);
-  const givens = full[0]!;
+  const givens = solveSudokuSix(new Array<number>(SUDOKU_CELLS).fill(0), 1, (numbers) => shuffled(numbers, random))[0]!;
   const fair = level === "hard" ? (cells: number[]) => solveSudokuSix(cells).length === 1 : solvesWithoutGuessing;
   let left = SUDOKU_CELLS;
   for (const cell of shuffled(givens.map((_, index) => index), random)) {

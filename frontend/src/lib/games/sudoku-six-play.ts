@@ -1,4 +1,4 @@
-import { SUDOKU_CELLS, SUDOKU_PEERS, sudokuClashes, type SudokuSixAnswer } from "@/shared/games/sudoku-six";
+import { SUDOKU_CELLS, SUDOKU_PEERS, SUDOKU_SIZE, boxOf, sudokuClashes, type SudokuSixAnswer } from "@/shared/games/sudoku-six";
 
 // One learner's play on a Sudoku Six board.
 
@@ -70,6 +70,14 @@ export function playSudoku(play: SudokuPlay, move: SudokuMove): SudokuPlay {
       return change(play, { cells: put(cells, n), notes: cleaned });
     }
   }
+}
+
+/**
+ * The boxes that are full and right. Right means "as in the puzzle's one answer": a box can look
+ * fine today and still break a row or a column later, and such a box is not listed.
+ */
+export function rightBoxes(cells: readonly number[], solution: readonly number[]): number[] {
+  return Array.from({ length: SUDOKU_SIZE }, (_, box) => box).filter((box) => cells.every((n, cell) => boxOf(cell) !== box || n === solution[cell]));
 }
 
 /** The full grid, once nothing is empty and nothing clashes. */
