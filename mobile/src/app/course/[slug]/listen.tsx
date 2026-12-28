@@ -1,0 +1,104 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Stack, useLocalSearchParams } from "expo-router";
+import { Fragment } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Cover } from "@/components/cover";
+import { Icon } from "@/components/icon";
+import { Screen } from "@/components/screen";
+import { color, font, gutter, touch } from "@/components/theme";
+import { Button, Empty, Rows, T } from "@/components/ui";
+import { clock, listenLength, readListenState, resumeAt, resumeTarget } from "@/lib/listening";
+import { listenKey } from "@/lib/player-store";
+import { bookFor } from "@/state/books";
+import { player, usePlayer } from "@/state/player";
+import { api, useSession } from "@/state/session";
+import { useLoad } from "@/state/use-load";
+
+export default function ListenToCourseScreen() {
+  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const now = useSession();
+  const userId = now.status === "signed-in" ? now.user.id : "";
+  const playing = usePlayer();
+  const { data, error, busy, reload } = useLoad(async () => {
+    const overview = await api.course(slug);
+    const book = await bookFor(overview);
+    return { book, cover: overview.course.coverUrl, saved: readListenState(await AsyncStorage.getItem(listenKey(userId, slug)).catch(() => null)) };
+  }, `${userId}/${slug}`);
+
+  if (!data) {
+    return (
+      <Screen>
+        {error ? <Empty title="Could not load the audio" text={error} mood="sleep" action={<Button label="Try again" onPress={reload} busy={busy} />} /> : <Empty title="Loading the audio" busy />}
+      </Screen>
+    );
+  }
+  const { book, cover, saved } = data;
+  if (book.tracks.length === 0) {
+    return (
+      <Screen>
+        <Empty title="No audio to play yet" text="A chapter's recording opens together with the chapter." mood="sleep" />
+      </Screen>
+    );
+  }
+  const total = book.tracks.reduce((sum, track) => sum + track.minutes, 0);
+  const target = resumeTarget(book.tracks, saved);
+  const active = playing.book?.course === slug ? playing.book.tracks[playing.index]?.chapter : null;
+
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: "" }} />
+      <View style={styles.head}>
+        <Cover url={cover} slug={slug} ratio={1} style={styles.cover} />
+        <View style={styles.words}>
+          <T tone="heading">{book.title}</T>
+          <T tone="small">
+            {book.tracks.length} chapters, {listenLength(total)}
+          </T>
+        </View>
+      </View>
+      {active ? null : (
+        <Button label={saved ? `Resume: ${book.tracks[target.index]!.title}` : "Start listening"} onPress={() => void player.open(userId, book)} />
+      )}
+      <Rows>
+        {book.tracks.map((track, index) => {
+          const state = saved?.tracks[track.chapter];
+          const on = track.chapter === active;
+          const from = resumeAt(state);
+          const opensModule = track.module !== book.tracks[index - 1]?.module;
+          return (
+            <Fragment key={track.chapter}>
+              {opensModule ? (
+                <T tone="label" role="heading" style={[styles.module, index > 0 && styles.divided]}>
+                  {track.module}
+                </T>
+              ) : null}
+              <Pressable
+                role="button"
+                aria-label={`Play ${track.title}`}
+                onPress={() => void player.open(userId, book, track.chapter)}
+                style={({ pressed }) => [styles.track, styles.divided, on && styles.on, pressed && { backgroundColor: color.cobaltSoft }]}
+              >
+                <Icon name={on ? "volume-high" : state?.done ? "checkmark-circle" : "play-circle-outline"} size={24} color={state?.done && !on ? color.ok : color.cobalt} />
+                <View style={styles.grow}>
+                  <T tone="label">{track.title}</T>
+                  <T tone="small">{on ? (playing.playing || playing.waiting ? "Playing now" : "Paused") : from > 0 ? `${listenLength(track.minutes)}, stopped at ${clock(from)}` : listenLength(track.minutes)}</T>
+                </View>
+              </Pressable>
+            </Fragment>
+          );
+        })}
+      </Rows>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: "row", alignItems: "center", gap: 16 },
+  cover: { width: 112 },
+  words: { flex: 1, gap: 6 },
+  grow: { flex: 1 },
+  track: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: touch + 12, paddingHorizontal: gutter, paddingVertical: 10 },
+  module: { paddingHorizontal: gutter, paddingTop: 18, paddingBottom: 10, fontFamily: font.bold, backgroundColor: color.paper },
+  divided: { borderTopWidth: 1, borderTopColor: color.line },
+  on: { backgroundColor: color.cobaltSoft },
+});

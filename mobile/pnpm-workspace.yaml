@@ -1,0 +1,8 @@
+# This folder is its own package, like desktop/ and server/. Metro needs a flat node_modules.
+nodeLinker: hoisted
+# Nothing here asks for these by name. They arrive with other packages in a newer version than this Expo
+# release is built for, and then the Android build fails. Use the versions in expo/bundledNativeModules.json.
+overrides:
+  react-native-worklets: 0.13.3
+  react-native-reanimated: 4.7.1
+  react-native-gesture-handler: ~3.3.0

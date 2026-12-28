@@ -1,0 +1,93 @@
+name: Mobile app
+
+# Checks the phone app, builds an Android file testers can install, and opens it once on a test phone.
+# The file is signed with the public debug key that comes with the Android tools: fine for testing, never for a store.
+on:
+  pull_request:
+    paths: ["mobile/**", ".github/workflows/mobile.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: mobile
+
+jobs:
+  check:
+    name: App typecheck and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: mobile/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  android:
+    name: Android test build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: mobile/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec expo prebuild --platform android --no-install
+        env:
+          CI: "1"
+      - name: Build
+        working-directory: mobile/android
+        # x86_64 is for the test phone below; real phones use the other two.
+        run: ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+        env:
+          NODE_ENV: production
+      - run: mkdir -p out && cp android/app/build/outputs/apk/release/app-release.apk out/edorax-test.apk && ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: edorax-android-test
+          path: mobile/out/edorax-test.apk
+          retention-days: 14
+
+  open:
+    name: Android test build opens
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: edorax-android-test
+          path: mobile/out
+      - run: bash scripts/open-on-emulator.sh out/edorax-test.apk
+        timeout-minutes: 15
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: edorax-android-screens
+          path: mobile/out/screens
+          retention-days: 14

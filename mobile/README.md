@@ -1,0 +1,87 @@
+# Edorax mobile app
+
+One app for iPhone and Android, for learners. Built with Expo (React Native), SDK 58.
+
+- **Five tabs:** Learn, Practice, Listen, Ranks and You. Highlights open from Learn and You.
+- **Lessons** open in the website's own lesson reader, inside the app. A chapter's blocks, quizzes and
+  videos work the same as on the web, and progress is saved by the same code.
+- **Puzzles, mock interviews and tutor calls** open the website's own page inside the app too, without the
+  website's menus. The lists, scores and reports around them are the app's own screens.
+- **No server of its own.** It uses the API the website uses, through `https://www.edorax.com/api/v1`.
+
+## Run it
+
+```
+pnpm install
+pnpm start        # then scan the code with Expo Go on a phone
+pnpm web          # in a browser, for quick checks
+pnpm test
+pnpm typecheck
+```
+
+It talks to the live site by default. To use a local one, set `EXPO_PUBLIC_WEB_URL` (for example
+`http://localhost:3000`) before `pnpm start`. On a real phone, `localhost` is the phone, so use the
+computer's own network address.
+
+In a browser, the live audio server does not answer requests from `localhost`. Set
+`EXPO_PUBLIC_NARRATION_URL` to a local copy to hear audio there. Phones do not have this limit.
+
+## Android test file
+
+The `Mobile app` workflow checks the app on every pull request that changes it, builds an Android file
+(`edorax-android-test` on the run's page, kept for 14 days) and opens it once on an emulator. The file is signed
+with the public debug key, so it is for testers only: a store build needs its own key, and a phone with the test
+file must remove it before installing the store one.
+
+## Where things are
+
+| Folder | What |
+| --- | --- |
+| `src/app` | One file per screen (expo-router). |
+| `src/lib` | The rules, without React: sign-in steps, session, links, listening, player. Tested. |
+| `src/state` | Joins those rules to the phone: storage, audio, notifications. |
+| `src/components` | Shared pieces and the theme. |
+| `tests` | Tests, and `contract.test-d.ts`, which stops compiling when the API's answers change shape. |
+
+## Decisions
+
+- **No sign-up, prices or "buy" links in the app.** Google Play does not allow this kind of app to
+  link to a purchase, Apple does not outside the US, and an app that creates accounts must also let people
+  delete them in it. A course that is not open just says so.
+- **Email and password only.** Google sign-in on iPhone also needs "Sign in with Apple". Someone who joined
+  with Google sets a password from the sign-in screen.
+- **One session.** The app keeps its session token in the phone's secure storage. Opening a lesson,
+  puzzle, interview or tutor asks the API for a one-time code (`POST /auth/web-handoff`), which signs the page
+  in to that same session, so signing out ends both. If the server refuses the address, the app falls back to
+  the cookie that signing in left behind. The page then says whose account it is on, and the app stops if it is
+  not the same one.
+- **One alert email per sign-in.** The reader looks like a new browser to the server, so the first lesson
+  after signing in sends the learner one "new sign-in" email.
+- **Each web page is held to its own kind.** `src/lib/links.ts` decides every link: in a lesson, a lesson stays, a course opens
+  the native page, an outside site opens in the browser, and checkout, catalog and admin pages do not open.
+  `src/lib/reader-script.ts` runs inside the page, because the website changes pages without loading them. It also hides the website's menus by name;
+  `tests/reader-script.test.ts` fails when the website renames one.
+- **Ranks follow the learner's own choices.** Joining the leaderboard is a choice, and an account that hides
+  levels on the website sees none here.
+- **Listening position is saved on the phone, per learner.** The website does the same per browser, so the
+  two do not share a position yet.
+- **The reminder is set on the phone.** No push service is involved.
+
+## Not in the first version
+
+Labs, instructor and admin tools, sign-up, buying, offline lessons, offline audio, dark mode.
+
+## What needs a real phone
+
+A browser cannot show these, so check them on a phone before any release:
+
+1. A lesson opens signed in, the website's audio card is hidden, and the back arrow returns to the course.
+2. The emailed sign-in code, and "Forgot or never set a password".
+3. A lesson video plays, also full screen, and pauses the app's audio.
+4. Audio keeps playing with the screen locked, with controls on the lock screen. This needs a real build:
+   Expo Go cannot do it.
+5. The daily reminder arrives at the chosen hour.
+6. A puzzle opens signed in, can be solved, and shows as solved in Practice.
+7. A tutor or interview call hears the learner and can be heard. The microphone needs its own permission.
+8. Marking a sentence in a lesson, then finding it under Highlights.
+9. Text at the phone's largest size, and VoiceOver or TalkBack.
