@@ -80,14 +80,18 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
     sound.play();
   }
 
-  /** A sleep timer that ran out while nothing played has done its job: sound started after that is wanted. */
+  // Stopped by the learner, the phone or the end of the course, and not just waiting for the network.
+  let stopped = false;
+
+  /** A sleep timer that ran out while the sound was stopped has done its job: sound started after that is wanted. */
   function dropOldTimer() {
-    if (state.sleep?.until && now() >= state.sleep.until && !state.playing && !state.waiting) set({ sleep: null });
+    if (stopped && state.sleep?.until && now() >= state.sleep.until) set({ sleep: null });
   }
 
   function start(index: number, at: number) {
     const next = state.book?.tracks[index];
     if (!state.book || !next) return;
+    stopped = false;
     settling = { target: at, seeks: 0, asked: 0, play: at > 0 };
     set({ index, position: at, duration: saved?.tracks[next.chapter]?.d || next.minutes * 60, playing: false, waiting: true, error: false });
     sound.load(next.src);
@@ -119,7 +123,9 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
   sound.onStatus((status) => {
     if (!state.book) return;
     dropOldTimer();
+    if (status.playing) stopped = false;
     if (status.error) {
+      stopped = true;
       settling = null;
       begun = null;
       return set({ error: true, playing: false, waiting: false });
@@ -128,6 +134,7 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
 
     const duration = status.duration > 0 ? status.duration : state.duration;
     if (status.didJustFinish) {
+      stopped = true;
       set({ position: duration, duration, playing: false, waiting: false });
       save(duration);
       if (state.sleep?.choice === "chapter") return set({ sleep: null });
@@ -138,6 +145,7 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
     if (begun && (Math.abs(status.currentTime - begun.from) > 0.1 || now() > begun.until)) begun = null;
     const starting = begun !== null && !status.playing;
     const paused = (state.playing || wasStarting) && !starting && !status.playing && !status.isBuffering;
+    if (paused) stopped = true;
     set({ position: status.currentTime, duration, playing: status.playing, waiting: starting || (status.playing || paused ? false : state.waiting), error: false });
     if (state.sleep?.until && status.playing && now() >= state.sleep.until) {
       sound.pause();
@@ -194,12 +202,14 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
       if (!track()) return;
       if (state.playing || state.waiting) {
         begun = null;
+        stopped = true;
         sound.pause();
         save();
         return set({ playing: false, waiting: false });
       }
       dropOldTimer();
       if (state.error || state.position >= state.duration - 1) return restart();
+      stopped = false;
       set({ waiting: true });
       if (settling) settling.play = true;
       else play();

@@ -259,6 +259,20 @@ describe("the sleep timer", () => {
     expect(s.player.get()).toMatchObject({ playing: true, sleep: null });
   });
 
+  it("still stops when the time runs out while the sound is loading", async () => {
+    await s.player.open("u1", book);
+    s.report({ currentTime: 0 });
+    s.player.changeSleep();
+    s.pass(5);
+    s.report({ currentTime: 5 });
+    s.report({ currentTime: 5, playing: false, isBuffering: true });
+    s.pass(16 * 60);
+    s.report({ currentTime: 5, playing: false, isBuffering: true });
+    s.report({ currentTime: 6 });
+    expect(s.sound.pause).toHaveBeenCalledTimes(1);
+    expect(s.player.get()).toMatchObject({ playing: false, sleep: null });
+  });
+
   it("turns off after the last choice, and when the player closes", async () => {
     await s.player.open("u1", book);
     for (let press = 0; press < 5; press++) s.player.changeSleep();
