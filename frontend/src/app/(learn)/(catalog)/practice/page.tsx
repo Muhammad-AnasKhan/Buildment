@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { SITE_SHARE_IMAGE } from "@/lib/site";
 import { areaById } from "@/lib/learn-areas";
@@ -67,6 +68,8 @@ export default async function PracticePage({ searchParams }: { searchParams: Sea
         mood="think"
         intro="One subject, five minutes a day. It starts with a question, not a lecture, and helps you work the answer out when you cannot."
       />
+
+      <Link href="/interviews" className="mt-6 inline-flex font-medium text-primary underline underline-offset-4">Practise a voice interview →</Link>
 
       <div className="mt-8">
         <FilterChips

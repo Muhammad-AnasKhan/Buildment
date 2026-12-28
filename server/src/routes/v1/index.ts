@@ -27,6 +27,7 @@ import desktopRoutes from "./desktop.js";
 import classRoutes from "./classes.js";
 import teachClassRoutes from "./teach-classes.js";
 import organizationRoutes from "./organizations.js";
+import interviewRoutes from "./interviews.js";
 import voiceRoutes from "./voice.js";
 import scimRoutes from "./scim.js";
 import { enforceDesktopMinVersion } from "../../middlewares/desktop-version.js";
@@ -67,6 +68,7 @@ router.use("/visual-labs", visualLabRoutes);
 router.use("/desktop", desktopRoutes);
 router.use("/classes", classRoutes);
 router.use("/organizations", organizationRoutes);
+router.use("/interviews", interviewRoutes);
 router.use("/voice", voiceRoutes);
 router.use("/scim/v2", scimRoutes);
 
