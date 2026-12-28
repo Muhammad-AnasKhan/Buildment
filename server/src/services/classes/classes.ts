@@ -18,7 +18,7 @@ import type { SessionUser } from "../../types/auth.js";
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from "../../utils/errors.js";
 import { ORGANIZATION_ERROR_CODES } from "../../shared/api/organizations.js";
 import { canAccessTeachSurface } from "../auth/access-rules.js";
-import { requireMembership } from "../organizations/members.js";
+import { requireMembership, syncDomainMembership } from "../organizations/members.js";
 import { appBaseUrl } from "../email/send.js";
 import { selfEnroll } from "../enrollment/self-enroll.js";
 import { buildLearnerModuleCompletionResolver } from "../learner/org-training.js";
@@ -389,6 +389,11 @@ export async function joinClass(user: SessionUser, code: string): Promise<JoinCl
     throw new ForbiddenError("Organization policy does not allow learners to join classes with a code.", "ORGANIZATION_CLASS_JOIN_DISABLED");
   }
 
+  // A company team is for its own people, whatever the join mode. A school's students need no membership by default.
+  const membersOnly = Boolean(policy) && (row.organization?.type === "COMPANY" || policy?.effective.joinMode !== "DOMAIN_AUTO_JOIN");
+  // An employee may open a team link before anything else has added them through their company address.
+  if (membersOnly) await syncDomainMembership(user);
+
   await prisma.$transaction(async (tx) => {
     if (row.organization?.id) {
       await lockOrganizationMemberships(tx, row.organization.id);
@@ -396,7 +401,7 @@ export async function joinClass(user: SessionUser, code: string): Promise<JoinCl
         throw new ForbiddenError("Ask an organization admin for an invite to rejoin before joining this class.", "ORGANIZATION_REENTRY_REQUIRES_INVITE");
       }
     }
-    if (row.organization?.id && policy && policy.effective.joinMode !== "DOMAIN_AUTO_JOIN") {
+    if (row.organization?.id && policy && membersOnly) {
       const member = await tx.organizationMember.findUnique({
         where: { organizationId_userId: { organizationId: row.organization.id, userId: user.id } },
         select: { id: true },
@@ -405,7 +410,9 @@ export async function joinClass(user: SessionUser, code: string): Promise<JoinCl
         throw new ForbiddenError(
           policy.effective.joinMode === "INVITE_ONLY"
             ? "This organization is invite only. Ask an admin for an invite first."
-            : "Ask an organization admin to approve your join request first.",
+            : policy.effective.joinMode === "APPROVAL_REQUIRED"
+              ? "Ask an organization admin to approve your join request first."
+              : "This team is only for people in the company. Ask an admin for an invite first.",
           "ORGANIZATION_MEMBERSHIP_REQUIRED",
         );
       }

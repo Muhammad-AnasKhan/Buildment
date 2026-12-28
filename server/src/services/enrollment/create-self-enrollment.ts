@@ -1,4 +1,4 @@
-import type { PrismaClient } from "../../generated/prisma/index.js";
+import type { Prisma, PrismaClient } from "../../generated/prisma/index.js";
 import { assignmentForNewEnrollment } from "../courses/variant-assignment.js";
 import { lifecycleForSignedInEnrollment } from "./lifecycle.js";
 import { rankLearnerCoupons } from "../financials/coupon-priority.js";
@@ -31,6 +31,22 @@ export type SelfEnrollmentResult = {
   /** The learner is the course's instructor: free access, no payment, no new-enrollment notice. */
   ownCourse?: boolean;
 };
+
+/**
+ * A private course is open to members of its organization. Schools also let students into a class by code
+ * without making them members, so a student in one of the school's classes may take that class's courses.
+ */
+async function mayTakePrivateCourse(tx: Prisma.TransactionClient, course: { id: string; organizationId: string | null }, userId: string): Promise<boolean> {
+  const { organizationId } = course;
+  if (!organizationId) return false;
+  const member = await tx.organizationMember.findUnique({ where: { organizationId_userId: { organizationId, userId } }, select: { id: true } });
+  if (member) return true;
+  const student = await tx.teachingClassMember.findFirst({
+    where: { userId, class: { organizationId, organization: { type: "EDUCATION" }, archivedAt: null, courses: { some: { courseId: course.id } } } },
+    select: { id: true },
+  });
+  return Boolean(student);
+}
 
 export async function createSelfEnrollment(
   db: PrismaClient,
@@ -84,6 +100,10 @@ export async function createSelfEnrollment(
     // A dropped or cancelled row can be re-enrolled by the learner at their own cost. The same row is
     // reused because (courseId, userId) is unique; any organization link is released.
     const dropped = Boolean(existing && (existing.lifecycle === "CANCELLED" || existing.status === "DROPPED"));
+    // Someone already assigned the course (for example by an invite) may still finish paying for it.
+    if (course.visibility === "ORGANIZATION" && (!existing || dropped) && !(await mayTakePrivateCourse(tx, course, input.userId))) {
+      throw new SelfEnrollmentError("COURSE_NOT_FOUND", "Course not found.");
+    }
     if (existing && !dropped && existing.lifecycle !== "PAYMENT_REQUIRED") {
       throw new SelfEnrollmentError("ALREADY_ENROLLED", "You are already enrolled in this course.");
     }

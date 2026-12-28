@@ -17,3 +17,27 @@ export async function hasOrganizationRemoval(
     select: { id: true },
   }));
 }
+
+/**
+ * Ends the course access that came with a membership: classes, seats, enrollments the organization funded,
+ * and free enrollments in its private courses (joining a team records those as the learner's own).
+ * A course the person paid for themselves stays theirs.
+ */
+export async function endOrganizationAccess(tx: Prisma.TransactionClient, organizationId: string, userId: string): Promise<void> {
+  await tx.teachingClassMember.deleteMany({ where: { userId, class: { organizationId } } });
+  await tx.organizationSeatAssignment.deleteMany({ where: { organizationId, userId, classId: null } });
+  await tx.enrollment.updateMany({
+    where: {
+      userId,
+      lifecycle: { in: ["ACTIVE", "COMPLETED"] },
+      OR: [
+        { organizationId },
+        {
+          course: { organizationId, visibility: "ORGANIZATION" },
+          NOT: { payment: { is: { status: "SUCCEEDED", amountCents: { gt: 0 } } } },
+        },
+      ],
+    },
+    data: { lifecycle: "CANCELLED", status: "DROPPED" },
+  });
+}
