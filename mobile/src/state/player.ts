@@ -1,7 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { isRunningInExpoGo } from "expo";
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
 import { useSyncExternalStore } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { SKIP_BACK, SKIP_FORWARD } from "@/lib/listening";
 import { createPlayerStore, type Sound, type SoundStatus } from "@/lib/player-store";
 
@@ -26,6 +27,8 @@ function phoneSound(): Sound {
     // Speech stays at its own pitch when it is faster.
     setSpeed: (speed) => player?.setPlaybackRate(speed, "high"),
     describe(track) {
+      // Expo Go on Android has no lock screen controls, and says so in a banner over the mini player.
+      if (Platform.OS === "android" && isRunningInExpoGo()) return;
       if (!track) return player?.clearLockScreenControls();
       get().setActiveForLockScreen(
         true,
