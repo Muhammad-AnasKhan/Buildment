@@ -1,12 +1,13 @@
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { useMemo, useRef, useState, type ComponentRef } from "react";
+import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import type { SyllabusChapter, SyllabusModule } from "@/lib/api-types";
 import { hrefFor } from "@/lib/open";
 import { findChapters, routeOf, type StopState } from "@/lib/route";
 import { Plug, Station, Upright } from "./cable";
 import { LiveDot } from "./dot";
 import { Icon } from "./icon";
+import { useToTop } from "./screen";
 import { color, font, gutter, radius, touch } from "./theme";
 import { Rows, T } from "./ui";
 
@@ -23,6 +24,9 @@ export function Route({ course, modules, here, cheer }: { course: string; module
   const [choices, setChoices] = useState<Record<string, boolean>>({});
   const [past, setPast] = useState(false);
   const [typed, setTyped] = useState("");
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const toTop = useToTop();
+  const { height } = useWindowDimensions();
   const holds = (module: SyllabusModule) => module.chapters.some((chapter) => chapter.slug === here);
   const isOpen = (module: SyllabusModule) => choices[module.id] ?? holds(module);
 
@@ -34,11 +38,12 @@ export function Route({ course, modules, here, cheer }: { course: string; module
   const total = modules.reduce((sum, module) => sum + module.chapters.length, 0);
 
   return (
-    <View style={styles.box}>
+    // While searching it stays a screen tall, so a short list of finds does not pull the field back down.
+    <View ref={box} style={[styles.box, typed ? { minHeight: height } : null]}>
       {total >= SEARCH_FROM ? (
         <View style={styles.search}>
           <Icon name="search" size={19} color={color.muted} />
-          <TextInput value={typed} onChangeText={setTyped} aria-label="Find a chapter" placeholder="Find a chapter" placeholderTextColor={color.muted} autoCorrect={false} returnKeyType="search" selectionColor={color.cobalt} style={styles.input} />
+          <TextInput onFocus={() => toTop(box)} value={typed} onChangeText={setTyped} aria-label="Find a chapter" placeholder="Find a chapter" placeholderTextColor={color.muted} autoCorrect={false} returnKeyType="search" selectionColor={color.cobalt} style={styles.input} />
           {typed ? (
             <Pressable role="button" aria-label="Clear" hitSlop={14} onPress={() => setTyped("")}>
               <Icon name="close-circle" size={20} color={color.muted} />
