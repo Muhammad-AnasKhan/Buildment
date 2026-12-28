@@ -1,7 +1,7 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { player, usePlayer } from "@/state/player";
+import { Icon } from "./icon";
 import { color, touch } from "./theme";
 import { T } from "./ui";
 
@@ -22,7 +22,7 @@ export function MiniPlayer() {
         </T>
       </Pressable>
       <Pressable role="button" aria-label={playing || waiting ? "Pause" : "Play"} onPress={() => player.toggle()} style={styles.button}>
-        {waiting ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name={playing ? "pause" : "play"} size={26} color="#FFFFFF" />}
+        {waiting ? <ActivityIndicator color="#FFFFFF" /> : <Icon name={playing ? "pause" : "play"} size={26} color="#FFFFFF" />}
       </Pressable>
     </View>
   );

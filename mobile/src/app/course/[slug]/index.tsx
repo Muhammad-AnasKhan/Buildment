@@ -1,7 +1,7 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { Icon } from "@/components/icon";
 import { Screen } from "@/components/screen";
 import { color, radius, touch } from "@/components/theme";
 import { Button, Empty, Notice, ProgressBar, T } from "@/components/ui";
@@ -96,7 +96,7 @@ function ChapterRow({ chapter, first, onOpen }: { chapter: SyllabusChapter; firs
       onPress={onOpen}
       style={({ pressed }) => [styles.chapter, !first && styles.divided, pressed && { backgroundColor: color.cobaltSoft }]}
     >
-      <Ionicons name={chapter.locked ? "lock-closed-outline" : mark.name} size={22} color={chapter.locked ? color.muted : mark.color} />
+      <Icon name={chapter.locked ? "lock-closed-outline" : mark.name} size={22} color={chapter.locked ? color.muted : mark.color} />
       <View style={styles.grow}>
         <T tone="label" style={chapter.locked ? { color: color.muted } : undefined}>
           {chapter.title}

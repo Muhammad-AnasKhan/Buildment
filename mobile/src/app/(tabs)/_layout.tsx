@@ -1,13 +1,11 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { Tabs } from "expo-router";
-import type { ComponentProps } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Icon, type IconName } from "@/components/icon";
 import { color, font } from "@/components/theme";
 
-type Icon = ComponentProps<typeof Ionicons>["name"];
-const icon = (on: Icon, off: Icon) =>
+const icon = (on: IconName, off: IconName) =>
   function TabIcon({ focused }: { focused: boolean }) {
-    return <Ionicons name={focused ? on : off} size={24} color={focused ? color.cobalt : color.muted} />;
+    return <Icon name={focused ? on : off} size={24} color={focused ? color.cobalt : color.muted} />;
   };
 
 // Games get their own tab here once they are ready.

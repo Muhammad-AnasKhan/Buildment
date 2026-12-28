@@ -1,9 +1,9 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { useState, type ComponentProps } from "react";
+import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Dot } from "@/components/dot";
+import { Icon, type IconName } from "@/components/icon";
 import { color, pageWidth, radius } from "@/components/theme";
 import { Button, Empty, Notice, T } from "@/components/ui";
 import { clock, SKIP_BACK, SKIP_FORWARD } from "@/lib/listening";
@@ -35,7 +35,7 @@ export default function PlayerScreen() {
             <IconButton icon="play-skip-back" label="Previous chapter" disabled={index === 0} onPress={() => player.jump(index - 1)} />
             <SkipButton seconds={SKIP_BACK} back onPress={player.back} />
             <Pressable role="button" aria-label={playing || waiting ? "Pause" : "Play"} onPress={() => player.toggle()} style={({ pressed }) => [styles.play, pressed && { backgroundColor: color.cobaltPressed }]}>
-              {waiting ? <ActivityIndicator size="large" color="#FFFFFF" /> : <Ionicons name={playing ? "pause" : "play"} size={38} color="#FFFFFF" />}
+              {waiting ? <ActivityIndicator size="large" color="#FFFFFF" /> : <Icon name={playing ? "pause" : "play"} size={38} color="#FFFFFF" />}
             </Pressable>
             <SkipButton seconds={SKIP_FORWARD} onPress={player.forward} />
             <IconButton icon="play-skip-forward" label="Next chapter" disabled={index === book.tracks.length - 1} onPress={() => player.jump(index + 1)} />
@@ -93,10 +93,10 @@ function Scrubber({ position, duration }: { position: number; duration: number }
   );
 }
 
-function IconButton({ icon, label, disabled, onPress }: { icon: ComponentProps<typeof Ionicons>["name"]; label: string; disabled?: boolean; onPress: () => void }) {
+function IconButton({ icon, label, disabled, onPress }: { icon: IconName; label: string; disabled?: boolean; onPress: () => void }) {
   return (
     <Pressable role="button" aria-label={label} disabled={disabled} onPress={onPress} style={[styles.icon, disabled && { opacity: 0.35 }]}>
-      <Ionicons name={icon} size={26} color={color.ink} />
+      <Icon name={icon} size={26} color={color.ink} />
     </Pressable>
   );
 }
@@ -104,7 +104,7 @@ function IconButton({ icon, label, disabled, onPress }: { icon: ComponentProps<t
 function SkipButton({ seconds, back, onPress }: { seconds: number; back?: boolean; onPress: () => void }) {
   return (
     <Pressable role="button" aria-label={back ? `Back ${seconds} seconds` : `Forward ${seconds} seconds`} onPress={onPress} style={styles.icon}>
-      <Ionicons name={back ? "play-back" : "play-forward"} size={22} color={color.ink} />
+      <Icon name={back ? "play-back" : "play-forward"} size={22} color={color.ink} />
       <T tone="small" style={{ color: color.ink }}>
         {seconds}s
       </T>

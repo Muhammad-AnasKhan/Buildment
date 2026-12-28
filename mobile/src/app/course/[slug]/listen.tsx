@@ -1,8 +1,8 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { Fragment } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { Icon } from "@/components/icon";
 import { Screen } from "@/components/screen";
 import { color, radius, touch } from "@/components/theme";
 import { Button, Empty, T } from "@/components/ui";
@@ -73,7 +73,7 @@ export default function ListenToCourseScreen() {
                 onPress={() => void player.open(userId, book, track.chapter)}
                 style={({ pressed }) => [styles.track, styles.divided, on && styles.on, pressed && { backgroundColor: color.cobaltSoft }]}
               >
-                <Ionicons name={on ? "volume-high" : state?.done ? "checkmark-circle" : "play-circle-outline"} size={24} color={state?.done && !on ? color.ok : color.cobalt} />
+                <Icon name={on ? "volume-high" : state?.done ? "checkmark-circle" : "play-circle-outline"} size={24} color={state?.done && !on ? color.ok : color.cobalt} />
                 <View style={styles.grow}>
                   <T tone="label">{track.title}</T>
                   <T tone="small">{on ? (playing.playing || playing.waiting ? "Playing now" : "Paused") : from > 0 ? `${listenLength(track.minutes)}, stopped at ${clock(from)}` : listenLength(track.minutes)}</T>

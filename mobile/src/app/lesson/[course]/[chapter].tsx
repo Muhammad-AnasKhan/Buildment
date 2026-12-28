@@ -1,9 +1,9 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useLocalSearchParams } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import * as WebBrowser from "expo-web-browser";
+import { Icon } from "@/components/icon";
 import { LessonPage } from "@/components/lesson-page";
 import { MiniPlayer } from "@/components/mini-player";
 import { color } from "@/components/theme";
@@ -125,7 +125,7 @@ function ListenBar({ course, chapter }: { course: string; chapter: string }) {
   if (!book || !track || already || now.status !== "signed-in") return null;
   return (
     <Pressable role="button" onPress={() => void player.open(now.user.id, book, chapter)} style={({ pressed }) => [styles.listen, pressed && { backgroundColor: color.cobaltSoft }]}>
-      <Ionicons name="headset" size={22} color={color.cobalt} />
+      <Icon name="headset" size={22} color={color.cobalt} />
       <T tone="label" style={{ color: color.cobalt }}>
         Listen to this chapter, {listenLength(track.minutes)}
       </T>

@@ -1,6 +1,6 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
+import { Icon } from "@/components/icon";
 import { Screen } from "@/components/screen";
 import { color, radius } from "@/components/theme";
 import { Button, Empty, Notice, T } from "@/components/ui";
@@ -39,11 +39,11 @@ export default function ListenScreen() {
               onPress={() => router.push({ pathname: "/course/[slug]/listen", params: { slug: course.slug } })}
               style={({ pressed }) => [styles.row, pressed && { backgroundColor: color.cobaltSoft }]}
             >
-              <Ionicons name="headset" size={24} color={color.cobalt} />
+              <Icon name="headset" size={24} color={color.cobalt} />
               <T tone="label" style={styles.grow}>
                 {course.title}
               </T>
-              <Ionicons name="chevron-forward" size={20} color={color.muted} />
+              <Icon name="chevron-forward" size={20} color={color.muted} />
             </Pressable>
           ))}
         </View>
