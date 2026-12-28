@@ -8,18 +8,25 @@ sdk="${ANDROID_HOME:?}"
 tools="$sdk/cmdline-tools/latest/bin"
 image="system-images;android-35;google_apis;x86_64"
 adb="$sdk/platform-tools/adb"
+# The tool that makes the emulator and the one that runs it look in different folders unless told.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 
 sudo chmod 666 /dev/kvm
 (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
 echo no | "$tools/avdmanager" create avd --force --name test --package "$image" --device pixel_6
 "$sdk/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > "$out/emulator.txt" 2>&1 &
+emulator=$!
 trap '"$adb" emu kill > /dev/null 2>&1 || true' EXIT
 
-"$adb" wait-for-device
+booted=""
 for _ in $(seq 1 120); do
-  [ "$("$adb" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && break
+  kill -0 "$emulator" 2> /dev/null || { cat "$out/emulator.txt"; echo "The emulator stopped."; exit 1; }
+  if [ "$(timeout 10 "$adb" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then booted=yes; break; fi
   sleep 3
 done
+[ -n "$booted" ] || { tail -20 "$out/emulator.txt"; echo "The emulator did not start in time."; exit 1; }
+echo "The emulator is running."
 "$adb" install -r "$apk"
 "$adb" logcat -c
 "$adb" shell monkey -p com.edorax.app -c android.intent.category.LAUNCHER 1 > /dev/null

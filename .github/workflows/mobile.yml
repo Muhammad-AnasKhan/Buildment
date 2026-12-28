@@ -71,9 +71,20 @@ jobs:
           name: edorax-android-test
           path: mobile/out/edorax-test.apk
           retention-days: 14
-      - name: Open it on a test phone
-        run: bash scripts/open-on-emulator.sh out/edorax-test.apk
-        timeout-minutes: 20
+
+  open:
+    name: Android test build opens
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: edorax-android-test
+          path: mobile/out
+      - run: bash scripts/open-on-emulator.sh out/edorax-test.apk
+        timeout-minutes: 15
       - uses: actions/upload-artifact@v4
         if: always()
         with:
