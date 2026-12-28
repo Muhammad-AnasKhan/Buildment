@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import { StyleSheet } from "react-native";
+import { splitTitle } from "@/lib/courses";
 import { size, type Download } from "@/lib/downloads";
 import { useDownloads } from "@/state/downloads";
 import { Cover } from "./cover";
@@ -23,7 +24,7 @@ export function SavedCourses({ title, toAudio }: { title?: string; toAudio?: boo
         <Row
           key={item.course}
           front={<Cover url={item.coverUrl} slug={item.course} ratio={4 / 3} style={styles.thumb} />}
-          title={item.title}
+          title={splitTitle(item.title).name}
           text={words(item)}
           last={index === items.length - 1}
           end={<Icon name="chevron-forward" size={18} color={color.muted} />}
