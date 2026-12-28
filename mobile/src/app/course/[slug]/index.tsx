@@ -8,7 +8,7 @@ import { Icon } from "@/components/icon";
 import { Route } from "@/components/route";
 import { Screen } from "@/components/screen";
 import { color, gutter } from "@/components/theme";
-import { Button, Empty, Notice, ProgressBar, Row, Rows, Stale, T } from "@/components/ui";
+import { Button, Empty, Notice, ProgressBar, Row, Stale, T } from "@/components/ui";
 import { WEB_URL } from "@/lib/config";
 import { splitTitle } from "@/lib/courses";
 import { placeFor } from "@/lib/links";
@@ -76,19 +76,22 @@ export default function CourseScreen() {
         </View>
       </View>
       {loaded.offline && offline ? <Notice>No connection to Edorax. This is the copy on your phone.</Notice> : <Stale error={error} onRetry={reload} />}
-      <Rows>
-        {audio ? (
-          <Row
-            front={<Icon name="headset" size={22} color={color.cobalt} />}
-            title="Listen to it"
-            text="Every recorded chapter, one after another"
-            end={<Icon name="chevron-forward" size={18} color={color.muted} />}
-            last
-            onPress={() => router.push({ pathname: "/course/[slug]/listen", params: { slug } })}
-          />
-        ) : null}
-        <DownloadBox overview={data} offline={offline} divided={audio} />
-      </Rows>
+      <DownloadBox
+        overview={data}
+        offline={offline}
+        above={
+          audio ? (
+            <Row
+              front={<Icon name="headset" size={22} color={color.cobalt} />}
+              title="Listen to it"
+              text="Every recorded chapter, one after another"
+              end={<Icon name="chevron-forward" size={18} color={color.muted} />}
+              last
+              onPress={() => router.push({ pathname: "/course/[slug]/listen", params: { slug } })}
+            />
+          ) : null
+        }
+      />
       <Route course={slug} modules={syllabus.modules} here={here} cheer={done ?? 0} />
     </Screen>
   );

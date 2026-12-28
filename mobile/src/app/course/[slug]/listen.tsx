@@ -62,9 +62,7 @@ export default function ListenToCourseScreen() {
         </View>
       </View>
       {offline ? <Notice>No connection to Edorax. Chapters on your phone still play.</Notice> : null}
-      <Rows>
-        <DownloadBox overview={overview} offline={offline} />
-      </Rows>
+      <DownloadBox overview={overview} offline={offline} />
       <Rows>
         {book.tracks.map((track, index) => {
           const state = saved?.tracks[track.chapter];

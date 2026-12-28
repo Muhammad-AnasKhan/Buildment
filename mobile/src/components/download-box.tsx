@@ -8,12 +8,12 @@ import { feel } from "@/state/feel";
 import { player } from "@/state/player";
 import { Icon, type IconName } from "./icon";
 import { color, gutter } from "./theme";
-import { Button, Link, Notice, ProgressBar, T } from "./ui";
+import { Button, Link, Notice, ProgressBar, Rows, T } from "./ui";
 
 const lessons = (count: number) => (count === 1 ? "1 lesson" : `${count} lessons`);
 
-/** Everything about keeping one course on the phone, as a row of a list: its size, its progress, stopping and deleting it. */
-export function DownloadBox({ overview, offline, divided }: { overview: CourseOverview; offline: boolean; divided?: boolean }) {
+/** Everything about keeping one course on the phone: its size, its progress, stopping and deleting it. `above` is a row to share the list with. */
+export function DownloadBox({ overview, offline, above }: { overview: CourseOverview; offline: boolean; above?: ReactNode }) {
   const { slug } = overview.course;
   const { ready, courses } = useDownloads();
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -32,30 +32,36 @@ export function DownloadBox({ overview, offline, divided }: { overview: CourseOv
     if (before.current === "downloading" && status === "saved") feel.done();
     before.current = status;
   }, [status]);
-  if (!ready || (!item && !plan)) return null;
+  if (!ready || (!item && !plan)) return above ? <Rows>{above}</Rows> : null;
 
   const part = (icon: IconName, tint: string, children: ReactNode) => (
-    <View style={[styles.part, divided && styles.divided]}>
-      <Icon name={icon} size={22} color={tint} />
-      <View style={styles.words}>{children}</View>
-    </View>
+    <Rows>
+      {above}
+      <View style={[styles.part, above ? styles.divided : null]}>
+        <Icon name={icon} size={22} color={tint} />
+        <View style={styles.words}>{children}</View>
+      </View>
+    </Rows>
   );
   if (!item) {
     return (
-      <Pressable
-        role="button"
-        onPress={() => {
-          feel.press();
-          void downloads.start(plan!);
-        }}
-        style={({ pressed }) => [styles.part, divided && styles.divided, pressed && { backgroundColor: color.cobaltSoft }]}
-      >
-        <Icon name="download-outline" size={22} color={color.cobalt} />
-        <View style={styles.words}>
-          <T tone="label">Download, about {size(plan!.bytes)}</T>
-          <T tone="small">{plan!.tracks.length > 0 ? "The audio, then the lesson text." : "The lesson text."} Videos, quizzes, puzzles and tutor calls still need the internet.</T>
-        </View>
-      </Pressable>
+      <Rows>
+        {above}
+        <Pressable
+          role="button"
+          onPress={() => {
+            feel.press();
+            void downloads.start(plan!);
+          }}
+          style={({ pressed }) => [styles.part, above ? styles.divided : null, pressed && { backgroundColor: color.cobaltSoft }]}
+        >
+          <Icon name="download-outline" size={22} color={color.cobalt} />
+          <View style={styles.words}>
+            <T tone="label">Download, about {size(plan!.bytes)}</T>
+            <T tone="small">{plan!.tracks.length > 0 ? "The audio, then the lesson text." : "The lesson text."} Videos, quizzes, puzzles and tutor calls still need the internet.</T>
+          </View>
+        </Pressable>
+      </Rows>
     );
   }
 
