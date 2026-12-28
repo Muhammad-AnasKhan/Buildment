@@ -5,11 +5,16 @@ import { createApp } from "../../src/app.js";
 import { env } from "../../src/config/env.js";
 import { prisma } from "../../src/db/prisma.js";
 import { createSession } from "../../src/services/auth/session.js";
-import { answerDay, checkPractice, loadGame, loadPractice, startToday } from "../../src/services/games/daily.js";
+import { answerDay, checkPractice, loadGame, loadHub, loadPractice, startToday } from "../../src/services/games/daily.js";
+import { solveSudokuSix } from "../../src/services/games/sudoku-six.js";
 import type { GameView } from "../../src/shared/api/games.js";
+import type { CableRunPuzzle } from "../../src/shared/games/cable-run.js";
+import { GAME_IDS, type GameId } from "../../src/shared/games/catalog.js";
+import type { SudokuSixPuzzle } from "../../src/shared/games/sudoku-six.js";
 import type { TwoDozenPuzzle, TwoDozenStep } from "../../src/shared/games/two-dozen.js";
 import { combine, fraction, isWhole, MATH_SIGNS, type Fraction } from "../../src/shared/games/fraction.js";
 import { dayKeyToDate, shiftDayKey } from "../../src/shared/lib/local-date.js";
+import { solveCableRun } from "../unit/services/games/solve-cable-run.js";
 
 // The clock is passed in, so these days are long past and never meet a developer's real puzzles.
 const app = createApp();
@@ -72,7 +77,7 @@ async function play(userId: string, from: Date, seconds: number, ms = 0) {
 const view = (userId: string, now: Date) => loadGame(GAME, { id: userId }, "signed-in", now);
 
 async function clearDays() {
-  await prisma.gameDay.deleteMany({ where: { gameId: GAME, day: { gte: dayKeyToDate(shiftDayKey(FIRST_DAY, -40)), lte: dayKeyToDate(LAST_DAY) } } });
+  await prisma.gameDay.deleteMany({ where: { day: { gte: dayKeyToDate(shiftDayKey(FIRST_DAY, -40)), lte: dayKeyToDate(LAST_DAY) } } });
 }
 
 beforeAll(clearDays);
@@ -117,11 +122,38 @@ describe("the daily puzzle and its clock", () => {
     expect((await answerDay(GAME, id, started.day, right, later(start, 90))).attempt.seconds).toBe(30);
     const row = await prisma.gameAttempt.findFirstOrThrow({ where: { userId: id } });
     expect(row.answer).not.toHaveProperty("seconds");
+    // The learner gets their own answer back, so the finished board can be drawn again.
+    expect((await view(id, later(start, 95))).you!.attempt!.answer).toEqual(row.answer);
   });
 
   it("refuses an answer from someone who never started", async () => {
     const id = await person("No Start");
     await expect(answerDay(GAME, id, "2019-03-04", { steps: [] }, time("2019-03-04", "10:00:00"))).rejects.toMatchObject({ code: "GAME_NOT_STARTED" });
+  });
+});
+
+describe("every game", () => {
+  const SOLVERS: Record<GameId, (puzzle: unknown) => unknown> = {
+    "two-dozen": (puzzle) => solve((puzzle as TwoDozenPuzzle).numbers),
+    "sudoku-six": (puzzle) => ({ cells: solveSudokuSix((puzzle as SudokuSixPuzzle).givens, 1)[0] }),
+    "cable-run": (puzzle) => ({ path: solveCableRun(puzzle as CableRunPuzzle) }),
+  };
+
+  it("runs the same daily round, with its own streak and its own winner", async () => {
+    const [fast, slow] = [await person("Fast Player"), await person("Slow Player")];
+    // A Monday, so every puzzle is an easy one.
+    const start = time("2019-03-04", "10:00:00");
+    for (const [index, gameId] of GAME_IDS.entries()) {
+      for (const [id, seconds] of [[fast, 60], [slow, 60 + index]] as const) {
+        const started = await startToday(gameId, id, start);
+        const { puzzle } = started.you!.attempt!;
+        expect(started.you!.streak.count).toBe(0);
+        const result = await answerDay(gameId, id, started.day, SOLVERS[gameId](puzzle), later(start, seconds));
+        expect(result).toMatchObject({ correct: true, attempt: { seconds }, game: { gameId, you: { streak: { count: 1 } } } });
+      }
+    }
+    const nextDay = await loadHub({ id: slow }, "signed-in", time("2019-03-05", "10:00:00"));
+    expect(nextDay.games.map((game) => [game.gameId, game.you!.wins])).toEqual([["two-dozen", 1], ["sudoku-six", 0], ["cable-run", 0]]);
   });
 });
 

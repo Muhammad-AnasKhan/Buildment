@@ -1,5 +1,6 @@
 // GENERATED from server/src/shared — do not edit here. Run `pnpm sync-shared` in server/.
 import { combine, fractionText, isWhole, type Fraction, type MathSign } from "./fraction";
+import type { PuzzleLevel } from "./level";
 
 // The rules of Two Dozen, run by the board in the browser and again by the server on the answer.
 // An answer is the list of merges, not a typed sum, so there is nothing to parse and any way of
@@ -7,8 +8,6 @@ import { combine, fractionText, isWhole, type Fraction, type MathSign } from "./
 
 export const TWO_DOZEN_TARGET = 24;
 export const TWO_DOZEN_COUNT = 4;
-
-export type PuzzleLevel = "easy" | "medium" | "hard";
 
 export interface TwoDozenPuzzle {
   numbers: number[];

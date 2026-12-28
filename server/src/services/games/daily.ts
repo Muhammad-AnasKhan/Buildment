@@ -50,7 +50,8 @@ async function puzzleFor(gameId: GameId, day: string): Promise<unknown> {
   return (await prisma.gameDay.findUniqueOrThrow({ where: { gameId_day: key }, select: { puzzle: true } })).puzzle;
 }
 
-type AttemptRow = { startedAt: Date; seconds: number | null; wrongTries: number };
+const ATTEMPT_FIELDS = { startedAt: true, seconds: true, wrongTries: true, answer: true } as const;
+type AttemptRow = { startedAt: Date; seconds: number | null; wrongTries: number; answer: unknown };
 
 async function attemptView(gameId: GameId, day: string, puzzle: unknown, row: AttemptRow, now: Date): Promise<GameAttemptView> {
   return {
@@ -58,6 +59,7 @@ async function attemptView(gameId: GameId, day: string, puzzle: unknown, row: At
     puzzle,
     elapsedSeconds: row.seconds ?? secondsBetween(row.startedAt, now),
     seconds: row.seconds,
+    answer: row.answer ?? null,
     wrongTries: row.wrongTries,
     place: row.seconds === null ? null : await placeForTime(gameId, day, row.seconds),
   };
@@ -80,7 +82,7 @@ async function loadYou(gameId: GameId, userId: string, today: string, now: Date)
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, leaderboardOptIn: true, gamificationHidden: true } }),
     prisma.gameAttempt.findUnique({
       where: { userId_gameId_day: { userId, gameId, day: dayKeyToDate(today) } },
-      select: { startedAt: true, seconds: true, wrongTries: true },
+      select: ATTEMPT_FIELDS,
     }),
     loadStreak(gameId, userId, today),
     prisma.gameWin.count({ where: { userId, gameId } }),
@@ -132,8 +134,7 @@ export async function startToday(gameId: GameId, userId: string, now: Date = new
 /** Checks an answer. The first right one stops the clock for good. */
 export async function answerDay(gameId: GameId, userId: string, day: string, answer: unknown, now: Date = new Date()): Promise<GameAnswerResult> {
   const key = { userId, gameId, day: dayKeyToDate(day) };
-  const select = { startedAt: true, seconds: true, wrongTries: true } as const;
-  const attempt = await prisma.gameAttempt.findUnique({ where: { userId_gameId_day: key }, select });
+  const attempt = await prisma.gameAttempt.findUnique({ where: { userId_gameId_day: key }, select: ATTEMPT_FIELDS });
   if (!attempt) throw new ConflictError("Start the puzzle first.", "GAME_NOT_STARTED");
 
   const puzzle = await puzzleFor(gameId, day);
@@ -153,7 +154,7 @@ export async function answerDay(gameId: GameId, userId: string, day: string, ans
     }
   }
 
-  const row = await prisma.gameAttempt.findUniqueOrThrow({ where: { userId_gameId_day: key }, select });
+  const row = await prisma.gameAttempt.findUniqueOrThrow({ where: { userId_gameId_day: key }, select: ATTEMPT_FIELDS });
   return {
     correct: row.seconds !== null,
     reason: row.seconds !== null ? null : reason,

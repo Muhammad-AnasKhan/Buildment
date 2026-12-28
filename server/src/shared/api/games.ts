@@ -21,6 +21,8 @@ export interface GameAttemptView {
   elapsedSeconds: number;
   /** Final time in whole seconds; null while playing. */
   seconds: number | null;
+  /** The learner's own right answer, so the finished board can be shown again. Null while playing. */
+  answer: unknown;
   wrongTries: number;
   /** Where the time stands among everyone on today's list, whether or not the learner is on it. Null while playing, or when too fast to rank. */
   place: number | null;
