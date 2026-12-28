@@ -176,7 +176,7 @@ function TodayRoom({ info, initial }: { info: GameInfo; initial: GameView }) {
       main={
         <>
           {attempt ? (
-            <Board key={attempt.day} puzzle={attempt.puzzle} locked={pending || solved} solved={solved} onAnswer={send} />
+            <Board key={attempt.day} puzzle={attempt.puzzle} answer={attempt.answer} locked={pending || solved} solved={solved} onAnswer={send} />
           ) : (
             <div className="border border-border bg-card p-6">
               <div className="flex flex-col items-start gap-5 sm:flex-row">
@@ -347,7 +347,7 @@ function PracticeRoom({ info, view, practice, signInHref }: { info: GameInfo; vi
       label={`Practice: ${dayText(practice.day)}. No clock, and it does not count.`}
       main={
         <>
-          <Board puzzle={practice.puzzle} locked={pending || solved} solved={solved} onAnswer={send} />
+          <Board puzzle={practice.puzzle} answer={null} locked={pending || solved} solved={solved} onAnswer={send} />
           {problem ? (
             <Problem
               text={problem}
