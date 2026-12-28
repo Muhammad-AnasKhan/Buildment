@@ -18,10 +18,8 @@ export async function resolveCourseEntitlement(userId: string, courseId: string)
   if (course.pricingType === "FREE" && classMembership) return { granted: true, source: "free_class", organizationId: classMembership.class.organizationId };
 
   const seat = await prisma.organizationSeatAssignment.findFirst({
-    where: { courseId, OR: [
-      { userId },
-      { class: { members: { some: { userId } }, archivedAt: null } },
-    ] }, select: { organizationId: true },
+    // Being in a class that has seats is not enough: the person must have got one of them.
+    where: { courseId, userId }, select: { organizationId: true },
   });
   if (seat) return { granted: true, source: "organization_seat", organizationId: seat.organizationId };
 

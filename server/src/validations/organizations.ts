@@ -23,6 +23,7 @@ export const bulkOrganizationInvitesBody = z.object({
 export const organizationCreditCheckoutBody = z.object({ credits: z.number().int().min(5000).max(1_000_000) });
 export const organizationSeatCheckoutBody = z.object({ courseId: id, seats: z.number().int().min(1).max(10000) });
 export const organizationMemberSeatBody = z.object({ courseId: id, userId: id });
+export const organizationSeatReleaseQuery = z.object({ courseId: id });
 export const organizationClassSeatBody = z.object({ courseId: id, classId: id });
 export const organizationBillingProfileBody = z.object({
   billingEmail: email.nullable(),

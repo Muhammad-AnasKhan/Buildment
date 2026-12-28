@@ -122,6 +122,11 @@ export default async function OrganizationClassPage({
       : []),
   ];
 
+  const teacher = orgDetail.classes.find((item) => item.id === detail.id)?.teacher;
+  const lead = isAdmin && teacher
+    ? { current: teacher, choices: orgDetail.members.filter((member) => member.role !== "LEARNER").map((member) => ({ id: member.userId, name: member.name })) }
+    : undefined;
+
   // Compute class KPIs from live member/gradebook data
   const memberProgresses = detail.members.flatMap((m) =>
     m.courses.filter((c) => c.state === "active" || c.state === "completed").map((c) => c.percentComplete),
@@ -244,7 +249,7 @@ export default async function OrganizationClassPage({
               node: <RosterPanel detail={detail} organizationId={orgDetail.id} />,
             },
             { key: "due-dates", label: "Due dates", node: <DueDatesPanel detail={detail} /> },
-            { key: "settings", label: "Settings", node: <SettingsPanel detail={detail} options={options} /> },
+            { key: "settings", label: "Settings", node: <SettingsPanel detail={detail} options={options} lead={lead} /> },
           ]}
         />
       </div>

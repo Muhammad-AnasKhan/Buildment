@@ -1,0 +1,4 @@
+<p><strong><%= inviter %></strong> invited you to join <strong><%= organizationName %></strong> on Edorax as <%= roleLabel %>.</p>
+<%- include('button', { url, label: 'Accept invitation' }) %>
+<p style="font-size:14px;color:#667085;">Sign in with <%= email %>, or create an account with that address after opening the link. The invitation expires on <%= expires %>.</p>
+<p style="font-size:12px;color:#667085;">If the button does not work, copy this link into your browser:<br><a href="<%= url %>"><%= url %></a></p>

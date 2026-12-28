@@ -61,6 +61,7 @@ export async function dashboard(req: Request, res: Response) {
     res,
     await loadMenteeDashboard({
       learnerId: user.id,
+      personalOnly: (req.query as { scope?: string }).scope === "personal",
       learnerName: displayName(user),
       bypassLocking: shouldBypassProgressGating(user),
     })

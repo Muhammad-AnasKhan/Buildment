@@ -14,6 +14,8 @@ import type { SessionUser } from "../../types/auth.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../utils/errors.js";
 import { appBaseUrl } from "../email/send.js";
 import { recordOrganizationEvent } from "./audit.js";
+import { dispatchNotification } from "../notifications/service.js";
+import { emailOrganizationInvites } from "../notifications/events.js";
 import { getOrganizationPolicy } from "./policies.js";
 import { endOrganizationAccess, hasOrganizationRemoval, lockOrganizationMemberships } from "./membership-state.js";
 
@@ -24,6 +26,7 @@ import { endOrganizationAccess, hasOrganizationRemoval, lockOrganizationMembersh
 // API credentials, credits and free course access stay with platform admins.
 
 const INVITE_DAYS = 14;
+const ROLE_RANK: Record<OrganizationRole, number> = { LEARNER: 0, MENTOR: 1, ADMIN: 2 };
 const ACTIVE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 const iso = (value: Date | null) => value?.toISOString() ?? null;
@@ -448,6 +451,7 @@ export async function createInvite(
       expiresAt: new Date(Date.now() + INVITE_DAYS * 24 * 60 * 60 * 1000),
     },
   });
+  await dispatchNotification(() => emailOrganizationInvites([invite.id]));
   return {
     id: invite.id,
     role: invite.role,
@@ -465,6 +469,7 @@ export async function createBulkInvites(user: SessionUser, organizationId: strin
   const rows = await prisma.$transaction(emails.map((email) => prisma.organizationInvite.create({
     data: { organizationId, token: randomBytes(24).toString("base64url"), role: input.role, email, invitedById: user.id, expiresAt },
   })));
+  await dispatchNotification(() => emailOrganizationInvites(rows.map((invite) => invite.id)));
   return rows.map((invite) => ({ id: invite.id, role: invite.role, email: invite.email, url: organizationInviteUrl(invite.token), expiresAt: invite.expiresAt.toISOString(), createdAt: invite.createdAt.toISOString() }));
 }
 
@@ -530,7 +535,8 @@ export async function acceptInvite(user: SessionUser, token: string): Promise<Ac
     const existing = await tx.organizationMember.findUnique({
       where: { organizationId_userId: { organizationId: invite.organizationId, userId: user.id } },
     });
-    const role: OrganizationRole = existing?.role === "ADMIN" ? "ADMIN" : invite.role;
+    // An invite can raise a member's role, never lower it: roles are lowered on the People tab.
+    const role: OrganizationRole = existing && ROLE_RANK[existing.role] > ROLE_RANK[invite.role] ? existing.role : invite.role;
     await tx.organizationMemberRemoval.deleteMany({ where: { organizationId: invite.organizationId, userId: user.id } });
     if (existing) await tx.organizationMember.update({ where: { id: existing.id }, data: { role } });
     else await tx.organizationMember.create({ data: { organizationId: invite.organizationId, userId: user.id, role } });

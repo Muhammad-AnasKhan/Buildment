@@ -18,7 +18,8 @@ import type { SessionUser } from "../../types/auth.js";
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from "../../utils/errors.js";
 import { ORGANIZATION_ERROR_CODES } from "../../shared/api/organizations.js";
 import { canAccessTeachSurface } from "../auth/access-rules.js";
-import { requireMembership, syncDomainMembership } from "../organizations/members.js";
+import { requireMembership, requireOrganizationAdmin, syncDomainMembership } from "../organizations/members.js";
+import { recordOrganizationEvent } from "../organizations/audit.js";
 import { appBaseUrl } from "../email/send.js";
 import { selfEnroll } from "../enrollment/self-enroll.js";
 import { buildLearnerModuleCompletionResolver } from "../learner/org-training.js";
@@ -186,9 +187,11 @@ export async function createClass(
 export async function updateClass(
   user: SessionUser,
   classId: string,
-  input: { name?: string; courseIds?: string[]; startsAt?: string | null; endsAt?: string | null; archived?: boolean }
+  input: { name?: string; courseIds?: string[]; startsAt?: string | null; endsAt?: string | null; archived?: boolean; teacherId?: string }
 ): Promise<ClassSummary> {
   const owned = await requireOwnClass(user, classId);
+  const newTeacherId = input.teacherId !== undefined && input.teacherId !== owned.teacherId ? input.teacherId : null;
+  if (newTeacherId) await requireCanHandOver(user, owned, newTeacherId);
   const startsAt = input.startsAt === undefined ? owned.startsAt : toDate(input.startsAt)!;
   const endsAt = input.endsAt === undefined ? owned.endsAt : toDate(input.endsAt)!;
   if (startsAt && endsAt && endsAt <= startsAt) throw new UnprocessableError("The end date must be after the start date.");
@@ -214,12 +217,30 @@ export async function updateClass(
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.startsAt !== undefined ? { startsAt } : {}),
         ...(input.endsAt !== undefined ? { endsAt } : {}),
+        ...(newTeacherId ? { teacherId: newTeacherId } : {}),
         ...(input.archived !== undefined ? { archivedAt: input.archived ? (owned.archivedAt ?? new Date()) : null } : {}),
       },
       select: summarySelect,
     });
   });
+  if (newTeacherId && owned.organizationId) {
+    await recordOrganizationEvent({ organizationId: owned.organizationId, actorId: user.id, action: "class.teacher-changed", summary: `Changed who leads ${row.name}.`, metadata: { classId, from: owned.teacherId, to: newTeacherId } });
+  }
   return toSummary(row);
+}
+
+/** Only an organization admin may hand a class over, and only to someone who can teach in that organization. */
+async function requireCanHandOver(user: SessionUser, found: { id: string; organizationId: string | null }, teacherId: string): Promise<void> {
+  if (!found.organizationId) throw new UnprocessableError("Only an organization's class can be handed to someone else.");
+  await requireOrganizationAdmin(user, found.organizationId);
+  const member = await prisma.organizationMember.findUnique({
+    where: { organizationId_userId: { organizationId: found.organizationId, userId: teacherId } },
+    select: { role: true },
+  });
+  if (!member || member.role === "LEARNER") throw new UnprocessableError("Pick a mentor or an admin of this organization.");
+  if (await prisma.teachingClassMember.count({ where: { classId: found.id, userId: teacherId } })) {
+    throw new ConflictError("This person is a learner in the class. Remove them from it first.");
+  }
 }
 
 /** A new code. The old one stops working at once; current members stay. */

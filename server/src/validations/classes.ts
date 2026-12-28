@@ -26,6 +26,8 @@ export const updateClassBody = z
     startsAt: when.optional(),
     endsAt: when.optional(),
     archived: z.boolean().optional(),
+    /** Organization admins only: hand the class to another mentor or admin of the organization. */
+    teacherId: id.optional(),
   })
   .refine(datesInOrder, datesMessage);
 
