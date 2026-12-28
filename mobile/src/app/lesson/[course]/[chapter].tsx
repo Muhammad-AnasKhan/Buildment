@@ -9,7 +9,7 @@ import { MiniPlayer } from "@/components/mini-player";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { SavedLesson } from "@/components/saved-lesson";
 import { color, gutter } from "@/components/theme";
-import { Button, Empty, T } from "@/components/ui";
+import { Button, Empty, Link, T } from "@/components/ui";
 import { isMissingRoute } from "@/lib/api";
 import { WEB_URL } from "@/lib/config";
 import { orSaved } from "@/lib/downloads";
@@ -20,6 +20,7 @@ import { hrefFor } from "@/lib/open";
 import type { Book } from "@/lib/player-store";
 import { bookFor, courseFor } from "@/state/books";
 import { downloads } from "@/state/downloads";
+import { feel } from "@/state/feel";
 import { player, usePlayer } from "@/state/player";
 import { api, useSession } from "@/state/session";
 
@@ -166,14 +167,10 @@ function Saved({ course, chapter, source, onChapter, onLink }: { course: string;
           <T tone="label">Saved copy</T>
           <T tone="small">Reading it here does not mark it as done.</T>
         </View>
-        <Pressable role="button" hitSlop={12} onPress={() => onChapter(chapter)} style={({ pressed }) => pressed && { opacity: 0.6 }}>
-          <T tone="label" style={{ color: color.cobalt }}>
-            Go online
-          </T>
-        </Pressable>
+        <Link label="Go online" onPress={() => onChapter(chapter)} />
       </View>
       <SavedLesson title={title} html={html} onLink={onLink} />
-      {next && !next.locked ? <Button kind="quiet" style={styles.next} label={`Next: ${next.title}`} onPress={() => onChapter(next.slug)} /> : null}
+      {next && !next.locked ? <Button kind="quiet" lines={1} style={styles.next} label={`Next: ${next.title}`} onPress={() => onChapter(next.slug)} /> : null}
     </>
   );
 }
@@ -200,7 +197,7 @@ function ListenBar({ course, chapter }: { course: string; chapter: string }) {
   const already = playingBook?.course === course && playingBook.tracks[index]?.chapter === chapter;
   if (!book || !track || already || now.status !== "signed-in") return null;
   return (
-    <Pressable role="button" onPress={() => void player.open(now.user.id, book, chapter)} style={({ pressed }) => [styles.listen, pressed && { backgroundColor: color.cobaltSoft }]}>
+    <Pressable role="button" onPress={() => (feel.press(), void player.open(now.user.id, book, chapter))} style={({ pressed }) => [styles.listen, pressed && { backgroundColor: color.cobaltSoft }]}>
       <Icon name="play-circle" size={24} color={color.cobalt} />
       <T tone="label" style={{ color: color.cobalt }}>
         Listen instead, {listenLength(track.minutes)}

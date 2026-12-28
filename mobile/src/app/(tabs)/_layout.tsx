@@ -1,17 +1,33 @@
 import { Tabs } from "expo-router";
+import { useEffect, useRef } from "react";
+import { Animated } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "@/components/icon";
+import { useStill } from "@/components/motion";
 import { color, font } from "@/components/theme";
+import { feel } from "@/state/feel";
 
 const icon = (on: IconName, off: IconName) =>
   function TabIcon({ focused }: { focused: boolean }) {
-    return <Icon name={focused ? on : off} size={24} color={focused ? color.cobalt : color.muted} />;
+    const size = useRef(new Animated.Value(1)).current;
+    const still = useStill();
+    useEffect(() => {
+      if (!focused || still) return;
+      size.setValue(0.8);
+      Animated.spring(size, { toValue: 1, useNativeDriver: true, speed: 24, bounciness: 14 }).start();
+    }, [focused, still, size]);
+    return (
+      <Animated.View style={{ transform: [{ scale: size }] }}>
+        <Icon name={focused ? on : off} size={24} color={focused ? color.cobalt : color.muted} />
+      </Animated.View>
+    );
   };
 
 export default function TabsLayout() {
   const { bottom } = useSafeAreaInsets();
   return (
     <Tabs
+      screenListeners={{ tabPress: () => feel.tick() }}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: color.cobalt,

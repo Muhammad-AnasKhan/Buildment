@@ -1,10 +1,12 @@
 import { router } from "expo-router";
 import { Pressable, StyleSheet } from "react-native";
+import { ListGhost } from "@/components/ghosts";
 import { Quote } from "@/components/quote";
 import { Screen } from "@/components/screen";
 import { color, gutter } from "@/components/theme";
-import { Button, Empty, Notice, Rows, Section, T } from "@/components/ui";
+import { Button, Empty, Rows, Section, Stale, T } from "@/components/ui";
 import type { Highlight } from "@/lib/api-types";
+import { splitTitle } from "@/lib/courses";
 import { hrefFor } from "@/lib/open";
 import { api } from "@/state/session";
 import { useLoad } from "@/state/use-load";
@@ -18,18 +20,14 @@ function byCourse(highlights: readonly Highlight[]): Map<string, Highlight[]> {
 export default function HighlightsScreen() {
   const { data, error, busy, reload } = useLoad(api.highlights, "highlights");
   if (!data) {
-    return (
-      <Screen>
-        {error ? <Empty title="Could not load your highlights" text={error} mood="sleep" action={<Button label="Try again" onPress={reload} busy={busy} />} /> : <Empty title="Loading your highlights" busy />}
-      </Screen>
-    );
+    return <Screen>{error ? <Empty title="Could not load your highlights" text={error} mood="sleep" action={<Button label="Try again" onPress={reload} busy={busy} />} /> : <ListGhost label="Loading your highlights" />}</Screen>;
   }
   return (
-    <Screen onRefresh={reload} refreshing={busy}>
-      {error ? <Notice tone="error">{error}</Notice> : null}
+    <Screen onRefresh={reload}>
+      <Stale error={error} onRetry={reload} />
       {data.length === 0 ? <Empty title="Nothing marked yet" text="Press and hold on a sentence in a lesson, then pick a colour. It is kept here with your notes." mood="wave" /> : null}
       {[...byCourse(data)].map(([course, items]) => (
-        <Section key={course} title={course}>
+        <Section key={course} title={splitTitle(course).name}>
           <Rows>
             {items.map((item, index) => (
               <Pressable

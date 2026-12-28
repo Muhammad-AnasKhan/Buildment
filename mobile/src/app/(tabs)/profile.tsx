@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
-import { Dot } from "@/components/dot";
+import { LiveDot } from "@/components/dot";
 import { Icon } from "@/components/icon";
 import { Screen } from "@/components/screen";
 import { color, font, gutter, radius, touch } from "@/components/theme";
@@ -12,6 +12,7 @@ import { Notice, Row, Rows, Section, T } from "@/components/ui";
 import { WEB_URL } from "@/lib/config";
 import { hourLabel, readReminder, REMINDER_HOURS, REMINDER_OFF, type Reminder } from "@/lib/reminder";
 import { useDownloads } from "@/state/downloads";
+import { feel } from "@/state/feel";
 import { clearDailyReminder, remindersWork, setDailyReminder } from "@/state/reminders";
 import { api, session, useSession } from "@/state/session";
 import { useLoad } from "@/state/use-load";
@@ -23,13 +24,13 @@ export default function ProfileScreen() {
   const now = useSession();
   const [leaving, setLeaving] = useState(false);
   const kept = Object.keys(useDownloads().courses).length;
-  const { data } = useLoad(api.dashboard, "you");
+  const { data, reload } = useLoad(api.dashboard, "you");
   if (now.status !== "signed-in") return null;
 
   return (
-    <Screen inTabs>
+    <Screen inTabs onRefresh={reload}>
       <View style={styles.who}>
-        <Dot size={72} />
+        <LiveDot size={76} mood="wave" />
         <View style={styles.grow}>
           <T tone="heading">{now.user.name || "You"}</T>
           <T tone="small">{now.user.email}</T>
@@ -54,19 +55,19 @@ export default function ProfileScreen() {
       <Rows>
         <Row title="Privacy" end={go} onPress={() => open("/legal/privacy")} />
         <Row title="Terms" end={go} onPress={() => open("/legal/terms")} />
-      <Row
-        role="button"
-        title={leaving ? "Signing out" : "Sign out"}
-        text={kept > 0 ? "Also deletes your downloads from this phone" : undefined}
-        disabled={leaving}
-        last
-        onPress={() => {
-          setLeaving(true);
-          // The next person on this phone should not get this learner's reminder.
-          if (remindersWork) void AsyncStorage.removeItem(REMINDER_KEY).then(clearDailyReminder).catch(() => undefined);
-          void session.signOut();
-        }}
-      />
+        <Row
+          role="button"
+          title={leaving ? "Signing out" : "Sign out"}
+          text={kept > 0 ? "Also deletes your downloads from this phone" : undefined}
+          disabled={leaving}
+          last
+          onPress={() => {
+            setLeaving(true);
+            // The next person on this phone should not get this learner's reminder.
+            if (remindersWork) void AsyncStorage.removeItem(REMINDER_KEY).then(clearDailyReminder).catch(() => undefined);
+            void session.signOut();
+          }}
+        />
       </Rows>
       <T tone="small" style={styles.version}>
         Edorax {Constants.expoConfig?.version}
@@ -95,6 +96,7 @@ function DailyReminder() {
   }, []);
 
   async function change(next: Reminder) {
+    feel.tick();
     const before = reminder;
     setReminder(next);
     setProblem(null);
