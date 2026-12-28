@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MiniPlayer } from "./mini-player";
-import { color, pageWidth } from "./theme";
+import { color, gutter, pageWidth } from "./theme";
 
 /** A scrolling page with the small player at its foot. `inTabs` pages sit above the tab bar. */
 export function Screen({ children, inTabs, onRefresh, refreshing = false }: { children: ReactNode; inTabs?: boolean; onRefresh?: () => void; refreshing?: boolean }) {
@@ -22,6 +22,6 @@ export function Screen({ children, inTabs, onRefresh, refreshing = false }: { ch
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.paper },
-  content: { flexGrow: 1, alignItems: "center", padding: 20, paddingBottom: 32 },
-  column: { width: "100%", maxWidth: pageWidth, flexGrow: 1, gap: 20 },
+  content: { flexGrow: 1, alignItems: "center", padding: gutter, paddingBottom: 40 },
+  column: { width: "100%", maxWidth: pageWidth, flexGrow: 1, gap: 28 },
 });

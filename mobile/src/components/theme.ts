@@ -10,6 +10,8 @@ export const color = {
   marker: "#FFC933",
   muted: "#46507A",
   line: "#DCE0F2",
+  /** Quieter text on ink. */
+  onInk: "#AAB3DE",
   danger: "#B3261E",
   dangerSoft: "#FBE9E7",
   ok: "#0B6B45",
@@ -27,3 +29,5 @@ export const radius = 4;
 export const touch = 48;
 /** Text stays readable on a tablet. */
 export const pageWidth = 640;
+/** Space at the sides of a page. Pictures may run through it. */
+export const gutter = 20;

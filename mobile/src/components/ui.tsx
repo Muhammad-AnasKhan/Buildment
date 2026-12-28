@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type PressableProps, type TextProps } from "react-native";
 import { Dot } from "./dot";
-import { color, font, radius, touch } from "./theme";
+import { color, font, gutter, radius, touch } from "./theme";
 
-type Tone = "heading" | "title" | "body" | "label" | "small";
+type Tone = "display" | "heading" | "section" | "title" | "body" | "label" | "small";
 
 export function T({ tone = "body", style, ...props }: TextProps & { tone?: Tone }) {
-  return <Text {...props} role={tone === "heading" ? "heading" : props.role} style={[styles[tone], style]} />;
+  return <Text {...props} role={props.role ?? (tone === "heading" || tone === "display" ? "heading" : undefined)} style={[styles[tone], style]} />;
 }
 
 export function Button({
@@ -50,6 +50,46 @@ export function Notice({ children, tone = "plain" }: { children: ReactNode; tone
   );
 }
 
+/** A titled part of a page, with an optional link at the end of its title. */
+export function Section({ title, link, onLink, children }: { title: string; link?: string; onLink?: () => void; children: ReactNode }) {
+  return (
+    <View style={styles.sectionBox}>
+      <View style={styles.sectionHead}>
+        <T tone="section" role="heading" style={styles.shrink}>
+          {title}
+        </T>
+        {link ? (
+          <Pressable role="link" onPress={onLink} hitSlop={12} style={({ pressed }) => pressed && { opacity: 0.6 }}>
+            <T tone="label" style={{ color: color.cobalt }}>
+              {link}
+            </T>
+          </Pressable>
+        ) : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** Rows that belong together, with a hairline between them. */
+export function Rows({ children }: { children: ReactNode }) {
+  return <View style={styles.rows}>{children}</View>;
+}
+
+/** One tappable row: something at the front, words, something at the end. */
+export function Row({ front, title, text, end, last, ...props }: Omit<PressableProps, "children" | "style"> & { front?: ReactNode; title: string; text?: ReactNode; end?: ReactNode; last?: boolean }) {
+  return (
+    <Pressable role="link" {...props} style={({ pressed }) => [styles.row, !last && styles.rowLine, pressed && { backgroundColor: color.cobaltSoft }]}>
+      {front}
+      <View style={styles.rowWords}>
+        <T tone="label">{title}</T>
+        {typeof text === "string" ? <T tone="small">{text}</T> : text}
+      </View>
+      {end}
+    </Pressable>
+  );
+}
+
 /** A whole screen, or section, with nothing to list: loading, a problem, or simply empty. */
 export function Empty({ title, text, action, busy, mood = "happy" }: { title: string; text?: string; action?: ReactNode; busy?: boolean; mood?: "happy" | "wave" | "sleep" }) {
   return (
@@ -77,7 +117,9 @@ const buttonPressed = StyleSheet.create({
 const buttonText = { primary: { color: "#FFFFFF" }, quiet: { color: color.cobalt }, danger: { color: color.danger } };
 
 const styles = StyleSheet.create({
-  heading: { fontFamily: font.heading, fontSize: 24, lineHeight: 32, color: color.ink },
+  display: { fontFamily: font.heading, fontSize: 27, lineHeight: 35, letterSpacing: -0.6, color: color.ink },
+  heading: { fontFamily: font.heading, fontSize: 21, lineHeight: 29, letterSpacing: -0.4, color: color.ink },
+  section: { fontFamily: font.heading, fontSize: 16, lineHeight: 23, letterSpacing: -0.2, color: color.ink },
   title: { fontFamily: font.bold, fontSize: 18, lineHeight: 25, color: color.ink },
   body: { fontFamily: font.body, fontSize: 16, lineHeight: 24, color: color.ink },
   label: { fontFamily: font.medium, fontSize: 15, lineHeight: 21, color: color.ink },
@@ -85,10 +127,17 @@ const styles = StyleSheet.create({
   button: { minHeight: touch, borderRadius: radius, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 11, flexDirection: "row", gap: 10, alignItems: "center", justifyContent: "center" },
   buttonText: { fontFamily: font.bold, fontSize: 16, lineHeight: 22, textAlign: "center", flexShrink: 1 },
   disabled: { opacity: 0.5 },
-  track: { height: 8, borderRadius: 2, backgroundColor: color.cobaltSoft, overflow: "hidden" },
-  fill: { height: 8, backgroundColor: color.cobalt },
+  track: { height: 6, borderRadius: 3, backgroundColor: color.cobaltSoft, overflow: "hidden" },
+  fill: { height: 6, borderRadius: 3, backgroundColor: color.cobalt },
   notice: { borderRadius: radius, borderWidth: 1, borderColor: color.line, backgroundColor: color.card, padding: 14 },
   noticeError: { borderColor: color.danger, backgroundColor: color.dangerSoft },
   empty: { alignItems: "center", justifyContent: "center", gap: 12, padding: 28, flexGrow: 1 },
   centered: { textAlign: "center" },
+  sectionBox: { gap: 14 },
+  sectionHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 16 },
+  shrink: { flexShrink: 1 },
+  rows: { marginHorizontal: -gutter, backgroundColor: color.card, borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line },
+  row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 64, paddingHorizontal: gutter, paddingVertical: 12 },
+  rowLine: { borderBottomWidth: 1, borderBottomColor: color.line },
+  rowWords: { flex: 1, gap: 2 },
 });
