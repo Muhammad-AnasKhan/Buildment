@@ -13,7 +13,10 @@ export const remindersWork = true;
 export async function setDailyReminder(hour: number): Promise<boolean> {
   const notifications = await load();
   if (Platform.OS === "android") {
-    await notifications.setNotificationChannelAsync(CHANNEL, { name: "Daily reminder", importance: notifications.AndroidImportance.DEFAULT });
+    // This only names the reminder in the phone's settings. Expo Go cannot do it, and the reminder works without.
+    await notifications
+      .setNotificationChannelAsync(CHANNEL, { name: "Daily reminder", importance: notifications.AndroidImportance.DEFAULT })
+      .catch(() => undefined);
   }
   const { granted } = await notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true, allowBadge: false } });
   if (!granted) return false;
