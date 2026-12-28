@@ -27,8 +27,8 @@ export interface TwoDozenPlay {
 
 export type TwoDozenMove = { type: "pick"; id: number } | { type: "sign"; sign: MathSign } | { type: "clear" } | { type: "undo" } | { type: "restart" };
 
-export function newTwoDozenPlay(numbers: readonly number[]): TwoDozenPlay {
-  return { numbers, steps: [], picked: null, sign: null, note: "" };
+export function newTwoDozenPlay(numbers: readonly number[], answer: TwoDozenAnswer | null = null): TwoDozenPlay {
+  return { numbers, steps: answer?.steps ?? [], picked: null, sign: null, note: "" };
 }
 
 export function tilesOf(play: TwoDozenPlay): TwoDozenTile[] {

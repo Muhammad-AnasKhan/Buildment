@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useEffect, useReducer, useRef } from "react";
 import { RotateCcw, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { GameBoardProps } from "@/components/games/board-types";
 import { useArrowKeys } from "@/components/games/use-arrow-keys";
+import { useGameKeys } from "@/components/games/use-game-keys";
 import { MATH_SIGNS, fractionText, type Fraction, type MathSign } from "@/shared/games/fraction";
-import { SIGN_TEXT, TWO_DOZEN_TARGET, type TwoDozenPuzzle } from "@/shared/games/two-dozen";
+import { SIGN_TEXT, TWO_DOZEN_TARGET, type TwoDozenAnswer, type TwoDozenPuzzle } from "@/shared/games/two-dozen";
 import { matchTyped, newTwoDozenPlay, placesOf, playTwoDozen, tilesOf, twoDozenAnswer } from "@/lib/games/two-dozen-play";
 import { playFeedback } from "@/lib/sound-feedback";
 import { cn } from "@/lib/utils";
@@ -18,9 +19,9 @@ const DIGIT_WAIT_MS = 600;
 
 const FOCUS = "outline-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus";
 
-export function TwoDozenBoard({ puzzle, locked, solved, onAnswer }: GameBoardProps) {
+export function TwoDozenBoard({ puzzle, answer, locked, solved, onAnswer }: GameBoardProps) {
   const { numbers } = puzzle as TwoDozenPuzzle;
-  const [play, move] = useReducer(playTwoDozen, numbers, newTwoDozenPlay);
+  const [play, move] = useReducer(playTwoDozen, null, () => newTwoDozenPlay(numbers, answer as TwoDozenAnswer | null));
   const onArrowKeys = useArrowKeys();
   const typed = useRef({ text: "", timer: 0 });
 
@@ -30,53 +31,44 @@ export function TwoDozenBoard({ puzzle, locked, solved, onAnswer }: GameBoardPro
   const sum = only?.text ?? (picked ? `${picked.text}${play.sign ? ` ${SIGN_TEXT[play.sign]}` : ""}` : "");
 
   useEffect(() => {
-    const answer = twoDozenAnswer(play);
-    if (answer) onAnswer(answer);
-    // Sent once per finished sum; the room offers to send it again if the network drops it.
+    if (solved) return;
+    const done = twoDozenAnswer(play);
+    if (done) onAnswer(done);
+    // Sent when the board changes; the room offers to send it again if the network drops it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [play]);
+  }, [play.steps]);
 
-  const pickTyped = useCallback(
-    (digit: string) => {
-      const wait = typed.current;
-      window.clearTimeout(wait.timer);
-      let match = matchTyped(tiles, wait.text + digit, play.picked);
-      wait.text += digit;
-      if (match.id === null && !match.more) {
-        wait.text = digit;
-        match = matchTyped(tiles, digit, play.picked);
-      }
-      const choose = () => {
-        wait.text = "";
-        if (match.id !== null) move({ type: "pick", id: match.id });
-      };
-      if (match.more) wait.timer = window.setTimeout(choose, DIGIT_WAIT_MS);
-      else choose();
-    },
-    [tiles, play.picked],
-  );
+  function pickTyped(digit: string) {
+    const wait = typed.current;
+    window.clearTimeout(wait.timer);
+    let match = matchTyped(tiles, wait.text + digit, play.picked);
+    wait.text += digit;
+    if (match.id === null && !match.more) {
+      wait.text = digit;
+      match = matchTyped(tiles, digit, play.picked);
+    }
+    const choose = () => {
+      wait.text = "";
+      if (match.id !== null) move({ type: "pick", id: match.id });
+    };
+    if (match.more) wait.timer = window.setTimeout(choose, DIGIT_WAIT_MS);
+    else choose();
+  }
 
   useEffect(() => {
-    if (locked) return;
     const wait = typed.current;
-    function onKey(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
-      if (event.ctrlKey || event.metaKey || event.altKey || target?.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
-      const sign = SIGN_KEYS[event.key];
-      if (/^\d$/.test(event.key)) pickTyped(event.key);
-      else if (sign) move({ type: "sign", sign });
-      else if (event.key === "Backspace") move({ type: "undo" });
-      else if (event.key === "Escape") move({ type: "clear" });
-      else return;
-      // Stops "/" opening the browser's quick find.
-      event.preventDefault();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.clearTimeout(wait.timer);
-    };
-  }, [locked, pickTyped]);
+    return () => window.clearTimeout(wait.timer);
+  }, []);
+
+  useGameKeys(!locked, (key) => {
+    const sign = SIGN_KEYS[key];
+    if (/^\d$/.test(key)) pickTyped(key);
+    else if (sign) move({ type: "sign", sign });
+    else if (key === "Backspace") move({ type: "undo" });
+    else if (key === "Escape") move({ type: "clear" });
+    else return false;
+    return true;
+  });
 
   return (
     <div onKeyDown={onArrowKeys}>
