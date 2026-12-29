@@ -454,6 +454,11 @@ model AiInterviewSession {
   track      InterviewTrack?   @relation(fields: [trackId], references: [id], onDelete: Restrict)
   configuredDurationSeconds Int?
   configuredInactivitySeconds Int?
+  requestId String?
+  endReason String?
+  cancelledAt DateTime?
+  lastUserSpeechAt DateTime?
+  rubricVersion Int?
   status     AiInterviewStatus @default(ACTIVE)
   /// Resume or project text the learner pasted, when the block asks for it.
   context    String?           @db.Text
@@ -471,6 +476,7 @@ model AiInterviewSession {
   updatedAt  DateTime          @updatedAt
   finishedAt DateTime?
 
+  @@unique([userId, requestId])
   @@index([userId, blockId, status])
   @@index([userId, trackId, status, createdAt])
   @@index([trackId])
@@ -3016,7 +3022,7 @@ model InterviewSettings {
   inactivityTimeoutSeconds Int      @default(60)
   updatedAt                DateTime @default(now()) @updatedAt
 }
-  
+
 /// One daily puzzle of one game (shared/games/catalog.ts), the same for everybody. Made at random by
 /// the server on the first request of the day and kept, so nobody can work out tomorrow's puzzle.
 model GameDay {
