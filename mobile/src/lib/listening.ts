@@ -89,6 +89,34 @@ export function readListenState(raw: string | null): ListenState | null {
   }
 }
 
+/** What a learner heard last, in any course: enough to offer it again before anything has loaded. */
+export type LastHeard = { course: string; courseTitle: string; coverUrl: string | null; title: string; position: number; duration: number };
+
+/** After a chapter's end that is the next chapter. After the last one there is nothing to carry on with. */
+export function lastHeard(book: { course: string; title: string; coverUrl?: string | null; tracks: readonly Track[] }, index: number, position: number, duration: number): LastHeard | null {
+  const over = duration > 0 && position >= duration - 3;
+  const track = book.tracks[over ? index + 1 : index];
+  if (!track) return null;
+  return { course: book.course, courseTitle: book.title, coverUrl: book.coverUrl ?? null, title: track.title, position: over ? 0 : Math.max(0, Math.floor(position)), duration: over || duration <= 0 ? track.minutes * 60 : Math.floor(duration) };
+}
+
+export function readLastHeard(raw: string | null): LastHeard | null {
+  if (!raw) return null;
+  try {
+    const value = record(JSON.parse(raw));
+    if (!value || typeof value.course !== "string" || typeof value.courseTitle !== "string" || typeof value.title !== "string") return null;
+    if (typeof value.position !== "number" || typeof value.duration !== "number") return null;
+    return { course: value.course, courseTitle: value.courseTitle, coverUrl: typeof value.coverUrl === "string" ? value.coverUrl : null, title: value.title, position: value.position, duration: value.duration };
+  } catch {
+    return null;
+  }
+}
+
+/** Minutes of listening before the sleep timer pauses, or the end of the chapter. */
+export const SLEEPS = [15, 30, 45, "chapter"] as const;
+export type Sleep = (typeof SLEEPS)[number];
+export const nextSleep = (now: Sleep | null): Sleep | null => (now === null ? SLEEPS[0] : (SLEEPS[SLEEPS.indexOf(now) + 1] ?? null));
+
 export const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 export const nextSpeed = (speed: number): number => SPEEDS.find((option) => option > speed) ?? SPEEDS[0];
 export const SKIP_BACK = 15;

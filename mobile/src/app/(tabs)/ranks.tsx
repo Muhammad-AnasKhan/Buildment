@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { LiveDot } from "@/components/dot";
+import { ListGhost } from "@/components/ghosts";
+import { Fill } from "@/components/motion";
 import { Screen } from "@/components/screen";
 import { color, font, gutter, touch } from "@/components/theme";
-import { Button, Empty, Notice, ProgressBar, Rows, Section, T } from "@/components/ui";
+import { Button, Empty, Link, Notice, ProgressBar, Rows, Section, Stale, T } from "@/components/ui";
 import type { BoardCategory, BoardEntry, Gamification, League } from "@/lib/api-types";
-import { place, tierName } from "@/lib/progress";
+import { chase, place, tierName } from "@/lib/progress";
+import { feel } from "@/state/feel";
 import { api } from "@/state/session";
 import { useLoad } from "@/state/use-load";
 
@@ -19,7 +23,7 @@ export default function RanksScreen() {
   const { data, error, busy, reload } = useLoad(async () => {
     const [you, board] = await Promise.all([api.gamification(), api.leaderboard(category)]);
     return { you, board };
-  }, category);
+  }, `ranks.${category}`);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -47,15 +51,16 @@ export default function RanksScreen() {
   }
 
   const board = data?.board;
+  const next = board?.status === "ready" ? chase(board.entries, board.metricLabel) : null;
   return (
-    <Screen inTabs onRefresh={reload} refreshing={busy && data !== null}>
+    <Screen inTabs onRefresh={reload}>
       <T tone="display">Ranks</T>
-      {error && data ? <Notice tone="error">{error}</Notice> : null}
+      {data ? <Stale error={error} onRetry={reload} /> : null}
       {problem ? <Notice tone="error">{problem}</Notice> : null}
 
       <View role="tablist" aria-label="Leaderboard" style={styles.tabs}>
         {BOARDS.map(({ id, label }) => (
-          <Pressable key={id} role="tab" aria-selected={id === category} onPress={() => setCategory(id)} style={[styles.tab, id === category && styles.tabOn]}>
+          <Pressable key={id} role="tab" aria-selected={id === category} onPress={() => (feel.tick(), setCategory(id))} style={[styles.tab, id === category && styles.tabOn]}>
             <T tone="label" style={id === category ? styles.tabOnText : { color: color.muted }}>
               {label}
             </T>
@@ -67,11 +72,19 @@ export default function RanksScreen() {
         error ? (
           <Empty title="Could not load the ranks" text={error} mood="sleep" action={<Button label="Try again" onPress={reload} busy={busy} />} />
         ) : (
-          <Empty title="Loading the ranks" busy />
+          <ListGhost label="Loading the ranks" count={6} />
         )
       ) : board?.status === "ready" ? (
         <>
           {board.league ? <LeagueCard league={board.league} score={board.you.score} /> : null}
+          {next ? (
+            <View style={styles.chase}>
+              <LiveDot size={44} mood="wave" />
+              <T tone="label" style={styles.grow}>
+                {next}
+              </T>
+            </View>
+          ) : null}
           <Board entries={board.entries} unit={board.metricLabel} zone={board.league && category === "weekly_xp" ? board.league.promotionZone : 0} up={board.league?.nextTier ?? null} />
           {board.league ? null : (
             <T tone="small">
@@ -92,11 +105,9 @@ export default function RanksScreen() {
 
       {data ? <Growth you={data.you} /> : null}
       {board?.status === "ready" ? (
-        <Pressable role="button" disabled={saving} onPress={() => void change({ leaderboardOptIn: false })} style={styles.leave}>
-          <T tone="label" style={{ color: color.muted }}>
-            Leave the leaderboard
-          </T>
-        </Pressable>
+        <View style={styles.leave}>
+          <Link quiet label="Leave the leaderboard" disabled={saving} onPress={() => void change({ leaderboardOptIn: false })} />
+        </View>
       ) : null}
     </Screen>
   );
@@ -120,8 +131,8 @@ function LeagueCard({ league, score }: { league: League; score: number }) {
       </View>
       {next ? (
         <>
-          <View role="progressbar" aria-label={`${score} of ${league.goal} XP`} aria-valuemin={0} aria-valuemax={league.goal} aria-valuenow={Math.min(score, league.goal)} style={styles.goal}>
-            <View style={[styles.goalFill, { width: `${Math.min(100, league.goal > 0 ? (score / league.goal) * 100 : 100)}%` }]} />
+          <View role="progressbar" aria-label={`${score} of ${league.goal} XP`} aria-valuemin={0} aria-valuemax={league.goal} aria-valuenow={Math.min(score, league.goal)}>
+            <Fill percent={league.goal > 0 ? (score / league.goal) * 100 : 100} ground={color.track} fill={color.marker} height={8} />
           </View>
           <T tone="small" style={styles.soft}>
             {league.goalMet ? `You reached ${league.goal} XP, so you move up to ${next} on Monday.` : `Earn ${league.goal} XP or finish in the top ${league.promotionZone} to move up to ${next}. You have ${score}.`}
@@ -223,8 +234,7 @@ const styles = StyleSheet.create({
   white: { color: "#FFFFFF" },
   soft: { color: color.onInk },
   bigPlace: { fontFamily: font.heading, fontSize: 40, lineHeight: 50, color: color.marker },
-  goal: { height: 8, borderRadius: 4, backgroundColor: "#2A3157", overflow: "hidden" },
-  goalFill: { height: 8, borderRadius: 4, backgroundColor: color.marker },
+  chase: { flexDirection: "row", alignItems: "center", gap: 14, marginVertical: -8 },
   entry: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingHorizontal: gutter },
   divided: { borderTopWidth: 1, borderTopColor: color.line },
   you: { backgroundColor: color.cobaltSoft },

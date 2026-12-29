@@ -1,13 +1,15 @@
 import { router } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { GameArt, InterviewArt } from "@/components/art";
+import { ListGhost } from "@/components/ghosts";
 import { Icon, type IconName } from "@/components/icon";
-import { openPuzzle } from "@/components/puzzle-tiles";
+import { Press } from "@/components/motion";
 import { Screen } from "@/components/screen";
 import { color, gutter } from "@/components/theme";
-import { Button, Notice, Row, Rows, Section, T } from "@/components/ui";
+import { Button, Notice, Row, Rows, Section, Stale, T } from "@/components/ui";
 import { hrefFor } from "@/lib/open";
-import { GAMES, gameState, INTERVIEWS, interviewPath, pastCalls, reportPath, TUTOR_MODES, tutorPath } from "@/lib/practice";
+import { GAMES, gameState, INTERVIEWS, interviewPath, pastCalls, puzzlePath, reportPath, TUTOR_MODES, tutorPath } from "@/lib/practice";
+import { dayOf } from "@/lib/progress";
 import { api } from "@/state/session";
 import { useLoad } from "@/state/use-load";
 
@@ -19,24 +21,28 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 
 
 async function practice() {
   const [{ games }, calls] = await Promise.all([api.games(), api.voiceSessions().then(({ sessions }) => pastCalls(sessions), () => [])]);
-  return { games, calls };
+  return { games, calls, day: dayOf(new Date()) };
 }
 
 export default function PracticeScreen() {
-  const { data, error, busy, reload } = useLoad(practice, "practice");
-  const games = data?.games ?? [];
+  const { data, error, busy, fresh, reload } = useLoad(practice, "practice");
+  // Yesterday's times, kept on the phone, are not today's.
+  const old = !fresh && data?.day !== dayOf(new Date());
+  const games = (data?.games ?? []).map((game) => (old ? { ...game, you: null } : game));
   const calls = data?.calls.slice(0, 5) ?? [];
 
   return (
-    <Screen inTabs onRefresh={reload} refreshing={busy && data !== null}>
+    <Screen inTabs onRefresh={reload}>
       <T tone="display">Practice</T>
 
-      {error ? (
+      {data ? <Stale error={error} onRetry={reload} /> : error ? (
         <View style={styles.problem}>
           <Notice tone="error">{error}</Notice>
           <Button kind="quiet" label="Try again" busy={busy} onPress={reload} />
         </View>
-      ) : null}
+      ) : (
+        <ListGhost label="Loading today's puzzles" count={3} />
+      )}
 
       {games.length > 0 ? (
         <Section title="Today's puzzles">
@@ -60,7 +66,7 @@ export default function PracticeScreen() {
                   }
                   end={solved ? <Icon name="checkmark-circle" size={24} color={color.ok} /> : go}
                   last={index === games.length - 1}
-                  onPress={() => openPuzzle(game)}
+                  onPress={() => open(puzzlePath(game.gameId))}
                 />
               );
             })}
@@ -72,10 +78,10 @@ export default function PracticeScreen() {
         <T style={styles.intro}>Answer out loud. You get written feedback at the end.</T>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.shelf} contentContainerStyle={styles.shelfRow}>
           {INTERVIEWS.map((item) => (
-            <Pressable key={item.id} role="link" onPress={() => open(interviewPath(item.id))} style={({ pressed }) => [styles.interview, pressed && { opacity: 0.7 }]}>
+            <Press key={item.id} role="link" onPress={() => open(interviewPath(item.id))} style={styles.interview}>
               <InterviewArt art={item.art} tone={item.tone} width={196} />
               <T tone="label">{item.label}</T>
-            </Pressable>
+            </Press>
           ))}
         </ScrollView>
       </Section>
@@ -120,5 +126,5 @@ const styles = StyleSheet.create({
   shelf: { marginHorizontal: -gutter },
   shelfRow: { gap: 14, paddingHorizontal: gutter },
   interview: { width: 196, gap: 8 },
-  mode: { width: 44, height: 44, alignItems: "center", justifyContent: "center", backgroundColor: color.cobalt },
+  mode: { width: 44, height: 44, borderRadius: 3, alignItems: "center", justifyContent: "center", backgroundColor: color.cobalt },
 });

@@ -1,9 +1,9 @@
-import { nextSpeed, readListenState, resumeAt, resumeTarget, savePosition, SKIP_BACK, SKIP_FORWARD, SPEEDS, type ListenState, type Track } from "./listening";
+import { lastHeard, nextSleep, nextSpeed, readListenState, resumeAt, resumeTarget, savePosition, SKIP_BACK, SKIP_FORWARD, SPEEDS, type ListenState, type Sleep, type Track } from "./listening";
 
 // The listen-along player without its screen or its sound: which chapter plays, from where, and what is
 // remembered. The sound itself comes in as `Sound`, so all of this is tested without a phone.
 
-export type Book = { course: string; title: string; tracks: Track[] };
+export type Book = { course: string; title: string; coverUrl?: string | null; tracks: Track[] };
 
 export type SoundStatus = { currentTime: number; duration: number; playing: boolean; isLoaded: boolean; isBuffering: boolean; didJustFinish: boolean; error?: unknown };
 
@@ -30,6 +30,8 @@ export type PlayerState = {
   waiting: boolean;
   error: boolean;
   speed: number;
+  /** The sleep timer: what was chosen, and when it runs out. At the end of the chapter there is no time. */
+  sleep: { choice: Sleep; until: number | null } | null;
 };
 
 const SAVE_EVERY = 5;
@@ -41,10 +43,11 @@ const SEEK_EVERY = 0.4;
 /** Seconds a sound may take to start before "not playing" is believed. */
 const START_WITHIN = 10;
 
+export const lastHeardKey = (userId: string) => `edorax.heard.${userId}`;
 export const listenKey = (userId: string, course: string) => `edorax.listen.${userId}.${course}`;
 
 export function createPlayerStore({ sound, storage, now = Date.now }: { sound: Sound; storage: Storage; now?: () => number }) {
-  let state: PlayerState = { book: null, index: 0, position: 0, duration: 0, playing: false, waiting: false, error: false, speed: 1 };
+  let state: PlayerState = { book: null, index: 0, position: 0, duration: 0, playing: false, waiting: false, error: false, speed: 1, sleep: null };
   let saved: ListenState | null = null;
   let userId: string | null = null;
   let lastSave = 0;
@@ -68,6 +71,7 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
     lastSave = now();
     saved = savePosition(saved, current.chapter, position, state.duration, now());
     void storage.set(listenKey(userId, state.book.course), JSON.stringify(saved)).catch(() => undefined);
+    void storage.set(lastHeardKey(userId), JSON.stringify(lastHeard(state.book, state.index, position, state.duration))).catch(() => undefined);
   }
 
   /** A player reports "not playing" for a moment between being asked and the first sound. */
@@ -76,9 +80,18 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
     sound.play();
   }
 
+  // Stopped by the learner, the phone or the end of the course, and not just waiting for the network.
+  let stopped = false;
+
+  /** A sleep timer that ran out while the sound was stopped has done its job: sound started after that is wanted. */
+  function dropOldTimer() {
+    if (stopped && state.sleep?.until && now() >= state.sleep.until) set({ sleep: null });
+  }
+
   function start(index: number, at: number) {
     const next = state.book?.tracks[index];
     if (!state.book || !next) return;
+    stopped = false;
     settling = { target: at, seeks: 0, asked: 0, play: at > 0 };
     set({ index, position: at, duration: saved?.tracks[next.chapter]?.d || next.minutes * 60, playing: false, waiting: true, error: false });
     sound.load(next.src);
@@ -109,7 +122,10 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
 
   sound.onStatus((status) => {
     if (!state.book) return;
+    dropOldTimer();
+    if (status.playing) stopped = false;
     if (status.error) {
+      stopped = true;
       settling = null;
       begun = null;
       return set({ error: true, playing: false, waiting: false });
@@ -118,8 +134,10 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
 
     const duration = status.duration > 0 ? status.duration : state.duration;
     if (status.didJustFinish) {
+      stopped = true;
       set({ position: duration, duration, playing: false, waiting: false });
       save(duration);
+      if (state.sleep?.choice === "chapter") return set({ sleep: null });
       if (state.index + 1 < state.book.tracks.length) start(state.index + 1, 0);
       return;
     }
@@ -127,7 +145,13 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
     if (begun && (Math.abs(status.currentTime - begun.from) > 0.1 || now() > begun.until)) begun = null;
     const starting = begun !== null && !status.playing;
     const paused = (state.playing || wasStarting) && !starting && !status.playing && !status.isBuffering;
+    if (paused) stopped = true;
     set({ position: status.currentTime, duration, playing: status.playing, waiting: starting || (status.playing || paused ? false : state.waiting), error: false });
+    if (state.sleep?.until && status.playing && now() >= state.sleep.until) {
+      sound.pause();
+      set({ sleep: null, playing: false, waiting: false });
+      return save();
+    }
     if (paused || (status.playing && now() - lastSave >= SAVE_EVERY * 1000)) save();
   });
 
@@ -169,6 +193,7 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
       userId = forUser;
       const chosen = chapter ? book.tracks.findIndex((item) => item.chapter === chapter) : -1;
       const target = chosen >= 0 ? { index: chosen, at: resumeAt(saved?.tracks[book.tracks[chosen]!.chapter]) } : resumeTarget(book.tracks, saved);
+      dropOldTimer();
       set({ book });
       start(target.index, target.at);
     },
@@ -177,11 +202,14 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
       if (!track()) return;
       if (state.playing || state.waiting) {
         begun = null;
+        stopped = true;
         sound.pause();
         save();
         return set({ playing: false, waiting: false });
       }
+      dropOldTimer();
       if (state.error || state.position >= state.duration - 1) return restart();
+      stopped = false;
       set({ waiting: true });
       if (settling) settling.play = true;
       else play();
@@ -194,6 +222,7 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
     jump(index: number) {
       const next = state.book?.tracks[index];
       if (!next) return;
+      dropOldTimer();
       save();
       start(index, resumeAt(saved?.tracks[next.chapter]));
     },
@@ -203,6 +232,12 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
       sound.setSpeed(speed);
       set({ speed });
       void storage.set(SPEED_KEY, String(speed)).catch(() => undefined);
+    },
+
+    /** Off, then 15, 30 and 45 minutes, then the end of the chapter. */
+    changeSleep() {
+      const choice = nextSleep(state.sleep?.choice ?? null);
+      set({ sleep: choice === null ? null : { choice, until: choice === "chapter" ? null : now() + choice * 60_000 } });
     },
 
     /** The app is leaving the screen; the phone may close it at any moment. */
@@ -220,7 +255,7 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
       begun = null;
       saved = null;
       userId = null;
-      set({ book: null, index: 0, position: 0, duration: 0, playing: false, waiting: false, error: false });
+      set({ book: null, index: 0, position: 0, duration: 0, playing: false, waiting: false, error: false, sleep: null });
     },
   };
 }

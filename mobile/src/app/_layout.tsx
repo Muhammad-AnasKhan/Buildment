@@ -9,6 +9,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { color, font } from "@/components/theme";
 import { downloads } from "@/state/downloads";
+import { lastSeen } from "@/state/last-seen";
 import { player } from "@/state/player";
 import { session, useSession } from "@/state/session";
 
@@ -25,9 +26,12 @@ export default function RootLayout() {
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
-  // One learner's audio and downloads never carry on for the next.
+  // One learner's audio, downloads and saved pages never carry on for the next.
   useEffect(() => {
-    if (status === "signed-out") player.close();
+    if (status === "signed-out") {
+      player.close();
+      void lastSeen.clear();
+    }
     const change = userId ? downloads.open(userId) : status === "signed-out" ? downloads.clear() : null;
     change?.catch(() => undefined);
   }, [status, userId]);
