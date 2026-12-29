@@ -3,15 +3,16 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { Fragment } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Cover } from "@/components/cover";
+import { DownloadBox } from "@/components/download-box";
 import { Icon } from "@/components/icon";
 import { Screen } from "@/components/screen";
 import { color, font, gutter, touch } from "@/components/theme";
-import { Button, Empty, Rows, T } from "@/components/ui";
+import { Button, Empty, Notice, Rows, T } from "@/components/ui";
 import { clock, listenLength, readListenState, resumeAt, resumeTarget } from "@/lib/listening";
 import { listenKey } from "@/lib/player-store";
-import { bookFor } from "@/state/books";
+import { bookFor, courseFor } from "@/state/books";
 import { player, usePlayer } from "@/state/player";
-import { api, useSession } from "@/state/session";
+import { useSession } from "@/state/session";
 import { useLoad } from "@/state/use-load";
 
 export default function ListenToCourseScreen() {
@@ -20,9 +21,9 @@ export default function ListenToCourseScreen() {
   const userId = now.status === "signed-in" ? now.user.id : "";
   const playing = usePlayer();
   const { data, error, busy, reload } = useLoad(async () => {
-    const overview = await api.course(slug);
+    const { data: overview, offline } = await courseFor(slug);
     const book = await bookFor(overview);
-    return { book, cover: overview.course.coverUrl, saved: readListenState(await AsyncStorage.getItem(listenKey(userId, slug)).catch(() => null)) };
+    return { book, overview, offline, saved: readListenState(await AsyncStorage.getItem(listenKey(userId, slug)).catch(() => null)) };
   }, `${userId}/${slug}`);
 
   if (!data) {
@@ -32,7 +33,7 @@ export default function ListenToCourseScreen() {
       </Screen>
     );
   }
-  const { book, cover, saved } = data;
+  const { book, overview, offline, saved } = data;
   if (book.tracks.length === 0) {
     return (
       <Screen>
@@ -48,7 +49,7 @@ export default function ListenToCourseScreen() {
     <Screen>
       <Stack.Screen options={{ title: "" }} />
       <View style={styles.head}>
-        <Cover url={cover} slug={slug} ratio={1} style={styles.cover} />
+        <Cover url={overview.course.coverUrl} slug={slug} ratio={1} style={styles.cover} />
         <View style={styles.words}>
           <T tone="heading">{book.title}</T>
           <T tone="small">
@@ -59,6 +60,8 @@ export default function ListenToCourseScreen() {
       {active ? null : (
         <Button label={saved ? `Resume: ${book.tracks[target.index]!.title}` : "Start listening"} onPress={() => void player.open(userId, book)} />
       )}
+      {offline ? <Notice>No connection to Edorax. Chapters on your phone still play.</Notice> : null}
+      <DownloadBox overview={overview} offline={offline || error !== null} />
       <Rows>
         {book.tracks.map((track, index) => {
           const state = saved?.tracks[track.chapter];

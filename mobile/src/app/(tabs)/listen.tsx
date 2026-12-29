@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Cover } from "@/components/cover";
+import { SavedCourses } from "@/components/saved-courses";
 import { Screen } from "@/components/screen";
 import { Button, Empty, Notice, T } from "@/components/ui";
 import { openCourses } from "@/lib/courses";
@@ -23,7 +24,10 @@ export default function ListenScreen() {
       {error && data ? <Notice tone="error">{error}</Notice> : null}
       {!data ? (
         error ? (
-          <Empty title="Could not load your audio" text={error} mood="sleep" action={<Button label="Try again" onPress={reload} busy={busy} />} />
+          <>
+            <Empty title="Could not load your audio" text={error} mood="sleep" action={<Button label="Try again" onPress={reload} busy={busy} />} />
+            <SavedCourses title="On this phone" toAudio />
+          </>
         ) : (
           <Empty title="Looking for audio" busy />
         )

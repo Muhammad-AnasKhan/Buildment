@@ -4,6 +4,7 @@ import { Cover } from "@/components/cover";
 import { Icon } from "@/components/icon";
 import { PuzzleTiles } from "@/components/puzzle-tiles";
 import { Quote } from "@/components/quote";
+import { SavedCourses } from "@/components/saved-courses";
 import { Screen } from "@/components/screen";
 import { color, gutter } from "@/components/theme";
 import { Button, Empty, Notice, ProgressBar, Row, Rows, Section, T } from "@/components/ui";
@@ -13,6 +14,7 @@ import type { DashboardCourse } from "@/lib/api-types";
 import { WEB_URL } from "@/lib/config";
 import { continueCourse, nextPlace, openCourses, stateLabel } from "@/lib/courses";
 import { hrefFor } from "@/lib/open";
+import { checkSaved } from "@/state/books";
 import { api } from "@/state/session";
 import { useLoad } from "@/state/use-load";
 
@@ -23,6 +25,7 @@ async function today() {
     api.games().then(({ games }) => games, () => []),
     api.highlights().catch(() => []),
   ]);
+  checkSaved(dashboard.courses);
   return { ...dashboard, games, highlight: highlights[0] ?? null };
 }
 
@@ -33,7 +36,10 @@ export default function LearnScreen() {
     return (
       <Screen inTabs>
         {error ? (
-          <Empty title="Could not load your courses" text={error} mood="sleep" action={<Button label="Try again" onPress={reload} busy={busy} />} />
+          <>
+            <Empty title="Could not load your courses" text={error} mood="sleep" action={<Button label="Try again" onPress={reload} busy={busy} />} />
+            <SavedCourses title="On this phone" />
+          </>
         ) : (
           <Empty title="Loading your courses" busy />
         )}

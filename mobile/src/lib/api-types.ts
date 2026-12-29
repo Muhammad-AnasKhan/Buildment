@@ -118,3 +118,6 @@ export type CourseOverview = {
   track: { variantSlug: string } | null;
   syllabus: { modules: SyllabusModule[]; chapterCount: number; continueHref: string | null } | null;
 };
+
+/** The part of a downloaded lesson the app keeps. No content means the lesson is not open yet. */
+export type ChapterDownload = { lesson: { content: { source: string } | null } };

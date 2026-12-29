@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { SKIP_BACK, SKIP_FORWARD } from "@/lib/listening";
 import { createPlayerStore, type Sound, type SoundStatus } from "@/lib/player-store";
+import { downloads } from "./downloads";
 
 /** The phone's audio. One player for the whole app, made the first time something plays. */
 function phoneSound(): Sound {
@@ -20,7 +21,8 @@ function phoneSound(): Sound {
   }
 
   return {
-    load: (src) => get().replace({ uri: src }),
+    // A recording on the phone plays from there, with or without internet.
+    load: (src) => get().replace({ uri: downloads.recording(src) ?? src }),
     play: () => get().play(),
     pause: () => player?.pause(),
     seekTo: (seconds) => void get().seekTo(seconds).catch(() => undefined),

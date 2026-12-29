@@ -8,6 +8,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { color, font } from "@/components/theme";
+import { downloads } from "@/state/downloads";
 import { player } from "@/state/player";
 import { session, useSession } from "@/state/session";
 
@@ -16,16 +17,20 @@ void session.restore();
 
 export default function RootLayout() {
   const [fontsLoaded, fontsFailed] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_700Bold, Unbounded_700Bold });
-  const { status } = useSession();
+  const now = useSession();
+  const { status } = now;
+  const userId = now.status === "signed-in" ? now.user.id : null;
   const ready = (fontsLoaded || fontsFailed) && status !== "loading";
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
-  // One learner's audio never carries on for the next.
+  // One learner's audio and downloads never carry on for the next.
   useEffect(() => {
     if (status === "signed-out") player.close();
-  }, [status]);
+    const change = userId ? downloads.open(userId) : status === "signed-out" ? downloads.clear() : null;
+    change?.catch(() => undefined);
+  }, [status, userId]);
 
   if (!ready) return null;
   return (
@@ -46,6 +51,7 @@ export default function RootLayout() {
           <Stack.Screen name="course/[slug]/index" options={{ title: "" }} />
           <Stack.Screen name="course/[slug]/listen" options={{ title: "" }} />
           <Stack.Screen name="highlights" options={{ title: "Highlights" }} />
+          <Stack.Screen name="downloads" options={{ title: "Downloads" }} />
           <Stack.Screen name="activity" options={{ title: "" }} />
           <Stack.Screen name="lesson/[course]/[chapter]" options={{ headerShown: false, title: "Lesson" }} />
           <Stack.Screen name="player" options={{ presentation: "modal", title: "Now playing", headerStyle: { backgroundColor: color.ink }, headerTintColor: "#FFFFFF", headerTitleStyle: { fontFamily: font.bold, color: "#FFFFFF" }, contentStyle: { backgroundColor: color.ink } }} />
