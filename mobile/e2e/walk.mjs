@@ -2,7 +2,7 @@
 //   node e2e/walk.mjs <apk built for that server> <folder for pictures>
 import { writeFileSync } from "node:fs";
 import { adb, APP, find, key, keyboardUp, look, media, picture, pictures, shell, size, sleep, swipe, tap, tapAt, type } from "./phone.mjs";
-import { asked, EMAIL, PASSWORD, PORT, start } from "./server.mjs";
+import { asked, EMAIL, pace, PASSWORD, PORT, start } from "./server.mjs";
 
 const [apk, out] = process.argv.slice(2);
 pictures(out);
@@ -101,6 +101,25 @@ await step("the daily reminder asks once, then waits in the phone's alarms", asy
   picture("reminder-on");
   must(shell("dumpsys alarm").includes(APP), "No alarm is set");
 });
+await step("the reminder arrives, and opens the app", async () => {
+  key(3);
+  // The phone's own clock is moved to just before the hour that is chosen from the start.
+  const today = shell("date +%m%d").trim();
+  shell("settings put global auto_time 0");
+  shell(`date ${today}1759${shell("date +%Y").trim()}.50`);
+  shell("am broadcast -a android.intent.action.TIME_SET");
+  let there = false;
+  for (let tries = 0; tries < 30 && !there; tries++) {
+    await sleep(2000);
+    there = shell("dumpsys notification --noredact").includes("Time for a short lesson");
+  }
+  must(there, `No reminder by ${shell("date").trim()}`);
+  shell("cmd statusbar expand-notifications");
+  await sleep(1500);
+  picture("reminder");
+  await tap("Time for a short lesson");
+  await find("Ports and connections", { seconds: 30 });
+});
 await step("a course", async () => {
   await home();
   await tap("Open Networking");
@@ -137,15 +156,27 @@ await step("a puzzle signs in by itself, and its keyboard does not cover it", as
   await sleep(1500);
   picture("puzzle");
 });
-await step("downloading a course", async () => {
+const recordings = () => Number(shell(`ls -R /data/data/${APP}/files/courses 2>/dev/null | grep -c "mp3$"`).trim());
+await step("a download that is cut off carries on by itself", async () => {
   await home();
   await tap("Open Networking");
+  pace.recording = 2500;
   await tap("Download, about", { scroll: true });
+  await sleep(6000);
+  picture("downloading");
+  close();
+  const before = recordings();
+  pace.recording = 0;
+  await home();
+  await tap("Open Networking");
   await find("On this phone", { seconds: 90 });
+  must(before > 0 && before < recordings(), `It had ${before} recordings when it was cut off, and ${recordings()} at the end`);
+  return `${before} recordings when it was cut off, ${recordings()} at the end`;
+});
+await step("a downloaded course", async () => {
   picture("downloaded");
   must(shell(`ls -R /data/data/${APP}/files/courses | grep -c mp3`).trim() !== "0", "No recordings on the phone");
 });
-let pause;
 await step("listening", async () => {
   await tap("Listen to it", { scroll: true });
   await find("Start listening");
@@ -178,10 +209,39 @@ await step("the player", async () => {
   await tap("Open the player");
   await sleep(1200);
   picture("player");
-  pause = await find("Play", { seconds: 10 });
-  swipe(0.4);
-  await sleep(800);
-  picture("player-lower");
+  await tap("Speed, 1 times", { scroll: true });
+  picture("player-speed");
+  await tap("1.5x");
+  await find("1.5x speed");
+  await tap("Sleep timer, off");
+  await tap("15 min");
+  await find("15 min left");
+  picture("player-sleep");
+});
+await step("the sleep timer stops the sound with the screen off", async () => {
+  key(126);
+  await sleep(2500);
+  must(media()?.playing, "It does not play");
+  key(26);
+  await sleep(1500);
+  shell(`date @${Number(shell("date +%s").trim()) + 15 * 60}`);
+  await sleep(5000);
+  const after = media();
+  key(82);
+  shell("wm dismiss-keyguard");
+  await sleep(1500);
+  must(!after?.playing, "It still plays after 15 minutes");
+});
+await step("the small player can be put away once it is paused", async () => {
+  await home();
+  await tap("Carry on listening");
+  await sleep(3000);
+  key(127);
+  await sleep(1500);
+  await tap("Put the player away");
+  await sleep(1000);
+  must(!(look() ?? []).some((node) => node.words.includes("Open the player")), "It is still there");
+  must(!media()?.playing, "It still plays");
 });
 await step("without internet: the course, its text and its sound", async () => {
   offline();

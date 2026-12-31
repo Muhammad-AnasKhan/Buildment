@@ -1,6 +1,7 @@
 // A small stand-in for Edorax with a made-up learner, so a test phone can be signed in without a real account.
 // It answers in the same shapes as the API, and speaks plain http to this computer only.
 import { createServer } from "node:http";
+import { setTimeout as sleep } from "node:timers/promises";
 
 export const PORT = 8099;
 export const EMAIL = "sara@example.com";
@@ -85,6 +86,8 @@ const page = (title, body) => `<!doctype html><html lang="en"><head><meta charse
 
 /** Everything the app asked for, newest last. */
 export const asked = [];
+/** Milliseconds a recording takes to come, for a download that can be cut off halfway. */
+export const pace = { recording: 0 };
 
 function answer(method, url) {
   const path = url.pathname.replace("/api/v1", "");
@@ -126,6 +129,7 @@ export function start() {
     }
     if (url.pathname.endsWith("/manifest.json")) return json(200, recordings);
     if (url.pathname.endsWith(".mp3")) {
+      await sleep(pace.recording);
       const range = /bytes=(\d+)-(\d*)/.exec(request.headers.range ?? "");
       if (!range) return response.writeHead(200, { "Content-Type": "audio/mpeg", "Content-Length": sound.length, "Accept-Ranges": "bytes" }).end(sound);
       const from = Number(range[1]);
