@@ -50,6 +50,7 @@ import {
 } from "./prompts.js";
 import { isVoiceSttAvailable } from "./stt.js";
 import { isVoiceTtsAvailable } from "./tts.js";
+import { loadAssignedInterviewForUser } from "./assigned.js";
 
 export type VoiceServiceDeps = {
   fetchImpl?: typeof fetch;
@@ -165,6 +166,7 @@ export function toVoiceSessionView(row: VoiceSession, now = new Date()): VoiceSe
     courseId: row.courseId,
     chapterId: row.chapterId,
     blockId: row.blockId,
+    assignedInterviewId: row.assignedInterviewId,
     transcript: readTranscript(row.transcript),
     board: readBoard(row.board),
     turnCount: row.turnCount,
@@ -185,6 +187,9 @@ type LoadedServerContext = {
   chapterText: string | null;
   privateRubric: string | null;
   blockPromptContext: string | null;
+  interviewerRole: string | null;
+  interviewerName: string | null;
+  mentorInstructions: string | null;
   courseId: string | null;
   chapterId: string | null;
   blockId: string | null;
@@ -215,21 +220,47 @@ function extractSafeBlockPrompt(config: Record<string, unknown>): string | null 
 
 export async function loadTrustedVoiceContext(
   user: SessionUser,
-  refs: { courseId?: string | null; chapterId?: string | null; blockId?: string | null }
+  refs: {
+    courseId?: string | null;
+    chapterId?: string | null;
+    blockId?: string | null;
+    assignedInterviewId?: string | null;
+  }
 ): Promise<LoadedServerContext> {
   let chapterText: string | null = null;
   let privateRubric: string | null = null;
   let blockPromptContext: string | null = null;
+  let interviewerRole: string | null = null;
+  let interviewerName: string | null = null;
+  let mentorInstructions: string | null = null;
   let courseId = refs.courseId ?? null;
   let chapterId = refs.chapterId ?? null;
-  const blockId = refs.blockId ?? null;
+  let blockId = refs.blockId ?? null;
+
+  if (refs.assignedInterviewId) {
+    const assigned = await prisma.assignedMockInterview.findUnique({
+      where: { id: refs.assignedInterviewId },
+    });
+    if (assigned) {
+      interviewerRole = assigned.interviewerRole;
+      interviewerName = assigned.interviewerName;
+      mentorInstructions = assigned.mentorInstructions;
+      if (assigned.privateRubric?.trim()) {
+        privateRubric = assigned.privateRubric.trim();
+      }
+      if (!courseId && assigned.courseId) courseId = assigned.courseId;
+      if (!chapterId && assigned.chapterId) chapterId = assigned.chapterId;
+      if (!blockId && assigned.blockId) blockId = assigned.blockId;
+    }
+  }
 
   if (blockId) {
     const loaded = await loadBlockForSubmission(blockId, user);
     courseId = loaded.block.chapter.courseId;
     chapterId = loaded.block.chapter.id;
     const config = (loaded.block.config ?? {}) as Record<string, unknown>;
-    privateRubric = extractPrivateRubric(config);
+    const blockRubric = extractPrivateRubric(config);
+    privateRubric = [privateRubric, blockRubric].filter(Boolean).join("\n\n") || null;
     blockPromptContext = extractSafeBlockPrompt(config);
   }
 
@@ -240,7 +271,17 @@ export async function loadTrustedVoiceContext(
     chapterText = rawText ? `${loaded.chapter.course.title} - ${loaded.chapter.title}\n\n${rawText}` : null;
   }
 
-  return { chapterText, privateRubric, blockPromptContext, courseId, chapterId, blockId };
+  return {
+    chapterText,
+    privateRubric,
+    blockPromptContext,
+    interviewerRole,
+    interviewerName,
+    mentorInstructions,
+    courseId,
+    chapterId,
+    blockId,
+  };
 }
 
 // ---- Public Service Functions --------------------------------------------------
@@ -325,21 +366,35 @@ export async function startVoiceSession(
     throw new AiError("AI_KEY_REQUIRED", "Add your AI provider key in settings to start a voice session.");
   }
 
+  const assigned = input.assignedInterviewId
+    ? await loadAssignedInterviewForUser(user, { id: input.assignedInterviewId })
+    : null;
+
+  const effectiveMode: VoiceMode = assigned ? voiceModeFromPrisma(assigned.mode) : input.mode;
+  const effectiveTitle = assigned ? assigned.title : input.title;
+  const effectiveTopic = assigned ? assigned.interviewerRole : input.topic;
+  const effectiveOpening = assigned ? assigned.opening : input.opening;
+
   const trusted = await loadTrustedVoiceContext(user, {
-    courseId: input.courseId,
-    chapterId: input.chapterId,
-    blockId: input.blockId,
+    courseId: assigned?.courseId ?? input.courseId,
+    chapterId: assigned?.chapterId ?? input.chapterId,
+    blockId: assigned?.blockId ?? input.blockId,
+    assignedInterviewId: assigned?.id ?? null,
   });
 
-  const prismaMode = voiceModeToPrisma(input.mode);
+  const prismaMode = voiceModeToPrisma(effectiveMode);
 
-  if (input.resume !== false && (trusted.blockId || trusted.chapterId)) {
+  if (input.resume !== false && (assigned || trusted.blockId || trusted.chapterId)) {
     const existing = await prisma.voiceSession.findFirst({
       where: {
         userId: user.id,
         mode: prismaMode,
         status: "ACTIVE",
-        ...(trusted.blockId ? { blockId: trusted.blockId } : { chapterId: trusted.chapterId }),
+        ...(assigned
+          ? { assignedInterviewId: assigned.id }
+          : trusted.blockId
+            ? { blockId: trusted.blockId }
+            : { chapterId: trusted.chapterId }),
       },
       orderBy: { createdAt: "desc" },
     });
@@ -356,15 +411,17 @@ export async function startVoiceSession(
     throw new TooManyRequestsError("You started a lot of voice sessions today. Try again tomorrow.");
   }
 
-  const meta = VOICE_MODE_META[input.mode];
-  const maxTurns = input.maxTurns ?? meta.defaultMaxTurns;
-  const maxMinutesCap = input.mode === "interview" ? env.VOICE_INTERVIEW_MAX_MINUTES : env.VOICE_AI_MAX_MINUTES;
-  const maxMinutes = Math.min(input.maxMinutes ?? meta.defaultMaxMinutes, maxMinutesCap);
+  const meta = VOICE_MODE_META[effectiveMode];
+  const maxTurns = assigned ? assigned.maxTurns : (input.maxTurns ?? meta.defaultMaxTurns);
+  const maxMinutesCap = effectiveMode === "interview" ? env.VOICE_INTERVIEW_MAX_MINUTES : env.VOICE_AI_MAX_MINUTES;
+  const maxMinutes = Math.min(assigned ? assigned.maxMinutes : (input.maxMinutes ?? meta.defaultMaxMinutes), maxMinutesCap);
   const opening = defaultOpeningForSession({
-    mode: input.mode,
-    title: input.title,
-    topic: input.topic,
-    opening: input.opening,
+    mode: effectiveMode,
+    title: effectiveTitle,
+    topic: effectiveTopic,
+    opening: effectiveOpening,
+    interviewerRole: assigned?.interviewerRole ?? null,
+    interviewerName: assigned?.interviewerName ?? null,
   });
 
   const initialTurn: VoiceTurn = {
@@ -374,7 +431,11 @@ export async function startVoiceSession(
     inputKind: "voice",
   };
 
-  const storedContext = [input.promptContext?.trim(), input.focus?.length ? `Focus: ${input.focus.join(", ")}` : null]
+  // Never copy mentorInstructions or privateRubric into promptContext; they stay server-only on AssignedMockInterview.
+  const storedContext = [
+    assigned?.learnerBrief?.trim() ?? input.promptContext?.trim(),
+    input.focus?.length ? `Focus: ${input.focus.join(", ")}` : null,
+  ]
     .filter(Boolean)
     .join("\n\n");
 
@@ -383,11 +444,12 @@ export async function startVoiceSession(
       userId: user.id,
       mode: prismaMode,
       status: "ACTIVE",
-      title: input.title,
-      topic: input.topic ?? null,
+      title: effectiveTitle,
+      topic: effectiveTopic ?? null,
       courseId: trusted.courseId,
       chapterId: trusted.chapterId,
       blockId: trusted.blockId,
+      assignedInterviewId: assigned?.id ?? null,
       promptContext: storedContext || null,
       transcript: [initialTurn] as unknown as Prisma.InputJsonValue,
       turnCount: 0,
@@ -460,6 +522,7 @@ export async function submitVoiceTurn(
     courseId: row.courseId,
     chapterId: row.chapterId,
     blockId: row.blockId,
+    assignedInterviewId: row.assignedInterviewId,
   });
 
   const combinedContext = [row.promptContext, trusted.blockPromptContext].filter(Boolean).join("\n\n") || null;
@@ -474,6 +537,9 @@ export async function submitVoiceTurn(
     promptContext: combinedContext,
     chapterText: trusted.chapterText,
     privateRubric: trusted.privateRubric,
+    interviewerRole: trusted.interviewerRole,
+    interviewerName: trusted.interviewerName,
+    mentorInstructions: trusted.mentorInstructions,
     focus: [],
     turnCount: row.turnCount,
     maxTurns: row.maxTurns,
@@ -587,6 +653,7 @@ export async function finishVoiceSession(
     courseId: row.courseId,
     chapterId: row.chapterId,
     blockId: row.blockId,
+    assignedInterviewId: row.assignedInterviewId,
   });
 
   const combinedContext = [row.promptContext, trusted.blockPromptContext].filter(Boolean).join("\n\n") || null;
@@ -601,6 +668,9 @@ export async function finishVoiceSession(
     promptContext: combinedContext,
     chapterText: trusted.chapterText,
     privateRubric: trusted.privateRubric,
+    interviewerRole: trusted.interviewerRole,
+    interviewerName: trusted.interviewerName,
+    mentorInstructions: trusted.mentorInstructions,
     focus: [],
     turnCount: row.turnCount,
     maxTurns: row.maxTurns,

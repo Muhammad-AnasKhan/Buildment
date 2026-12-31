@@ -3,6 +3,7 @@ import { SITE_SHARE_IMAGE } from "@/lib/site";
 import { getSessionUser } from "@/server/auth/guards";
 import { areaById } from "@/lib/learn-areas";
 import { AreaHero, AreaPage } from "@/components/areas/area-page";
+import { AssignedInterviewsList } from "@/components/voice/AssignedInterviewsList";
 import { MockInterviewClient } from "@/components/voice/voice-hub-client";
 
 export const metadata: Metadata = {
@@ -25,6 +26,7 @@ export default async function MockInterviewsPage({ searchParams }: { searchParam
         {user ? null : <p className="border-2 border-border bg-card px-4 py-2 text-base font-bold">Free account needed to start an interview. You can look around without one.</p>}
       </AreaHero>
       <div className="mt-8">
+        {user ? <AssignedInterviewsList /> : null}
         <MockInterviewClient initialTopic={typeof query.topic === "string" ? query.topic : undefined} />
       </div>
     </AreaPage>

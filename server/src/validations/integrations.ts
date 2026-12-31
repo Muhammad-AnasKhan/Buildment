@@ -55,3 +55,34 @@ export const courseRequestsQuery = z.object({
 });
 
 export const createCourseRequestBody = z.object({ course_id: id });
+
+export const integrationInterviewIdParams = z.object({
+  interview_id: id,
+});
+
+export const integrationInterviewLookupQuery = z.object({
+  external_assignment_id: optionalId,
+  learner_email: email.optional(),
+});
+export type IntegrationInterviewLookupQuery = z.infer<typeof integrationInterviewLookupQuery>;
+
+export const createIntegrationInterviewBody = z.object({
+  student_email: z.string().trim().email(),
+  title: z.string().trim().min(2).max(160),
+  interviewer_role: z.string().trim().min(2).max(120),
+  interviewer_name: z.string().trim().max(120).optional(),
+  learner_brief: z.string().trim().max(2000).optional(),
+  instructions: z.string().trim().min(10).max(6000),
+  private_rubric: z.string().trim().max(4000).optional(),
+  opening: z.string().trim().max(600).optional(),
+  mode: z.enum(["interview", "scenario", "exercise"]).optional(),
+  max_turns: z.number().int().min(2).max(20).optional(),
+  max_minutes: z.number().int().min(2).max(30).optional(),
+  mentor_id: z.string().trim().min(1).max(160).optional(),
+  external_assignment_id: z.string().trim().min(1).max(160).optional(),
+  course_id: optionalId,
+  chapter_id: optionalId,
+  block_id: optionalId,
+  due_at: z.string().datetime().optional(),
+});
+export type CreateIntegrationInterviewBody = z.infer<typeof createIntegrationInterviewBody>;

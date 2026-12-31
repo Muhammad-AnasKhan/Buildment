@@ -383,6 +383,8 @@ model User {
   aiCredentials                 AiCredential[]
   aiInterviewSessions           AiInterviewSession[]
   voiceSessions                 VoiceSession[]
+  assignedMockInterviewsCreated AssignedMockInterview[] @relation("AssignedMockInterviewCreator")
+  assignedMockInterviewsForMe   AssignedMockInterview[] @relation("AssignedMockInterviewLearner")
   learnerQuestions              LearnerQuestion[]
   platformAiCalls               PlatformAiCall[]
   personalizedPrompts           PersonalizedPrompt[]
@@ -1086,6 +1088,7 @@ model Organization {
   joinRequests    OrganizationJoinRequest[]
   approvalWorkflows ApprovalWorkflow[]
   approvalRequests  ApprovalRequest[]
+  assignedMockInterviews AssignedMockInterview[]
 
   @@index([createdById])
 }
@@ -2925,9 +2928,11 @@ model VoiceSession {
   status             VoiceSessionStatus @default(ACTIVE)
   title              String             @db.VarChar(160)
   topic              String?            @db.VarChar(120)
-  courseId           String?
-  chapterId          String?
-  blockId            String?
+  courseId            String?
+  chapterId           String?
+  blockId             String?
+  assignedInterviewId String?
+  assignedInterview   AssignedMockInterview? @relation(fields: [assignedInterviewId], references: [id], onDelete: SetNull)
   /// Non-sensitive context provided at start (e.g. scenario brief). Never stores server-only rubrics.
   promptContext      String?            @db.Text
   /// Ordered turns: [{ role: "assistant" | "user", content, at, inputKind, board? }].
@@ -2947,6 +2952,52 @@ model VoiceSession {
   @@index([userId, mode, status])
   @@index([userId, chapterId])
   @@index([userId, blockId])
+  @@index([assignedInterviewId, userId])
+}
+
+/// A custom mock interview or roleplay exercise assigned by a mentor, a partner organization
+/// (such as Pathment via /integrations/v1/interviews), or embedded in a course/chapter/block.
+/// Opening its launch URL takes the learner straight into the interview with the configured
+/// persona, role, instructions, and server-only rubric already loaded.
+model AssignedMockInterview {
+  id                   String           @id @default(cuid())
+  token                String           @unique
+  createdById          String?
+  createdBy            User?            @relation("AssignedMockInterviewCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  organizationId       String?
+  organization         Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  classId              String?
+  courseId             String?
+  chapterId            String?
+  blockId              String?
+  externalAssignmentId String?          @db.VarChar(160)
+  externalMentorId     String?          @db.VarChar(160)
+  learnerId            String?
+  learner              User?            @relation("AssignedMockInterviewLearner", fields: [learnerId], references: [id], onDelete: SetNull)
+  learnerEmail         String?          @db.VarChar(320)
+  title                String           @db.VarChar(160)
+  interviewerRole      String           @db.VarChar(120)
+  interviewerName      String?          @db.VarChar(120)
+  learnerBrief         String?          @db.Text
+  mentorInstructions   String           @db.Text
+  privateRubric        String?          @db.Text
+  opening              String?          @db.VarChar(600)
+  mode                 VoiceSessionMode @default(INTERVIEW)
+  maxTurns             Int              @default(12)
+  maxMinutes           Int              @default(20)
+  isActive             Boolean          @default(true)
+  dueAt                DateTime?
+  sessions             VoiceSession[]
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  @@unique([organizationId, externalAssignmentId])
+  @@index([createdById, createdAt])
+  @@index([organizationId, learnerEmail])
+  @@index([learnerId, isActive, createdAt])
+  @@index([learnerEmail, isActive, createdAt])
+  @@index([classId, isActive])
+  @@index([courseId, chapterId, blockId])
 }
 
 enum KudosSource {

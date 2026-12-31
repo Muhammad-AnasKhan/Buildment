@@ -75,6 +75,7 @@ export const StartVoiceSessionSchema = z.object({
   courseId: z.string().trim().min(1).max(64).optional(),
   chapterId: z.string().trim().min(1).max(64).optional(),
   blockId: z.string().trim().min(1).max(64).optional(),
+  assignedInterviewId: z.string().trim().min(1).max(64).optional(),
   resume: z.boolean().optional(),
 });
 export type StartVoiceSessionInput = z.infer<typeof StartVoiceSessionSchema>;

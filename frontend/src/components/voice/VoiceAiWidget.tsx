@@ -47,6 +47,7 @@ export type VoiceAiWidgetProps = {
   courseId?: string;
   chapterId?: string;
   blockId?: string;
+  assignedInterviewId?: string;
   maxTurns?: number;
   initialBoard?: VoiceBoard | null;
   onComplete?: (session: VoiceSessionView) => void;
@@ -82,6 +83,7 @@ function VoiceAiWidgetInner({
   courseId,
   chapterId,
   blockId,
+  assignedInterviewId,
   maxTurns,
   initialBoard = null,
   onComplete,
@@ -394,6 +396,7 @@ function VoiceAiWidgetInner({
           courseId,
           chapterId,
           blockId,
+          assignedInterviewId,
           maxTurns,
         });
 
@@ -441,7 +444,7 @@ function VoiceAiWidgetInner({
         setLivePending(false);
       }
     },
-    [blockId, chapterId, courseId, initialBoard, live, maxTurns, mode, opening, resolvedTitle, status, topic, voiceName]
+    [assignedInterviewId, blockId, chapterId, courseId, initialBoard, live, maxTurns, mode, opening, resolvedTitle, status, topic, voiceName]
   );
 
   const handleReconnectLive = useCallback(() => {
@@ -716,7 +719,7 @@ function VoiceAiWidgetInner({
       initialBoard={initialBoard}
       userImage={caller?.image}
       userName={caller?.name}
-      settingsHref="/settings"
+      settingsHref="/settings/profile#preferences"
       startStyle={startStyle}
       className={className}
     />
@@ -724,6 +727,6 @@ function VoiceAiWidgetInner({
 }
 
 export function VoiceAiWidget(props: VoiceAiWidgetProps) {
-  const scopeKey = `${props.mode}:${props.topic ?? ""}:${props.chapterId ?? ""}:${props.blockId ?? ""}`;
+  const scopeKey = `${props.mode}:${props.topic ?? ""}:${props.chapterId ?? ""}:${props.blockId ?? ""}:${props.assignedInterviewId ?? ""}`;
   return <VoiceAiWidgetInner key={scopeKey} {...props} />;
 }
