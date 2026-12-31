@@ -52,6 +52,12 @@ export const pageScript = (frame: Frame) => `(function () {
     window.speechSynthesis.speak = function () { post({ type: "sound" }); return speak.apply(window.speechSynthesis, arguments); };
   }
 
+  // The page gets shorter when the keyboard opens. Android does not always bring the field back into view by itself.
+  window.addEventListener("resize", function () {
+    var field = document.activeElement;
+    if (field && field.matches("input, textarea, [contenteditable]")) field.scrollIntoView({ block: "nearest" });
+  });
+
   // The website changes pages without loading them, which the phone does not report by itself.
   var last = "";
   var tell = function () {
