@@ -170,23 +170,61 @@ describe("a download that does not finish", () => {
     expect(p.fetched).toEqual([track("c").src]);
   });
 
-  it("carries on after the app was closed halfway", async () => {
-    p.onText = async (chapter) => {
-      if (chapter === "b") throw offline();
-      return "text";
-    };
-    await start();
+  it("carries on by itself after the app was closed halfway, with only what is missing", async () => {
+    p.onText = async (chapter) => (chapter === "b" ? never() : "text");
+    await store.start(planOf());
+    while (!p.asked.includes("b")) await new Promise((done) => setTimeout(done));
     const again = p.make();
-    await again.open("u1");
-    expect(again.get().courses.net).toMatchObject({ status: "stopped", bytes: 3000 + TEXT_BYTES });
     p.onText = async () => "text";
     p.asked.length = 0;
     p.fetched.length = 0;
-    again.resume("net");
+    await again.open("u1");
+    expect(["waiting", "downloading"]).toContain(again.get().courses.net!.status);
+    expect(again.get().courses.net!.bytes).toBe(3000 + TEXT_BYTES);
     await settled(again);
     expect(again.get().courses.net!.status).toBe("saved");
     expect(p.asked).toEqual(["b", "c"]);
     expect(p.fetched).toEqual([]);
+  });
+
+  it("carries on when the learner comes back to the app after the connection was lost", async () => {
+    p.onFetch = async () => {
+      throw new Error("no network");
+    };
+    expect((await start()).status).toBe("failed");
+    p.onFetch = async () => undefined;
+    store.wake();
+    await settled(store);
+    expect(store.get().courses.net!.status).toBe("saved");
+  });
+
+  it("leaves alone what the learner stopped, also after the app was closed", async () => {
+    p.onFetch = hangs;
+    await store.start(planOf());
+    await store.stop("net");
+    p.fetched.length = 0;
+    store.wake();
+    const again = p.make();
+    await again.open("u1");
+    again.wake();
+    expect(store.get().courses.net!.status).toBe("stopped");
+    expect(again.get().courses.net!.status).toBe("stopped");
+    expect(p.fetched).toEqual([]);
+    p.onFetch = async () => undefined;
+    again.resume("net");
+    await settled(again);
+    expect(again.get().courses.net!.status).toBe("saved");
+  });
+
+  it("does not try again by itself when waiting will not help", async () => {
+    p.room = 50_000_000;
+    await start();
+    p.room = 10_000_000_000;
+    store.wake();
+    expect(store.get().courses.net!.status).toBe("failed");
+    const again = p.make();
+    await again.open("u1");
+    expect(again.get().courses.net!.status).toBe("stopped");
   });
 
   it("stops when asked, keeps what arrived, and can carry on", async () => {

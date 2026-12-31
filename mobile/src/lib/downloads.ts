@@ -33,6 +33,8 @@ type Saved = Plan & {
   savedAt: number | null;
   /** Lessons whose text the server did not hand out yet. */
   without: number;
+  /** Not done, and nobody stopped it: it carries on by itself when it can. */
+  going?: boolean;
 };
 
 export type DownloadStatus = "waiting" | "downloading" | "stopped" | "failed" | "saved";
@@ -202,6 +204,12 @@ export function createDownloads(options: {
     set({ ...state, courses: { ...state.courses, [course]: entry } });
   }
 
+  /** Remembers whether an unfinished download carries on by itself. */
+  async function going(course: string, on: boolean) {
+    const record = saved.get(course);
+    if (record && (record.going ?? false) !== on) await keep(course, { ...record, going: on }).catch(() => undefined);
+  }
+
   /** What has already arrived. Also fills in which recordings can play from the phone. */
   async function count(course: string, record: Saved) {
     const at = folder(course);
@@ -293,7 +301,7 @@ export function createDownloads(options: {
     }
     stopIfAsked(signal);
     await tidy(course, record);
-    await keep(course, { ...saved.get(course)!, savedAt: now(), without });
+    await keep(course, { ...saved.get(course)!, savedAt: now(), without, going: false });
     show(course, { status: "saved", bytes: record.bytes, without, problem: null });
   }
 
@@ -310,6 +318,9 @@ export function createDownloads(options: {
     for (const name of Object.keys(await disk.list(at))) if (name.startsWith("text-") && name !== `text-${record.round}`) await disk.remove(`${at}/${name}`);
   }
 
+  /** Only the connection was in the way, so trying again later makes sense. */
+  const cutOff = (error: unknown) => !(error instanceof Halt) && problemWith(error) === CUT_OFF;
+
   function problemWith(error: unknown): string {
     if (error instanceof Halt) return error.message;
     const free = disk.free();
@@ -323,17 +334,26 @@ export function createDownloads(options: {
     if (active) return;
     const course = queue.shift();
     if (!course) return;
-    const abort = new AbortController();
-    const done = run(course, abort.signal)
-      .catch((error: unknown) => {
-        if (abort.signal.aborted) show(course, { status: "stopped", problem: null });
-        else show(course, { status: "failed", problem: problemWith(error) });
-      })
-      .finally(() => {
-        active = null;
-        next();
-      });
-    active = { course, abort, done };
+    const mine = { course, abort: new AbortController(), done: Promise.resolve() };
+    active = mine;
+    mine.done = work(course, mine.abort.signal);
+  }
+
+  async function work(course: string, signal: AbortSignal) {
+    let end: Partial<Download> | null = null;
+    try {
+      await run(course, signal);
+    } catch (error) {
+      if (signal.aborted) end = { status: "stopped", problem: null };
+      else {
+        if (!cutOff(error)) await going(course, false);
+        end = { status: "failed", problem: problemWith(error) };
+      }
+    }
+    // Free first, so that "try again" works from the moment it shows.
+    active = null;
+    if (end) show(course, end);
+    next();
   }
 
   async function halt(course?: string) {
@@ -348,6 +368,15 @@ export function createDownloads(options: {
     show(course, { status: "waiting", problem: null });
     queue.push(course);
     next();
+  }
+
+  /** Carries on with everything that nobody stopped. */
+  function wake() {
+    if (!state.ready) return;
+    for (const [course, { savedAt, going: on }] of saved) {
+      const status = state.courses[course]?.status;
+      if (on && savedAt === null && (status === "stopped" || status === "failed")) enqueue(course);
+    }
   }
 
   const forget = (course: string) => {
@@ -385,7 +414,11 @@ export function createDownloads(options: {
           describe(course, record, record.savedAt === null ? "stopped" : "saved", record.savedAt === null ? bytes : record.bytes);
         }
         set({ ...state, ready: true });
+        wake();
       }),
+
+    /** The learner is back in the app, perhaps with a connection again. */
+    wake,
 
     /** Signing out takes every saved course off the phone. */
     clear: () =>
@@ -407,7 +440,7 @@ export function createDownloads(options: {
         await halt(course);
         const before = saved.get(course);
         const round = before ? before.round + (before.savedAt === null ? 0 : 1) : 1;
-        const record: Saved = { version: 1, overview: plan.overview, tracks: plan.tracks, chapters: plan.chapters, bytes: plan.bytes, round, savedAt: null, without: 0 };
+        const record: Saved = { version: 1, overview: plan.overview, tracks: plan.tracks, chapters: plan.chapters, bytes: plan.bytes, round, savedAt: null, without: 0, going: true };
         describe(course, record, "waiting", state.courses[course]?.bytes ?? 0);
         try {
           await keep(course, record);
@@ -419,13 +452,16 @@ export function createDownloads(options: {
 
     /** Carries on with one that was stopped or cut off, or asks again for the lessons a finished one is without. */
     resume(course: string) {
-      if (saved.has(course)) enqueue(course);
+      if (!saved.has(course)) return;
+      void going(course, true);
+      enqueue(course);
     },
 
     /** Stops, and keeps what has arrived. */
     async stop(course: string) {
       if (queue.includes(course)) show(course, { status: "stopped" });
       await halt(course);
+      await going(course, false);
     },
 
     remove: (course: string) =>
