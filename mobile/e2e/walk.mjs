@@ -1,7 +1,7 @@
 // Walks a signed-in learner through the whole app on a test phone, against the made-up server beside this file.
 //   node e2e/walk.mjs <apk built for that server> <folder for pictures>
 import { writeFileSync } from "node:fs";
-import { adb, APP, find, key, keyboardUp, look, media, picture, pictures, shell, size, sleep, swipe, tap, tapAt, type } from "./phone.mjs";
+import { adb, APP, find, key, keyboardTop, keyboardUp, look, media, picture, pictures, shell, size, sleep, swipe, tap, tapAt, type } from "./phone.mjs";
 import { asked, EMAIL, pace, PASSWORD, PORT, start } from "./server.mjs";
 
 const [apk, out] = process.argv.slice(2);
@@ -56,24 +56,45 @@ for (const scale of ["window_animation_scale", "transition_animation_scale", "an
 adb("logcat", "-c");
 open();
 
-await step("the email field stays above the keyboard", async () => {
-  await tap("Email", { seconds: 60 });
-  await sleep(1500);
+/** Fails when the keyboard is not there, or covers one of these. */
+function above(...nodes) {
   must(keyboardUp(), "The keyboard did not open");
+  const top = keyboardTop();
+  must(top, "The keyboard's place is not known");
+  for (const node of nodes) must(node.bottom <= top, `The keyboard begins at ${top} and covers "${node.words}", which ends at ${node.bottom}`);
+}
+
+await step("the email field stays above the keyboard", async () => {
+  await tap("Email", { seconds: 60, field: true });
+  await sleep(1500);
   picture("sign-in-email");
   type(EMAIL);
+  above(await find("Email", { field: true }));
 });
-await step("the password field stays above the keyboard, and the keyboard signs in", async () => {
-  const before = await find("Password");
-  await tapAt(before);
-  await sleep(1200);
-  picture("sign-in-password");
+await step("the password field stays above the keyboard", async () => {
+  await tap("Password", { field: true });
+  await sleep(1500);
   type(PASSWORD);
   await sleep(500);
-  picture("sign-in-typed");
+  picture("sign-in-password");
+  above(await find("Password", { field: true }));
+});
+await step("Sign in can be reached with the keyboard open", async () => {
+  swipe(0.2);
+  await sleep(1000);
+  picture("sign-in-button");
+  above((look() ?? []).filter((node) => node.words === "Sign in").at(-1));
+});
+await step("the keyboard signs in", async () => {
+  await tap("Password", { field: true });
   key(66);
   await find("Ports and connections", { seconds: 40 });
 });
+if (failed && !(look() ?? []).some((node) => node.words.includes("Ports and connections"))) {
+  say("Not signed in, so the rest cannot be walked.");
+  writeFileSync(`${out}/log.txt`, adb("logcat", "-d"));
+  process.exit(1);
+}
 await step("Learn", async () => {
   await find("Networking");
   await sleep(1200);
@@ -128,13 +149,12 @@ await step("a course", async () => {
   picture("course");
 });
 await step("finding a chapter keeps the field and the finds above the keyboard", async () => {
-  await tap("Find a chapter", { scroll: true });
+  await tap("Find a chapter", { scroll: true, field: true });
   await sleep(1500);
-  must(keyboardUp(), "The keyboard did not open");
   type("slow");
   await sleep(1200);
   picture("course-search");
-  await find("Why some paths are slow", { seconds: 6 });
+  above(await find("Find a chapter", { field: true, seconds: 6 }), await find("Why some paths are slow", { seconds: 6 }));
 });
 await step("a lesson of the website, and the link to the next one", async () => {
   await home();
@@ -152,9 +172,10 @@ await step("a puzzle signs in by itself, and its keyboard does not cover it", as
   await tab("Practice");
   await tap("Sudoku Six");
   await find("/puzzles/sudoku-six", { seconds: 40 });
-  await tap("Your answer");
+  await tap("Your answer", { field: true });
   await sleep(1500);
   picture("puzzle");
+  above(await find("Your answer", { field: true }));
 });
 const recordings = () => Number(shell(`ls -R /data/data/${APP}/files/courses 2>/dev/null | grep -c "mp3$"`).trim());
 await step("a download that is cut off carries on by itself", async () => {

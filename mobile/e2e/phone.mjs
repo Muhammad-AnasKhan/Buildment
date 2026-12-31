@@ -29,7 +29,7 @@ export function look() {
     const [left, top, right, bottom] = (value("bounds").match(/-?\d+/g) ?? []).map(Number);
     if (!(right > left && bottom > top)) continue;
     const words = [value("text"), value("content-desc"), value("hint")].filter(Boolean).join(" | ");
-    if (words) found.push({ words, left, top, right, bottom, x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), on: value("checked") === "true" || value("selected") === "true", enabled: value("enabled") !== "false", focused: value("focused") === "true" });
+    if (words) found.push({ words, left, top, right, bottom, x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), on: value("checked") === "true" || value("selected") === "true", enabled: value("enabled") !== "false", focused: value("focused") === "true", field: value("class").endsWith("EditText") });
   }
   return found;
 }
@@ -42,12 +42,12 @@ export const size = () => {
 const has = (nodes, words) => nodes?.filter((node) => node.words.toLowerCase().includes(words.toLowerCase())) ?? [];
 
 /** Waits for words to show, and gives the smallest piece of the screen that holds them. */
-export async function find(words, { seconds = 20, scroll = false } = {}) {
+export async function find(words, { seconds = 20, scroll = false, field = false } = {}) {
   const until = Date.now() + seconds * 1000;
   let last = null;
   do {
     last = look() ?? last;
-    const here = has(last, words).sort((a, b) => (a.right - a.left) * (a.bottom - a.top) - (b.right - b.left) * (b.bottom - b.top))[0];
+    const here = has(last, words).filter((node) => !field || node.field).sort((a, b) => (a.right - a.left) * (a.bottom - a.top) - (b.right - b.left) * (b.bottom - b.top))[0];
     if (here) return here;
     if (scroll && last) swipe(0.45);
     await sleep(700);
@@ -70,6 +70,12 @@ export function swipe(part) {
 }
 export const type = (text) => shell(`input text '${text.replace(/ /g, "%s")}'`);
 export const keyboardUp = () => /mInputShown=true/.test(shell("dumpsys input_method | grep mInputShown"));
+
+/** Where the keyboard begins, from the top of the screen. The phone still lists what is behind it. */
+export function keyboardTop() {
+  const frame = /type=ime\b[^\n]*?frame=\[\d+,(\d+)\]\[\d+,\d+\][^\n]*?visible=true/.exec(shell("dumpsys window"));
+  return frame && Number(frame[1]) > 0 ? Number(frame[1]) : null;
+}
 
 /** What the phone's own media controls know: this is also what the lock screen shows. */
 export function media() {
