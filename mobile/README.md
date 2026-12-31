@@ -24,7 +24,9 @@ It talks to the live site by default. To use a local one, set `EXPO_PUBLIC_WEB_U
 computer's own network address.
 
 In a browser, the live audio server does not answer requests from `localhost`. Set
-`EXPO_PUBLIC_NARRATION_URL` to a local copy to hear audio there. Phones do not have this limit.
+`EXPO_PUBLIC_NARRATION_URL` to a local copy to hear audio there. Phones do not have this limit. A lesson from the
+live site stays blank in a browser too, because the site does not open inside a frame on another address. Phones
+open it as a full page.
 
 ## Android test file
 
@@ -90,6 +92,8 @@ and it uses that run's files instead of building again.
   finished. Movement follows the phone's "reduce motion" setting, through `useStill` in `src/components/motion.tsx`.
 - **A screen asks the player only for what it shows.** The player reports twice a second, and a list of 300 chapters must
   not redraw each time. `usePlayer` in `src/state/player.ts` takes one thing at a time for that reason.
+- **Android's keyboard covers the page.** The app draws behind it, and nothing moves by itself. `src/components/keyboard.tsx`
+  ends a page where the keyboard begins. Every page with something to type in needs it.
 - **A screen that breaks says so.** `src/components/broken.tsx` replaces it. "Try again" also throws away the saved
   copies of pages, because one of those may be what broke it.
 - **The sleep timer lives in the player.** It stops after 15, 30 or 45 minutes, or at the end of the chapter, and is not
