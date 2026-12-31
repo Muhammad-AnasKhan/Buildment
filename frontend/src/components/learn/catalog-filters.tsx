@@ -1,12 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
-import { CATALOG_SORTS, type CatalogFilters } from "@/lib/catalog-filters";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { ChevronDown, LoaderCircle, Search, SlidersHorizontal } from "lucide-react";
+import { CATALOG_SORTS, catalogSearchAddress, type CatalogFilters } from "@/lib/catalog-filters";
 import { cn } from "@/lib/utils";
 
 const field = "h-11 w-full rounded-md border border-input bg-background px-3 text-base text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+
+/** How long to wait after the last key before searching. */
+const TYPING_PAUSE_MS = 350;
 
 function Choice({ name, label, value, options }: { name: string; label: string; value: string; options: ReadonlyArray<{ value: string; label: string }> }) {
   return (
@@ -25,6 +29,8 @@ function Choice({ name, label, value, options }: { name: string; label: string; 
 
 /**
  * The search and filters of the catalog. A plain GET form, so every result has its own address.
+ * Courses are also searched while typing, after a short pause. That replaces the address instead
+ * of adding to it, so Back leaves the search and does not step through half-typed words.
  * On a phone only the search shows, and the filters fold behind one button, so the first course
  * is close to the top of the screen.
  */
@@ -43,14 +49,76 @@ export function CatalogFilterForm({
 }) {
   const used = [filters.price, filters.level, filters.topic, filters.sort !== "recommended"].filter(Boolean).length;
   const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const [searching, startSearch] = useTransition();
+  const box = useRef<HTMLInputElement>(null);
+  const pause = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const stopWaiting = () => {
+    if (pause.current) clearTimeout(pause.current);
+    pause.current = null;
+  };
+
+  const go = (how: "push" | "replace", fields: Iterable<readonly [string, string]>) => {
+    stopWaiting();
+    startSearch(() => router[how](catalogSearchAddress(fields), { scroll: false }));
+  };
+
+  // Typing changes only the words. A filter that was picked but not applied waits for the button:
+  // applying it here would draw the form again and take the cursor away.
+  const searchWhileTyping = () =>
+    go("replace", [
+      ["category", category ?? ""],
+      ["q", box.current?.value ?? ""],
+      ["price", filters.price ?? ""],
+      ["level", filters.level ?? ""],
+      ["topic", filters.topic ?? ""],
+      ["sort", filters.sort],
+    ]);
+
+  useEffect(() => stopWaiting, []);
+
+  // Back, Clear and links change the search from outside. Text still being typed is left alone.
+  useEffect(() => {
+    if (searching || pause.current || !box.current) return;
+    if (box.current.value.trim() !== filters.query) box.current.value = filters.query;
+  }, [filters.query, searching]);
 
   return (
-    <form action="/catalog" method="get" role="search" aria-label="Find courses" className="mt-5 rounded-xl border bg-card p-3 sm:p-4">
+    <form
+      action="/catalog"
+      method="get"
+      role="search"
+      aria-label="Find courses"
+      onSubmit={(event) => {
+        event.preventDefault();
+        go("push", [...new FormData(event.currentTarget)].map(([name, value]) => [name, String(value)] as const));
+      }}
+      className="mt-5 rounded-xl border bg-card p-3 sm:p-4"
+    >
       {category ? <input type="hidden" name="category" value={category} /> : null}
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
-          <Search aria-hidden className="pointer-events-none absolute left-3 top-3 size-5 text-muted-foreground" />
-          <input type="search" name="q" defaultValue={filters.query} maxLength={120} aria-label="Search courses or topics" placeholder="Try AI, AWS or Docker" className={cn(field, "pl-10")} />
+          {searching ? (
+            <LoaderCircle aria-hidden className="pointer-events-none absolute left-3 top-3 size-5 animate-spin text-muted-foreground motion-reduce:animate-none" />
+          ) : (
+            <Search aria-hidden className="pointer-events-none absolute left-3 top-3 size-5 text-muted-foreground" />
+          )}
+          <input
+            ref={box}
+            type="search"
+            name="q"
+            defaultValue={filters.query}
+            maxLength={120}
+            autoComplete="off"
+            aria-label="Search courses or topics"
+            placeholder="Try AI, AWS or Docker"
+            onChange={() => {
+              stopWaiting();
+              pause.current = setTimeout(searchWhileTyping, TYPING_PAUSE_MS);
+            }}
+            className={cn(field, "pl-10")}
+          />
         </div>
         <button type="submit" className="h-11 shrink-0 rounded-md bg-primary px-4 text-base font-bold text-primary-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus">
           Search

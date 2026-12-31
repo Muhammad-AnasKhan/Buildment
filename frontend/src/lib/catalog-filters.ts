@@ -65,6 +65,17 @@ export function parseCatalogFilters(params: Record<string, string | undefined>):
   };
 }
 
+/** The address of a search. Empty fields and the normal order stay out, so links are short. */
+export function catalogSearchAddress(fields: Iterable<readonly [string, string]>): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of fields) {
+    const text = value.trim();
+    if (text && !(name === "sort" && text === "recommended")) params.set(name, text);
+  }
+  const query = params.toString();
+  return query ? `/catalog?${query}` : "/catalog";
+}
+
 export function topicsForCourse(course: Pick<Course, "title" | "subcategory" | "tags">): string[] {
   const texts = [course.title, course.subcategory ?? "", ...(course.tags ?? [])];
   return CATALOG_TOPICS.filter((topic) => matchesKeywords(texts, topic.keywords)).map((topic) => topic.id);
