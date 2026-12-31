@@ -50,10 +50,10 @@ export function Today({ week, games, onStudy }: { week: readonly { seconds: numb
                 ) : null}
               </Level>
               <View style={styles.words}>
-                <T numberOfLines={1} style={styles.label}>
+                <T numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.label}>
                   {label}
                 </T>
-                <T numberOfLines={1} style={[styles.state, step.done && { color: color.ok }]}>
+                <T numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.state, step.done && { color: color.ok }]}>
                   {words}
                 </T>
               </View>
