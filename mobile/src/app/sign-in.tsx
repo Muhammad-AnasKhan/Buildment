@@ -1,10 +1,10 @@
 import * as WebBrowser from "expo-web-browser";
-import { useReducer, useRef, useState, type ComponentRef, type Ref } from "react";
+import { useReducer, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Dot } from "@/components/dot";
 import { color, font, radius, touch } from "@/components/theme";
-import { Button, Notice, T } from "@/components/ui";
+import { Button, Link, Notice, T } from "@/components/ui";
 import { Wordmark } from "@/components/wordmark";
 import { WEB_URL } from "@/lib/config";
 import { signInReducer, signInStart } from "@/lib/sign-in";
@@ -18,6 +18,7 @@ export default function SignInScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [shown, setShown] = useState(false);
   const [reset, setReset] = useState<"idle" | "sending" | "sent">("idle");
   const now = useSession();
   const passwordField = useRef<ComponentRef<typeof TextInput>>(null);
@@ -90,7 +91,7 @@ export default function SignInScreen() {
                   submitBehavior="submit"
                   onSubmitEditing={() => passwordField.current?.focus()}
                 />
-                <Field ref={passwordField} label="Password" value={password} onChangeText={typed(setPassword)} autoComplete="current-password" textContentType="password" secureTextEntry autoCapitalize="none" autoCorrect={false} returnKeyType="go" onSubmitEditing={submit} />
+                <Field ref={passwordField} label="Password" value={password} onChangeText={typed(setPassword)} autoComplete="current-password" textContentType="password" secureTextEntry={!shown} end={<Link quiet label={shown ? "Hide" : "Show"} aria-label={shown ? "Hide the password" : "Show the password"} onPress={() => setShown((now) => !now)} />} autoCapitalize="none" autoCorrect={false} returnKeyType="go" onSubmitEditing={submit} />
               </>
             )}
 
@@ -122,11 +123,14 @@ export default function SignInScreen() {
   );
 }
 
-function Field({ label, ref, ...props }: TextInputProps & { label: string; ref?: Ref<ComponentRef<typeof TextInput>> }) {
+function Field({ label, end, ref, ...props }: TextInputProps & { label: string; end?: ReactNode; ref?: Ref<ComponentRef<typeof TextInput>> }) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
-      <T tone="label">{label}</T>
+      <View style={styles.labels}>
+        <T tone="label">{label}</T>
+        {end}
+      </View>
       <TextInput {...props} ref={ref} aria-label={label} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} style={[styles.input, focused && styles.inputFocused]} selectionColor={color.cobalt} />
     </View>
   );
@@ -139,6 +143,7 @@ const styles = StyleSheet.create({
   brand: { gap: 12, marginTop: 28, marginBottom: 12 },
   hello: { fontSize: 30, lineHeight: 39 },
   field: { gap: 6 },
+  labels: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   input: { minHeight: touch, borderRadius: radius, borderWidth: 1, borderColor: color.line, backgroundColor: color.card, paddingHorizontal: 14, fontFamily: font.body, fontSize: 17, color: color.ink },
   inputFocused: { borderColor: color.cobalt, outlineColor: color.cobalt },
 });
