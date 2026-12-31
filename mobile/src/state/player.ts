@@ -4,7 +4,7 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-aud
 import { useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { SKIP_BACK, SKIP_FORWARD } from "@/lib/listening";
-import { createPlayerStore, type Sound, type SoundStatus } from "@/lib/player-store";
+import { createPlayerStore, type PlayerState, type Sound, type SoundStatus } from "@/lib/player-store";
 import { downloads } from "./downloads";
 
 /** The phone's audio. One player for the whole app, made the first time something plays. */
@@ -51,4 +51,8 @@ AppState.addEventListener("change", (next) => {
   if (next !== "active") player.keepPlace();
 });
 
-export const usePlayer = () => useSyncExternalStore(player.subscribe, player.get, player.get);
+/** One thing about the player. It reports twice a second, so a screen asks only for what it shows. */
+export function usePlayer<T extends string | number | boolean | null | PlayerState["book"] | PlayerState["sleep"]>(pick: (state: PlayerState) => T): T {
+  const get = () => pick(player.get());
+  return useSyncExternalStore(player.subscribe, get, get);
+}

@@ -17,7 +17,7 @@ import { lessonPage } from "@/lib/lesson-text";
 import { decideLink, handoffUrl, lessonPath, placeFor, type LinkDecision } from "@/lib/links";
 import { listenLength } from "@/lib/listening";
 import { hrefFor } from "@/lib/open";
-import type { Book } from "@/lib/player-store";
+import type { Book, PlayerState } from "@/lib/player-store";
 import { bookFor, courseFor } from "@/state/books";
 import { downloads } from "@/state/downloads";
 import { feel } from "@/state/feel";
@@ -175,17 +175,18 @@ function Saved({ course, chapter, source, onChapter, onLink }: { course: string;
   );
 }
 
+const holds = (now: PlayerState, course: string, chapter: string) => now.book?.course === course && now.book.tracks[now.index]?.chapter === chapter;
+
 /** The small player, unless it holds another chapter that is paused: then this chapter's own offer is enough. */
 function NowPlaying({ course, chapter }: { course: string; chapter: string }) {
-  const { book, index, playing, waiting } = usePlayer();
-  const here = book?.course === course && book.tracks[index]?.chapter === chapter;
-  return here || playing || waiting ? <MiniPlayer /> : null;
+  const shows = usePlayer((now) => now.playing || now.waiting || holds(now, course, chapter));
+  return shows ? <MiniPlayer /> : null;
 }
 
 /** Offers this chapter's recording, until it is the one in the player below. */
 function ListenBar({ course, chapter }: { course: string; chapter: string }) {
   const now = useSession();
-  const { book: playingBook, index } = usePlayer();
+  const already = usePlayer((state) => holds(state, course, chapter));
   const [book, setBook] = useState<Book | null>(null);
   useEffect(() => {
     let here = true;
@@ -194,7 +195,6 @@ function ListenBar({ course, chapter }: { course: string; chapter: string }) {
   }, [course]);
 
   const track = book?.tracks.find((item) => item.chapter === chapter);
-  const already = playingBook?.course === course && playingBook.tracks[index]?.chapter === chapter;
   if (!book || !track || already || now.status !== "signed-in") return null;
   return (
     <Pressable role="button" onPress={() => (feel.press(), void player.open(now.user.id, book, chapter))} style={({ pressed }) => [styles.listen, pressed && { backgroundColor: color.cobaltSoft }]}>

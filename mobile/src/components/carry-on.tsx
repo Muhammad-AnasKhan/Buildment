@@ -18,7 +18,7 @@ import { T } from "./ui";
 export function CarryOnListening() {
   const now = useSession();
   const userId = now.status === "signed-in" ? now.user.id : null;
-  const { book } = usePlayer();
+  const book = usePlayer((now) => now.book);
   const [last, setLast] = useState<LastHeard | null>(null);
   const [starting, setStarting] = useState(false);
   useFocusEffect(

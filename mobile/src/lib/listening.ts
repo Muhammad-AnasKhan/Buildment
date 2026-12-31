@@ -115,10 +115,10 @@ export function readLastHeard(raw: string | null): LastHeard | null {
 /** Minutes of listening before the sleep timer pauses, or the end of the chapter. */
 export const SLEEPS = [15, 30, 45, "chapter"] as const;
 export type Sleep = (typeof SLEEPS)[number];
-export const nextSleep = (now: Sleep | null): Sleep | null => (now === null ? SLEEPS[0] : (SLEEPS[SLEEPS.indexOf(now) + 1] ?? null));
+/** Whole minutes until the timer runs out. The last one counts until the end. */
+export const minutesLeft = (until: number, now: number) => Math.max(1, Math.ceil((until - now) / 60_000));
 
 export const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
-export const nextSpeed = (speed: number): number => SPEEDS.find((option) => option > speed) ?? SPEEDS[0];
 export const SKIP_BACK = 15;
 export const SKIP_FORWARD = 30;
 
