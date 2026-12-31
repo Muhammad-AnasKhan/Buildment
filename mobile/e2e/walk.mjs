@@ -169,7 +169,9 @@ await step("the reminder arrives, and opens the app", async () => {
   await sleep(1500);
   picture("reminder");
   await tap("Time for a short lesson");
-  await find("Ports and connections", { seconds: 30 });
+  // The app comes back on the screen it was left on.
+  await find("Daily reminder", { seconds: 30 });
+  must(/mCurrentFocus=.*com\.edorax\.app/.test(shell("dumpsys window")), "The app is not in front");
   return note;
 });
 await step("a course", async () => {
