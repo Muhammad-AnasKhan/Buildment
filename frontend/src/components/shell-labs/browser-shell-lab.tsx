@@ -52,6 +52,27 @@ const HOSTED_ENDED = "Your lab machines are no longer running. Press Try again t
  */
 const HOSTED_IDLE_MS = 10 * 60_000;
 
+/** Meshly's site: the hosted lab machines are capacity shared on Meshly (Community Cloud). */
+const MESHLY_URL = "https://meshlycloud.com";
+
+/** A small line under a hosted lab's start stages: where the lab machines come from. */
+function RunsOnMeshly() {
+  return (
+    <p className="text-sm text-white/50">
+      Lab machines by{" "}
+      <a
+        href={MESHLY_URL}
+        target="_blank"
+        rel="noopener"
+        className="inline-flex min-h-11 items-center font-bold text-white/80 underline underline-offset-4 outline-none hover:text-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
+        Meshly
+        <span className="sr-only"> (opens in a new tab)</span>
+      </a>
+    </p>
+  );
+}
+
 /** What the page needs from a runtime: the browser's own (BrowserLabRuntime) or a hosted one. */
 interface LabPty {
   output: ReadableStream<Uint8Array | string>;
@@ -691,20 +712,23 @@ export function BrowserShellLab({ lab, initialDone, hosted = false, downloads = 
                     <p className="max-w-md text-sm text-white/60">{error}</p>
                   </>
                 ) : busy ? (
-                  <ol className="w-full max-w-xs space-y-3 text-left" role="status" aria-label="Starting the lab">
-                    {stages.map((item, index) => (
-                      <li key={item.id} className={cn("flex items-center gap-3 text-base", index > stageIndex && "text-white/40")}>
-                        {index < stageIndex ? (
-                          <Check className="size-5 shrink-0 text-emerald-400" aria-hidden />
-                        ) : index === stageIndex ? (
-                          <LoaderCircle className="size-5 shrink-0 animate-spin text-brand-yellow" aria-hidden />
-                        ) : (
-                          <Circle className="size-5 shrink-0" aria-hidden />
-                        )}
-                        <span className={cn(index === stageIndex && "font-bold")}>{item.label}</span>
-                      </li>
-                    ))}
-                  </ol>
+                  <>
+                    <ol className="w-full max-w-xs space-y-3 text-left" role="status" aria-label="Starting the lab">
+                      {stages.map((item, index) => (
+                        <li key={item.id} className={cn("flex items-center gap-3 text-base", index > stageIndex && "text-white/40")}>
+                          {index < stageIndex ? (
+                            <Check className="size-5 shrink-0 text-emerald-400" aria-hidden />
+                          ) : index === stageIndex ? (
+                            <LoaderCircle className="size-5 shrink-0 animate-spin text-brand-yellow" aria-hidden />
+                          ) : (
+                            <Circle className="size-5 shrink-0" aria-hidden />
+                          )}
+                          <span className={cn(index === stageIndex && "font-bold")}>{item.label}</span>
+                        </li>
+                      ))}
+                    </ol>
+                    {hosted && <RunsOnMeshly />}
+                  </>
                 ) : phase === "error" && full ? (
                   <LabMachinesFull
                     lab={lab}
