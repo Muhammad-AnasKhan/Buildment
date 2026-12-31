@@ -3,7 +3,7 @@
 // The emulator draws without a graphics chip, so its times are longer than a phone's. Compare the lines with each other.
 import { writeFileSync } from "node:fs";
 import { adb, APP, find, key, look, picture, pictures, shell, size, sleep, tap, tapAt, type } from "./phone.mjs";
-import { EMAIL, more, PASSWORD, PORT, start } from "./server.mjs";
+import { asked, EMAIL, more, PASSWORD, PORT, start } from "./server.mjs";
 
 const [apk, out] = process.argv.slice(2);
 pictures(out);
@@ -21,7 +21,7 @@ for (const scale of ["window_animation_scale", "transition_animation_scale", "an
 
 const open = () => shell(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1`);
 async function again(set) {
-  Object.assign(more, { name: "Course", courses: 0, picture: null, chapters: 0 }, set);
+  Object.assign(more, { name: "Course", courses: 0, picture: null, chapters: 0, noCopies: false }, set);
   shell(`am force-stop ${APP}`);
   open();
   await find("Ports and connections", { seconds: 40 });
@@ -71,6 +71,11 @@ for (const [name, set] of [
   await measure(`Learn, ${name}`);
   await tab("Listen");
   await measure(`Listen, ${name}`);
+  if (set.picture) continue;
+  for (const other of ["Ranks", "You"]) {
+    await tab(other);
+    await measure(other);
+  }
 }
 
 for (const chapters of [20, 300]) {
@@ -79,5 +84,14 @@ for (const chapters of [20, 300]) {
   await sleep(4000);
   await measure(`a course, ${chapters} chapters open`);
 }
+
+// A picture the website has no small copy of still shows, at full size. Its number is new to the phone.
+asked.length = 0;
+await again({ courses: 3, picture: [1600, 900], noCopies: true });
+await find("Course 3", { scroll: true });
+await sleep(3000);
+picture("no-small-copies");
+const full = asked.filter((line) => line.includes("/cover/")).length;
+say(full === 3 ? "ok    without small copies the full pictures are used" : `FAIL  without small copies ${full} of 3 full pictures were asked for`);
 server.close();
-process.exit(0);
+process.exit(full === 3 ? 0 : 1);

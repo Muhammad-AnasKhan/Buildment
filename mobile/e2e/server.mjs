@@ -93,8 +93,8 @@ export const asked = [];
 /** Milliseconds a recording takes to come, for a download that can be cut off halfway. */
 export const pace = { recording: 0 };
 
-/** More courses than the two above, for measuring how a full account scrolls. `picture` is [width, height], or null for none. */
-export const more = { name: "Course", courses: 0, picture: null, chapters: 0 };
+/** More courses than the two above, for measuring how a full account scrolls. `picture` is [width, height], or null for none; `noCopies` refuses to make small ones. */
+export const more = { name: "Course", courses: 0, picture: null, chapters: 0, noCopies: false };
 const extra = () =>
   Array.from({ length: more.courses }, (_, index) => ({
     ...course("networking", "IN_PROGRESS", HERE, "Ports and connections"),
@@ -175,6 +175,14 @@ export function start() {
       if (request.headers.authorization !== "Bearer made-up" && !request.headers.cookie?.includes("session=made-up")) return json(401, { success: false, code: "UNAUTHENTICATED", message: "Not signed in" });
       const data = answer(request.method, url);
       return data === undefined ? json(404, { success: false, code: "NOT_FOUND", message: "Not found" }) : json(200, { success: true, data });
+    }
+    if (url.pathname === "/_next/image") {
+      // The website makes smaller copies, never larger ones, and only in the widths it knows.
+      const [, seed, wide, high] = /^\/cover\/(\d+)-(\d+)x(\d+)\.png$/.exec(url.searchParams.get("url") ?? "") ?? [];
+      const width = Number(url.searchParams.get("w"));
+      if (more.noCopies || !seed || ![256, 384, 640, 828, 1080, 1200].includes(width)) return send(400, "text/plain", "");
+      const to = Math.min(width, Number(wide));
+      return send(200, "image/png", png(to, Math.round((to * high) / wide), Number(seed)));
     }
     const cover = /^\/cover\/(\d+)-(\d+)x(\d+)\.png$/.exec(url.pathname);
     if (cover) return send(200, "image/png", png(Number(cover[2]), Number(cover[3]), Number(cover[1])));
