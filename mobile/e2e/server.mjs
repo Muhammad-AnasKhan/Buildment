@@ -2,6 +2,7 @@
 // It answers in the same shapes as the API, and speaks plain http to this computer only.
 import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
+import { crc32, deflateSync } from "node:zlib";
 
 export const PORT = 8099;
 export const EMAIL = "sara@example.com";
@@ -92,18 +93,63 @@ export const asked = [];
 /** Milliseconds a recording takes to come, for a download that can be cut off halfway. */
 export const pace = { recording: 0 };
 
+/** More courses than the two above, for measuring how a full account scrolls. `picture` is [width, height], or null for none; `noCopies` refuses to make small ones. */
+export const more = { name: "Course", courses: 0, picture: null, chapters: 0, noCopies: false };
+const extra = () =>
+  Array.from({ length: more.courses }, (_, index) => ({
+    ...course("networking", "IN_PROGRESS", HERE, "Ports and connections"),
+    id: `x${index}`,
+    slug: `x${index}`,
+    title: `${more.name} ${index + 1}`,
+    coverUrl: more.picture && `/cover/${index}-${more.picture.join("x")}.png`,
+  }));
+
+/** One module that holds them all, and is open because the learner is in it. */
+function longCourse(slug) {
+  const module = { id: "long", order: 0, title: "A long module", completedCount: HERE, chapters: Array.from({ length: more.chapters }, (_, at) => ({ ...chapters[0], id: `c${at}`, slug: `c${at}`, title: `Chapter ${at + 1} of a long module`, status: at < HERE ? "COMPLETED" : "NOT_STARTED" })) };
+  const about = overview("networking");
+  return { ...about, course: { ...about.course, slug, title: more.name }, syllabus: { ...about.syllabus, chapterCount: more.chapters, continueHref: `/courses/${slug}/c${HERE}`, modules: [module] } };
+}
+
+const drawn = new Map();
+/** A picture as large as the website's own, made here: stripes and noise, so that it is not one flat colour. */
+function png(width, height, seed) {
+  const id = `${width}x${height}-${seed}`;
+  if (!drawn.has(id)) {
+    const rows = Buffer.alloc((width * 3 + 1) * height);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width * 3; x++) rows[y * (width * 3 + 1) + 1 + x] = ((x >> 5) * 23 + (y >> 4) * 11 + seed * 40 + ((x * y) & 7)) & 255;
+    const part = (name, data) => {
+      const body = Buffer.concat([Buffer.from(name), data]);
+      const ends = Buffer.alloc(8);
+      ends.writeUInt32BE(data.length, 0);
+      ends.writeUInt32BE(crc32(body), 4);
+      return Buffer.concat([ends.subarray(0, 4), body, ends.subarray(4)]);
+    };
+    const head = Buffer.alloc(13);
+    head.writeUInt32BE(width, 0);
+    head.writeUInt32BE(height, 4);
+    head.set([8, 2, 0, 0, 0], 8);
+    drawn.set(id, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part("IHDR", head), part("IDAT", deflateSync(rows, { level: 1 })), part("IEND", Buffer.alloc(0))]));
+  }
+  return drawn.get(id);
+}
+
 function answer(method, url) {
   const path = url.pathname.replace("/api/v1", "");
   if (path === "/auth/me") return { user: { id: "u1", email: EMAIL, name: "Sara Khan" } };
   if (path === "/auth/logout" || path === "/auth/password-reset") return {};
   if (path === "/auth/web-handoff" && method === "POST") return { code: "one-time" };
-  if (path === "/learner/dashboard") return dashboard();
+  if (path === "/learner/dashboard") {
+    const all = dashboard();
+    return { ...all, courses: [...all.courses, ...extra()] };
+  }
   if (path === "/learner/gamification") return growth;
   if (path === "/learner/highlights") return highlights;
   if (path === "/learner/leaderboards") return board(url.searchParams.get("category"));
   if (path === "/games") return { games: [game("two-dozen", 94), game("sudoku-six"), game("cable-run")] };
   if (path === "/voice/sessions") return { sessions: calls };
   const [, courses, slug, , chapter] = path.split("/");
+  if (courses === "courses" && /^x\d+$/.test(slug) && path.endsWith("/overview")) return longCourse(slug);
   if (courses !== "courses" || !TITLES[slug]) return undefined;
   if (path.endsWith("/overview")) return overview(slug);
   if (path.endsWith("/download")) return { lesson: { content: { source: `${source}\n\nThis is ${chapter}.` } } };
@@ -130,6 +176,16 @@ export function start() {
       const data = answer(request.method, url);
       return data === undefined ? json(404, { success: false, code: "NOT_FOUND", message: "Not found" }) : json(200, { success: true, data });
     }
+    if (url.pathname === "/_next/image") {
+      // The website makes smaller copies, never larger ones, and only in the widths it knows.
+      const [, seed, wide, high] = /^\/cover\/(\d+)-(\d+)x(\d+)\.png$/.exec(url.searchParams.get("url") ?? "") ?? [];
+      const width = Number(url.searchParams.get("w"));
+      if (more.noCopies || !seed || ![256, 384, 640, 828, 1080, 1200].includes(width)) return send(400, "text/plain", "");
+      const to = Math.min(width, Number(wide));
+      return send(200, "image/png", png(to, Math.round((to * high) / wide), Number(seed)));
+    }
+    const cover = /^\/cover\/(\d+)-(\d+)x(\d+)\.png$/.exec(url.pathname);
+    if (cover) return send(200, "image/png", png(Number(cover[2]), Number(cover[3]), Number(cover[1])));
     if (url.pathname.endsWith("/manifest.json")) return json(200, recordings);
     if (url.pathname.endsWith(".mp3")) {
       await sleep(pace.recording);

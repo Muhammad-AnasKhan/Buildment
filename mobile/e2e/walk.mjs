@@ -132,6 +132,10 @@ for (const [name, words] of [["Practice", "Two Dozen"], ["Listen", "Networking"]
   });
 }
 await step("the daily reminder asks once, then waits in the phone's alarms", async () => {
+  // Before its hour, whatever the time is where this runs. After it, the reminder is rightly for tomorrow.
+  shell("settings put global auto_time 0");
+  shell(`date ${shell("date +%m%d").trim()}1700${shell("date +%Y").trim()}.00`);
+  shell("am broadcast -a android.intent.action.TIME_SET");
   await tap("Daily reminder", { scroll: true });
   const node = (look() ?? []).find((item) => /^allow$/i.test(item.words));
   if (node) await tapAt(node);
@@ -143,7 +147,6 @@ await step("the reminder arrives, and opens the app", async () => {
   key(3);
   // The phone's own clock is moved to just before the hour that is chosen from the start.
   const today = shell("date +%m%d").trim();
-  shell("settings put global auto_time 0");
   shell(`date ${today}1759${shell("date +%Y").trim()}.50`);
   shell("am broadcast -a android.intent.action.TIME_SET");
   const shows = () => shell("dumpsys notification --noredact").includes("Time for a short lesson");
@@ -199,14 +202,16 @@ await step("a lesson of the website, and the link to the next one", async () => 
   await find("What a packet carries", { seconds: 20 });
 });
 await step("an answer typed low in a lesson stays above the keyboard", async () => {
-  // Opened afresh: after a link, Android's screen reader tree of a web page can lag behind what it shows.
-  await home();
-  await tap("Continue", { scroll: true });
-  await find("The lesson as the website shows it", { seconds: 40 });
-  await tap("", { field: true });
-  await sleep(2000);
-  picture("lesson-typing");
-  above(await find("", { field: true }));
+  // More than once: the page and the keyboard move at the same moment, and the field was once left out of view.
+  for (let round = 1; round <= 4; round++) {
+    await home();
+    await tap("Continue", { scroll: true });
+    await find("The lesson as the website shows it", { seconds: 40 });
+    await tap("", { field: true });
+    await sleep(2000);
+    picture(`lesson-typing-${round}`);
+    above(await find("", { field: true, seconds: 8 }));
+  }
 });
 await step("a puzzle signs in by itself, and its keyboard does not cover it", async () => {
   await home();

@@ -41,6 +41,9 @@ sound with the screen off, no internet, the reminder and large text. Its report 
 `edorax-android-screens`. When only the walk changed, start the workflow by hand with the number of an earlier run,
 and it uses that run's files instead of building again.
 
+`e2e/scroll.mjs` measures how smoothly pages scroll for an account with 30 courses. Start it by hand on an earlier run's
+files, with `-f steps=scroll`. The emulator has no graphics chip, so compare its lines with each other, not with a phone.
+
 ## Where things are
 
 | Folder | What |
@@ -123,8 +126,8 @@ the reminder, large text and signing out, on an Android emulator with made-up pa
 
 These passed on the emulator, which has no battery saver and only one version of Android (15). They still need a phone:
 
-11. The daily reminder arrives at the chosen hour. On the emulator it once did not come within 20 minutes, and the reason
-    is not known. The app does not ask for exact alarms, so Android is free to deliver it late.
+11. The daily reminder arrives around the chosen hour. The app does not ask for exact alarms, so Android may deliver it up
+    to an hour late; on the emulator it once took more than 20 minutes.
 12. In airplane mode, a downloaded course opens, plays (also with the screen locked) and reads well.
 13. Switching the connection off halfway through a download. It carries on when the connection is back and the app is opened.
 14. Signing out gives the storage back.
