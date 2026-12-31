@@ -107,20 +107,18 @@ while the app is closed, dark mode.
 
 ## What needs a real phone
 
-A browser cannot show these, so check them on a phone before any release:
+The walk in `e2e/` covers sign-in, every tab, search, downloads, sound with the screen off, the sleep timer, no internet,
+the reminder, large text and signing out, on an Android emulator with made-up pages. Check these on a phone before any release:
 
-1. A lesson opens signed in, the website's audio card is hidden, and the back arrow returns to the course.
+1. A lesson of the real website opens signed in, its audio card is hidden, and the back arrow returns to the course.
 2. The emailed sign-in code, and "Forgot or never set a password".
 3. A lesson video plays, also full screen, and pauses the app's audio.
-4. Audio keeps playing with the screen locked, with controls on the lock screen. This needs a real build:
-   Expo Go cannot do it.
-5. The daily reminder arrives at the chosen hour.
-6. A puzzle opens signed in, can be solved, and shows as solved in Practice.
-7. A tutor or interview call hears the learner and can be heard. The microphone needs its own permission.
-8. Marking a sentence in a lesson, then finding it under Highlights.
-9. In airplane mode, a downloaded course opens, its audio plays (also with the screen locked) and its text reads well.
-10. Switching the connection off halfway through a download, then "Carry on".
-11. Signing out gives the storage back.
-12. Text at the phone's largest size, and VoiceOver or TalkBack.
-13. The small vibrations, and that scrolling and opening screens feel quick on an older phone.
-14. The sleep timer stops the audio while the screen is locked.
+4. The controls on the lock screen. This needs a real build: Expo Go cannot do it.
+5. A puzzle and a quiz of the real website can be answered, and a solved puzzle shows as solved in Practice.
+6. A tutor or interview call hears the learner and can be heard. The microphone needs its own permission.
+7. Marking a sentence in a lesson, then finding it under Highlights.
+8. VoiceOver or TalkBack.
+9. The small vibrations, and that scrolling and opening screens feel quick on an older phone.
+10. Everything on an iPhone: nothing has been tried there yet.
+
+Android may hold the daily reminder back for up to an hour, because the app does not ask for exact alarms.
