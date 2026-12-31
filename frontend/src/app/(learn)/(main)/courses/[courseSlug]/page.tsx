@@ -15,6 +15,7 @@ import { CourseRatingCard } from "@/components/learn/course-rating-card";
 import { CourseScoreCard } from "@/components/learn/course-score-card";
 import { CourseRatingLink } from "@/components/learn/course-rating-link";
 import { ArchivedCourseBanner, CourseArchiveSection } from "@/components/learn/course-archive-control";
+import { AssignedInterviewsList } from "@/components/voice/AssignedInterviewsList";
 
 const loadOverview = cache((courseSlug: string) =>
   serverApiFetchOrNotFound<CourseOverview>(`/api/v1/courses/${encodeURIComponent(courseSlug)}/overview`)
@@ -157,6 +158,12 @@ export default async function CourseOverviewPage({
           ) : null
         }
       />
+      <div className="mx-auto max-w-5xl px-6 pt-4">
+        <AssignedInterviewsList
+          courseId={course.id}
+          heading="Course interviews and roleplay exercises"
+        />
+      </div>
       {enrollment.canArchive && !enrollment.archivedAt ? (
         <CourseArchiveSection courseSlug={course.slug} courseTitle={course.title} />
       ) : null}

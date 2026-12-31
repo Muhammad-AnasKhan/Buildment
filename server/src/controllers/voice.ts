@@ -9,6 +9,10 @@ import type {
 } from "../shared/voice/schema.js";
 import { mintVoiceLiveToken, syncVoiceLiveTurns } from "../services/ai/voice/live.js";
 import {
+  getLearnerAssignedInterviewByToken,
+  listLearnerAssignedInterviews,
+} from "../services/ai/voice/assigned.js";
+import {
   abandonVoiceSession,
   finishVoiceSession,
   getVoiceSession,
@@ -21,7 +25,7 @@ import { transcribeVoiceAudio } from "../services/ai/voice/stt.js";
 import { synthesizeVoiceSpeech } from "../services/ai/voice/tts.js";
 import { normalizeError, publicMessage } from "../middlewares/error-handler.js";
 import { created, ok } from "../utils/responses.js";
-import type { ListVoiceSessionsQuery } from "../validations/voice.js";
+import type { ListAssignedInterviewsQuery, ListVoiceSessionsQuery } from "../validations/voice.js";
 
 // GET /api/v1/voice/status
 export async function status(req: Request, res: Response) {
@@ -129,4 +133,17 @@ export async function syncLiveTurns(req: Request, res: Response) {
   const body = req.body as VoiceSyncTurnsInput;
   const session = await syncVoiceLiveTurns(req.user!, sessionId, body);
   ok(res, { session });
+}
+
+// GET /api/v1/voice/assigned
+export async function listAssigned(req: Request, res: Response) {
+  const query = req.query as unknown as ListAssignedInterviewsQuery;
+  const interviews = await listLearnerAssignedInterviews(req.user!, query);
+  ok(res, { interviews });
+}
+
+// GET /api/v1/voice/assigned/:token
+export async function getAssignedByToken(req: Request, res: Response) {
+  const interview = await getLearnerAssignedInterviewByToken(req.user!, req.params.token as string);
+  ok(res, { interview });
 }

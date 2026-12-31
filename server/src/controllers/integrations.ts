@@ -5,10 +5,18 @@ import { cancelEnrollment, createEnrollment, lookupEnrollment } from "../service
 import { getLearnerDailyProgress, getLearnerProgress } from "../services/integrations/progress.js";
 import { getLearnerCourseStatus } from "../services/integrations/learner-status.js";
 import { createCourseRequest, listCourseRequests } from "../services/integrations/course-requests.js";
+import {
+  createIntegrationInterview,
+  deactivateIntegrationInterview,
+  getIntegrationInterview,
+  listIntegrationInterviews,
+} from "../services/integrations/interviews.js";
 import type {
   CancelEnrollmentBody,
   CreateEnrollmentBody,
+  CreateIntegrationInterviewBody,
   EnrollmentLookupQuery,
+  IntegrationInterviewLookupQuery,
 } from "../validations/integrations.js";
 
 // Public organisation API (/integrations/v1). Response bodies are a published,
@@ -37,6 +45,26 @@ const ENDPOINTS = [
   { method: "GET", path: "/integrations/v1/progress/daily", description: "Day by day for one learner on one course: active time, chapters completed and chapters worked on" },
   { method: "GET", path: "/integrations/v1/course-requests", description: "List course access requests for your org" },
   { method: "POST", path: "/integrations/v1/course-requests", description: "Request access to a published course" },
+  {
+    method: "GET",
+    path: "/integrations/v1/interviews",
+    description: "List assigned persona mock interviews by external_assignment_id or learner_email, including status and summary",
+  },
+  {
+    method: "POST",
+    path: "/integrations/v1/interviews",
+    description: "Assign a custom persona mock interview (interviewer_role, instructions, optional private_rubric) and return a direct launch_url",
+  },
+  {
+    method: "GET",
+    path: "/integrations/v1/interviews/:interview_id",
+    description: "Read full report, summary, and transcript for an org-assigned interview",
+  },
+  {
+    method: "POST",
+    path: "/integrations/v1/interviews/:interview_id/deactivate",
+    description: "Deactivate an org-assigned interview link",
+  },
 ] as const;
 
 export function describe(_req: Request, res: Response) {
@@ -120,4 +148,30 @@ export async function postCourseRequest(req: Request, res: Response) {
 
 export async function courseOutline(req: Request, res: Response) {
   res.json(await getCourseOutline(req.organization!, String(req.params.course_id)));
+}
+
+export async function getInterviews(req: Request, res: Response) {
+  const interviews = await listIntegrationInterviews(
+    req.organization!,
+    req.query as IntegrationInterviewLookupQuery
+  );
+  res.json({ interviews });
+}
+
+export async function postInterview(req: Request, res: Response) {
+  const { created, body } = await createIntegrationInterview(
+    req.organization!,
+    req.body as CreateIntegrationInterviewBody
+  );
+  res.status(created ? 201 : 200).json(body);
+}
+
+export async function getInterview(req: Request, res: Response) {
+  res.json({ interview: await getIntegrationInterview(req.organization!, String(req.params.interview_id)) });
+}
+
+export async function postDeactivateInterview(req: Request, res: Response) {
+  res.json({
+    interview: await deactivateIntegrationInterview(req.organization!, String(req.params.interview_id)),
+  });
 }

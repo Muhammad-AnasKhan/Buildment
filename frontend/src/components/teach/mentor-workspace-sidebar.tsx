@@ -223,6 +223,12 @@ export function MentorWorkspaceSidebar({
       active: pathname.startsWith("/classes"),
     },
     {
+      label: "Mock interviews",
+      href: "/assigned-interviews",
+      icon: "audiobooks",
+      active: pathname.startsWith("/assigned-interviews"),
+    },
+    {
       label: "Answers to check",
       href: "/review",
       icon: "reviews",

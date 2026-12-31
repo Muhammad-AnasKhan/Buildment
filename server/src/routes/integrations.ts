@@ -2,14 +2,17 @@ import { Router } from "express";
 import * as integrations from "../controllers/integrations.js";
 import { requireOrganization } from "../middlewares/authenticate-organization.js";
 import { integrationErrorHandler } from "../middlewares/integration-error-handler.js";
-import { validateBody, validateQuery } from "../middlewares/validate.js";
+import { validateBody, validateParams, validateQuery } from "../middlewares/validate.js";
 import {
   cancelEnrollmentBody,
   courseRequestsQuery,
   createCourseRequestBody,
   createEnrollmentBody,
+  createIntegrationInterviewBody,
   enrollmentLookupQuery,
   dailyProgressQuery,
+  integrationInterviewIdParams,
+  integrationInterviewLookupQuery,
   progressQuery,
 } from "../validations/integrations.js";
 
@@ -38,6 +41,14 @@ router.get("/learners/course-status", validateQuery(progressQuery), integrations
 router.get("/progress/daily", validateQuery(dailyProgressQuery), integrations.dailyProgress);
 router.get("/course-requests", validateQuery(courseRequestsQuery), integrations.getCourseRequests);
 router.post("/course-requests", validateBody(createCourseRequestBody), integrations.postCourseRequest);
+router.get("/interviews", validateQuery(integrationInterviewLookupQuery), integrations.getInterviews);
+router.post("/interviews", validateBody(createIntegrationInterviewBody), integrations.postInterview);
+router.get("/interviews/:interview_id", validateParams(integrationInterviewIdParams), integrations.getInterview);
+router.post(
+  "/interviews/:interview_id/deactivate",
+  validateParams(integrationInterviewIdParams),
+  integrations.postDeactivateInterview
+);
 
 router.use(integrationErrorHandler);
 

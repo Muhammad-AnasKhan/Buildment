@@ -39,6 +39,7 @@ export type VoiceSessionView = {
   courseId: string | null;
   chapterId: string | null;
   blockId: string | null;
+  assignedInterviewId?: string | null;
   transcript: VoiceTurn[];
   board: VoiceBoard | null;
   turnCount: number;

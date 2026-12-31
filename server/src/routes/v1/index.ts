@@ -27,6 +27,7 @@ import gameRoutes from "./games.js";
 import desktopRoutes from "./desktop.js";
 import classRoutes from "./classes.js";
 import teachClassRoutes from "./teach-classes.js";
+import teachInterviewRoutes from "./teach-interviews.js";
 import organizationRoutes from "./organizations.js";
 import interviewRoutes from "./interviews.js";
 import voiceRoutes from "./voice.js";
@@ -51,8 +52,9 @@ router.use("/catalog", catalogRoutes);
 router.use("/enrollments", enrollmentRoutes);
 router.use("/help", helpRoutes);
 router.use("/invites", inviteRoutes);
-// Class tools are open to organisation teachers too, so they sit before the instructor-only /teach routes.
+// Class and assigned-interview tools are open to organisation teachers too, so they sit before /teach.
 router.use("/teach/classes", teachClassRoutes);
+router.use("/teach/interviews", teachInterviewRoutes);
 router.use("/teach", teachRoutes);
 router.use("/media", mediaRoutes);
 router.use("/audiobooks", audiobookRoutes);

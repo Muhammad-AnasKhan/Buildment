@@ -216,6 +216,7 @@ export async function mintVoiceLiveToken(
     courseId: row.courseId,
     chapterId: row.chapterId,
     blockId: row.blockId,
+    assignedInterviewId: row.assignedInterviewId,
   });
 
   const combinedContext = [row.promptContext, trusted.blockPromptContext].filter(Boolean).join("\n\n") || null;
@@ -226,6 +227,9 @@ export async function mintVoiceLiveToken(
     promptContext: combinedContext,
     chapterText: trusted.chapterText,
     privateRubric: trusted.privateRubric,
+    interviewerRole: trusted.interviewerRole,
+    interviewerName: trusted.interviewerName,
+    mentorInstructions: trusted.mentorInstructions,
     focus: [],
     turnCount: row.turnCount,
     maxTurns: row.maxTurns,

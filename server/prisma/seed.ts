@@ -68,6 +68,41 @@ async function main() {
   );
 
   const admin = await prisma.user.findUnique({ where: { email: "admin@buildment.dev" } });
+  const firstMentee = mentees[0];
+
+  if (firstMentee) {
+    await prisma.assignedMockInterview.upsert({
+      where: { token: "demo-eng-manager-interview" },
+      update: {
+        createdById: mentor.id,
+        learnerId: firstMentee.id,
+        learnerEmail: firstMentee.email,
+        courseId: course.id,
+        isActive: true,
+      },
+      create: {
+        token: "demo-eng-manager-interview",
+        createdById: mentor.id,
+        learnerId: firstMentee.id,
+        learnerEmail: firstMentee.email,
+        courseId: course.id,
+        title: "Production Incident & Ownership Review",
+        interviewerRole: "Engineering Manager",
+        interviewerName: "Morgan",
+        learnerBrief:
+          "Walk through a production bug or scaling bottleneck you handled. Expect follow-up questions on ownership, trade-offs, and how you communicated with the team.",
+        mentorInstructions:
+          "Act as a calm, practical Engineering Manager hiring for a mid-level backend engineer. Probe specifically on what the candidate personally decided versus what their team did, how they verified the fix in production, and what trade-offs they weighed under deadline pressure.",
+        privateRubric:
+          "Strong candidates give a concrete incident with metrics, explain root cause clearly, own mistakes without blaming others, and name one follow-up safeguard they added.",
+        opening:
+          "Hi, I am Morgan, the Engineering Manager for the platform team. Thanks for joining. Walk me through a tricky production issue or system trade-off you personally owned recently.",
+        mode: "INTERVIEW",
+        maxTurns: 10,
+        maxMinutes: 20,
+      },
+    });
+  }
 
   console.log("Seeded:");
   if (admin) console.log(`  admin:   ${admin.email}`);

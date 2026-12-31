@@ -5,6 +5,8 @@ import { userRateLimit } from "../../middlewares/rate-limit.js";
 import { requireVerified } from "../../middlewares/require-verified.js";
 import { validate, validateBody, validateParams, validateQuery } from "../../middlewares/validate.js";
 import {
+  assignedInterviewTokenParams,
+  listAssignedInterviewsQuery,
   listVoiceSessionsQuery,
   startVoiceSessionBody,
   voiceLiveTokenBody,
@@ -19,6 +21,8 @@ const router = Router();
 const learner = [authenticate, requireVerified] as const;
 
 router.get("/status", ...learner, voice.status);
+router.get("/assigned", ...learner, validateQuery(listAssignedInterviewsQuery), voice.listAssigned);
+router.get("/assigned/:token", ...learner, validateParams(assignedInterviewTokenParams), voice.getAssignedByToken);
 router.get("/sessions", ...learner, validateQuery(listVoiceSessionsQuery), voice.listSessions);
 router.post(
   "/sessions",
