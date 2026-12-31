@@ -154,9 +154,10 @@ await step("the reminder arrives, and opens the app", async () => {
   }
   let note = "within a minute of its hour";
   if (!there) {
-    // Android may hold a reminder back for a while to save power.
-    note = "late, but within 20 minutes of its hour";
-    shell(`date @${Number(shell("date +%s").trim()) + 19 * 60}`);
+    // Without the permission for exact alarms, Android may hold a reminder back for up to an hour to save power.
+    writeFileSync(`${out}/alarm.txt`, shell(`dumpsys alarm | grep -A 8 ${APP}`));
+    note = "held back by Android, and there once its hour of grace is over";
+    shell(`date @${Number(shell("date +%s").trim()) + 62 * 60}`);
     shell("am broadcast -a android.intent.action.TIME_SET");
     for (let tries = 0; tries < 30 && !there; tries++) {
       await sleep(2000);
@@ -196,6 +197,10 @@ await step("a lesson of the website, and the link to the next one", async () => 
   await find("What a packet carries", { seconds: 20 });
 });
 await step("an answer typed low in a lesson stays above the keyboard", async () => {
+  // Opened afresh: after a link, Android's screen reader tree of a web page can lag behind what it shows.
+  await home();
+  await tap("Continue", { scroll: true });
+  await find("The lesson as the website shows it", { seconds: 40 });
   await tap("", { field: true });
   await sleep(2000);
   picture("lesson-typing");
@@ -357,7 +362,8 @@ await step("signing out takes the downloads off the phone", async () => {
 const log = adb("logcat", "-d", "*:W");
 writeFileSync(`${out}/log.txt`, log);
 writeFileSync(`${out}/asked.txt`, asked.join("\n"));
-const crashes = log.match(/FATAL EXCEPTION[\s\S]{0,1500}/g) ?? [];
+// The tool that reads the screen can crash too, and that is not the app.
+const crashes = (log.match(/FATAL EXCEPTION[\s\S]{0,1500}/g) ?? []).filter((words) => words.includes(`Process: ${APP}`));
 if (crashes.length > 0) say(`FAIL  the app crashed ${crashes.length} times:\n${crashes[0]}`);
 if (!running()) say("FAIL  the app is not running at the end");
 say(failed + crashes.length === 0 ? "Everything worked." : `${failed} steps failed.`);
