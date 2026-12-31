@@ -15,7 +15,7 @@ import { ConflictError, ForbiddenError, NotFoundError } from "../../utils/errors
 import { appBaseUrl } from "../email/send.js";
 import { recordOrganizationEvent } from "./audit.js";
 import { getOrganizationPolicy } from "./policies.js";
-import { hasOrganizationRemoval, lockOrganizationMemberships } from "./membership-state.js";
+import { endOrganizationAccess, hasOrganizationRemoval, lockOrganizationMemberships } from "./membership-state.js";
 
 // Organisations people run themselves. The creator becomes an ADMIN; admins invite
 // teachers with single-use links. Membership never changes a person's platform role:
@@ -70,7 +70,8 @@ export async function hasOrganizationMentoringRole(userId: string): Promise<bool
 
 // ─── Mine ────────────────────────────────────────────────────────────────────
 
-export async function listMyOrganizations(user: SessionUser): Promise<MyOrganizationsView> {
+/** Applies the email-domain join policy: a verified company address becomes a member, or asks to. */
+export async function syncDomainMembership(user: SessionUser): Promise<void> {
   const domain = user.emailVerified ? user.email.toLowerCase().split("@")[1] : null;
   if (domain) {
     const org = await prisma.organization.findUnique({ where: { emailDomain: domain }, select: { id: true, policy: { select: { joinMode: true, platformOverrides: true } } } });
@@ -106,6 +107,10 @@ export async function listMyOrganizations(user: SessionUser): Promise<MyOrganiza
       });
     }
   }
+}
+
+export async function listMyOrganizations(user: SessionUser): Promise<MyOrganizationsView> {
+  await syncDomainMembership(user);
   const memberships = await prisma.organizationMember.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "asc" },
@@ -399,8 +404,7 @@ export async function removeMember(user: SessionUser, organizationId: string, us
       create: { organizationId, userId, removedById: user.id },
       update: { removedById: user.id, removedAt: new Date() },
     });
-    await tx.teachingClassMember.deleteMany({ where: { userId, class: { organizationId } } });
-    await tx.organizationSeatAssignment.deleteMany({ where: { organizationId, userId, classId: null } });
+    await endOrganizationAccess(tx, organizationId, userId);
     // Stale invites and join requests must not bring a removed person back, possibly as admin.
     const removedUser = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
     if (removedUser?.email) {
@@ -412,12 +416,6 @@ export async function removeMember(user: SessionUser, organizationId: string, us
     await tx.organizationJoinRequest.updateMany({
       where: { organizationId, userId, status: "PENDING" },
       data: { status: "REJECTED", resolvedAt: new Date(), resolvedById: user.id },
-    });
-    // Organization-funded access ends with membership, so the seat can go to someone else.
-    // A course the person paid for themselves has no organizationId and stays theirs.
-    await tx.enrollment.updateMany({
-      where: { organizationId, userId, lifecycle: { in: ["ACTIVE", "COMPLETED"] } },
-      data: { lifecycle: "CANCELLED", status: "DROPPED" },
     });
     await tx.organizationMember.delete({ where: { id: member.id } });
     await tx.organizationAuditEvent.create({
