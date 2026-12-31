@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
 import { Icon } from "@/components/icon";
+import { COVERS, useKeyboard } from "@/components/keyboard";
 import { LessonPage } from "@/components/lesson-page";
 import { MiniPlayer } from "@/components/mini-player";
 import { PageSkeleton } from "@/components/page-skeleton";
@@ -44,6 +45,8 @@ export default function LessonScreen() {
   const [problem, setProblem] = useState<string | null>(null);
   const [chapter, setChapter] = useState(params.chapter);
   const turn = useRef(0);
+  const keyboard = useKeyboard();
+  const typing = COVERS && keyboard > 0;
   const signInTries = useRef(0);
 
   const open = useCallback(async (slug: string) => {
@@ -144,8 +147,14 @@ export default function LessonScreen() {
       ) : (
         <PageSkeleton frame="lesson" />
       )}
-      <ListenBar course={course} chapter={chapter} />
-      <NowPlaying course={course} chapter={chapter} />
+      {typing ? (
+        <View style={{ height: keyboard }} />
+      ) : (
+        <>
+          <ListenBar course={course} chapter={chapter} />
+          <NowPlaying course={course} chapter={chapter} />
+        </>
+      )}
     </SafeAreaView>
   );
 }

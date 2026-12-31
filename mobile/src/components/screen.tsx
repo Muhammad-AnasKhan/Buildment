@@ -1,7 +1,8 @@
 import { useScrollToTop } from "expo-router";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
-import { Keyboard, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { createContext, useCallback, useContext, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { COVERS, useKeyboard } from "./keyboard";
 import { MiniPlayer } from "./mini-player";
 import { color, gutter, pageWidth } from "./theme";
 
@@ -11,19 +12,6 @@ const ToTop = createContext<(view: ViewRef) => void>(() => undefined);
 /** Scrolls a part of the page up to its top edge, so the keyboard does not cover what belongs to it. */
 export const useToTop = () => useContext(ToTop);
 
-function useTyping(): boolean {
-  const [typing, setTyping] = useState(false);
-  useEffect(() => {
-    const shown = Keyboard.addListener("keyboardDidShow", () => setTyping(true));
-    const hidden = Keyboard.addListener("keyboardDidHide", () => setTyping(false));
-    return () => {
-      shown.remove();
-      hidden.remove();
-    };
-  }, []);
-  return typing;
-}
-
 /**
  * A scrolling page with the small player at its foot. `inTabs` pages sit above the tab bar. `foot` stays at the
  * thumb while the page scrolls, and makes room for the keyboard.
@@ -32,7 +20,8 @@ export function Screen({ children, inTabs, onRefresh, foot }: { children: ReactN
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   // Tapping the tab you are on goes back to its top.
   useScrollToTop(scroll);
-  const typing = useTyping();
+  const keyboard = useKeyboard();
+  const typing = keyboard > 0;
   const at = useRef(0);
   const box = useRef<ComponentRef<typeof View>>(null);
   const toTop = useCallback((view: ViewRef) => {
@@ -54,7 +43,7 @@ export function Screen({ children, inTabs, onRefresh, foot }: { children: ReactN
           onScroll={(event) => void (at.current = event.nativeEvent.contentOffset.y)}
           scrollEventThrottle={32}
           automaticallyAdjustKeyboardInsets
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, COVERS && typing && { paddingBottom: 40 + keyboard }]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           refreshControl={onRefresh ? <RefreshControl refreshing={pulled} onRefresh={refresh} tintColor={color.cobalt} colors={[color.cobalt]} /> : undefined}

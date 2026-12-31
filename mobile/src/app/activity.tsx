@@ -1,8 +1,9 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
+import { AboveKeyboard } from "@/components/keyboard";
 import { LessonPage } from "@/components/lesson-page";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { color } from "@/components/theme";
@@ -67,7 +68,7 @@ export default function ActivityScreen() {
   return (
     <SafeAreaView style={styles.page} edges={["left", "right", "bottom"]}>
       <Stack.Screen options={{ title: titleFor(path) }} />
-      <KeyboardAvoidingView behavior="padding" style={styles.page}>
+      <AboveKeyboard>
         {problem || !allowed ? (
           <Empty title="Could not open this page" text={problem ?? "This link is not part of the app."} mood="sleep" action={allowed ? <Button label="Try again" onPress={() => void open()} /> : <Button label="Close" onPress={() => router.back()} />} />
         ) : page ? (
@@ -89,7 +90,7 @@ export default function ActivityScreen() {
         ) : (
           <PageSkeleton frame="activity" />
         )}
-      </KeyboardAvoidingView>
+      </AboveKeyboard>
     </SafeAreaView>
   );
 }
