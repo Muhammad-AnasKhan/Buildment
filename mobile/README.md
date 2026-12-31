@@ -41,6 +41,9 @@ sound with the screen off, no internet, the reminder and large text. Its report 
 `edorax-android-screens`. When only the walk changed, start the workflow by hand with the number of an earlier run,
 and it uses that run's files instead of building again.
 
+`e2e/scroll.mjs` measures how smoothly pages scroll for an account with 30 courses. Start it by hand on an earlier run's
+files, with `-f steps=scroll`. The emulator has no graphics chip, so compare its lines with each other, not with a phone.
+
 ## Where things are
 
 | Folder | What |
