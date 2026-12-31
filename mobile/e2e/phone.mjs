@@ -47,7 +47,7 @@ export async function find(words, { seconds = 20, scroll = false, field = false 
   let last = null;
   do {
     last = look() ?? last;
-    const here = has(last, words).filter((node) => !field || node.field).sort((a, b) => (a.right - a.left) * (a.bottom - a.top) - (b.right - b.left) * (b.bottom - b.top))[0];
+    const here = has(last, words).filter((node) => !field || (node.field && node.words.split(" | ").includes(words))).sort((a, b) => (a.right - a.left) * (a.bottom - a.top) - (b.right - b.left) * (b.bottom - b.top))[0];
     if (here) return here;
     if (scroll && last) swipe(0.45);
     await sleep(700);

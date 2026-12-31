@@ -90,7 +90,24 @@ await step("the keyboard signs in", async () => {
   key(66);
   await find("Ports and connections", { seconds: 40 });
 });
-if (failed && !(look() ?? []).some((node) => node.words.includes("Ports and connections"))) {
+const signedIn = () => (look() ?? []).some((node) => node.words.includes("Ports and connections"));
+if (!signedIn()) {
+  // Another way in, so that the rest can still be walked: each field with the keyboard closed.
+  close();
+  open();
+  await sleep(6000);
+  for (const [name, words] of [["Email", EMAIL], ["Password", PASSWORD]]) {
+    await tap(name, { field: true, seconds: 40 }).catch(() => undefined);
+    await sleep(1500);
+    type(words);
+    await sleep(500);
+    if (name === "Email") key(4);
+    await sleep(1000);
+  }
+  key(66);
+  await sleep(8000);
+}
+if (!signedIn()) {
   say("Not signed in, so the rest cannot be walked.");
   writeFileSync(`${out}/log.txt`, adb("logcat", "-d"));
   process.exit(1);
