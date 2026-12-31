@@ -9,6 +9,7 @@ const apiUrl = (process.env.API_URL ?? "http://localhost:4000").replace(/\/$/, "
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@buildment/learning-ui'],
+  poweredByHeader: false,
   // Next streams page titles and descriptions into the body unless the visitor is on this list, and
   // its default list leaves out Googlebot. Course pages (which load data first) then had no title or
   // description in <head> for Google. Search crawlers get them in <head>, like the other pages.
@@ -32,6 +33,20 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      // Browser safety rules for every page. The rules below come later, so they win for their paths.
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          // Nobody else may show an Edorax page inside their own (old browsers read the first one).
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Voice practice needs the microphone, and some quizzes need the camera.
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" },
+        ],
+      },
       // Browsers must check for a changed worker on every app launch so PWA
       // updates roll out promptly instead of being held by a CDN cache.
       {
