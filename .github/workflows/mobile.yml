@@ -1,11 +1,16 @@
 name: Mobile app
 
 # Checks the phone app, builds an Android file testers can install, and opens it once on a test phone.
+# A second copy talks to a made-up server on the test machine, so the test phone can walk through the app signed in.
 # The file is signed with the public debug key that comes with the Android tools: fine for testing, never for a store.
 on:
   pull_request:
     paths: ["mobile/**", ".github/workflows/mobile.yml"]
   workflow_dispatch:
+    inputs:
+      built_by:
+        description: "Number of an earlier run whose files to walk through again, instead of building"
+        required: false
 
 permissions:
   contents: read
@@ -39,6 +44,7 @@ jobs:
 
   android:
     name: Android test build
+    if: ${{ !inputs.built_by }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -71,20 +77,48 @@ jobs:
           name: edorax-android-test
           path: mobile/out/edorax-test.apk
           retention-days: 14
+      # The same code again, for the made-up server in e2e/. Only this copy may use plain http, and nobody gets it.
+      - name: Build the copy for the walk
+        run: |
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+          rm -rf android/app/build/generated/assets
+          (cd android && ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=x86_64)
+          cp android/app/build/outputs/apk/release/app-release.apk out/edorax-walk.apk
+          unzip -p out/edorax-walk.apk assets/index.android.bundle | grep -qa "localhost:8099"
+          ! unzip -p out/edorax-test.apk assets/index.android.bundle | grep -qa "localhost:8099"
+        env:
+          NODE_ENV: production
+          EXPO_PUBLIC_WEB_URL: http://localhost:8099
+          EXPO_PUBLIC_NARRATION_URL: http://localhost:8099/audio
+      - uses: actions/upload-artifact@v4
+        with:
+          name: edorax-android-walk
+          path: mobile/out/edorax-walk.apk
+          retention-days: 3
 
   open:
     name: Android test build opens
     needs: android
+    if: ${{ !cancelled() && (needs.android.result == 'success' || inputs.built_by) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - uses: actions/download-artifact@v4
         with:
-          name: edorax-android-test
+          pattern: edorax-android-{test,walk}
+          merge-multiple: true
           path: mobile/out
-      - run: bash scripts/open-on-emulator.sh out/edorax-test.apk
-        timeout-minutes: 15
+          run-id: ${{ inputs.built_by || github.run_id }}
+          github-token: ${{ github.token }}
+      - run: bash scripts/open-on-emulator.sh out/edorax-test.apk out/edorax-walk.apk
+        timeout-minutes: 35
       - uses: actions/upload-artifact@v4
         if: always()
         with:

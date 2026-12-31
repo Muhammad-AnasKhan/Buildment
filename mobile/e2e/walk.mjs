@@ -1,0 +1,250 @@
+// Walks a signed-in learner through the whole app on a test phone, against the made-up server beside this file.
+//   node e2e/walk.mjs <apk built for that server> <folder for pictures>
+import { writeFileSync } from "node:fs";
+import { adb, APP, find, key, keyboardUp, look, media, picture, pictures, shell, size, sleep, swipe, tap, tapAt, type } from "./phone.mjs";
+import { asked, EMAIL, PASSWORD, PORT, start } from "./server.mjs";
+
+const [apk, out] = process.argv.slice(2);
+pictures(out);
+const report = [];
+const say = (line) => (console.log(line), report.push(line), writeFileSync(`${out}/report.txt`, `${report.join("\n")}\n`));
+const must = (truth, words) => {
+  if (!truth) throw new Error(words);
+};
+let failed = 0;
+async function step(name, work) {
+  const began = Date.now();
+  try {
+    const note = await work();
+    say(`ok    ${name}${typeof note === "string" ? `: ${note}` : ""} (${Math.round((Date.now() - began) / 1000)}s)`);
+  } catch (error) {
+    failed += 1;
+    say(`FAIL  ${name}: ${error.message}`);
+    try {
+      picture(`fail-${name.replace(/\W+/g, "-").slice(0, 40)}`);
+    } catch {}
+  }
+}
+
+const online = () => adb("reverse", `tcp:${PORT}`, `tcp:${PORT}`);
+const offline = () => adb("reverse", "--remove-all");
+const open = () => shell(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1`);
+const close = () => shell(`am force-stop ${APP}`);
+const running = () => shell(`pidof ${APP}`).trim() !== "";
+const tab = async (name) => {
+  const { height } = size();
+  const button = (look() ?? []).filter((node) => node.y > height * 0.88 && node.words.includes(name)).at(-1);
+  must(button, `The ${name} tab is not there`);
+  await tapAt(button);
+};
+/** Back to the tabs, wherever the walk ended up. */
+async function home() {
+  close();
+  open();
+  await find("Ports and connections", { seconds: 40 });
+}
+
+const server = await start();
+adb("root");
+await sleep(3000);
+adb("wait-for-device");
+online();
+adb("install", "-r", apk);
+shell(`pm clear ${APP}`);
+// Still pictures: the app keeps Dot from blinking, and the phone can be read at once.
+for (const scale of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) shell(`settings put global ${scale} 0`);
+adb("logcat", "-c");
+open();
+
+await step("the email field stays above the keyboard", async () => {
+  await tap("Email", { seconds: 60 });
+  await sleep(1500);
+  must(keyboardUp(), "The keyboard did not open");
+  picture("sign-in-email");
+  type(EMAIL);
+});
+await step("the password field stays above the keyboard, and the keyboard signs in", async () => {
+  const before = await find("Password");
+  await tapAt(before);
+  await sleep(1200);
+  picture("sign-in-password");
+  type(PASSWORD);
+  await sleep(500);
+  picture("sign-in-typed");
+  key(66);
+  await find("Ports and connections", { seconds: 40 });
+});
+await step("Learn", async () => {
+  await find("Networking");
+  await sleep(1200);
+  picture("learn");
+  swipe(0.5);
+  await sleep(1000);
+  picture("learn-lower");
+  swipe(0.5);
+  await sleep(1000);
+  picture("learn-end");
+});
+for (const [name, words] of [["Practice", "Two Dozen"], ["Listen", "Networking"], ["Ranks", "Hamza"], ["You", "Highlights and notes"]]) {
+  await step(name, async () => {
+    await tab(name);
+    await find(words);
+    await sleep(800);
+    picture(name.toLowerCase());
+  });
+}
+await step("the daily reminder asks once, then waits in the phone's alarms", async () => {
+  await tap("Daily reminder", { scroll: true });
+  const node = (look() ?? []).find((item) => /allow/i.test(item.words) && !/don/i.test(item.words));
+  if (node) await tapAt(node);
+  await sleep(2500);
+  picture("reminder-on");
+  must(shell("dumpsys alarm").includes(APP), "No alarm is set");
+});
+await step("a course", async () => {
+  await home();
+  await tap("Open Networking");
+  await find("How a page reaches you");
+  await sleep(800);
+  picture("course");
+});
+await step("finding a chapter keeps the field and the finds above the keyboard", async () => {
+  await tap("Find a chapter", { scroll: true });
+  await sleep(1500);
+  must(keyboardUp(), "The keyboard did not open");
+  type("slow");
+  await sleep(1200);
+  picture("course-search");
+  await find("Why some paths are slow", { seconds: 6 });
+});
+await step("a lesson of the website, and the link to the next one", async () => {
+  await home();
+  await tap("Continue", { scroll: true });
+  await find("The lesson as the website shows it", { seconds: 40 });
+  picture("lesson");
+  await tap("Buy more");
+  await sleep(1500);
+  await find("The lesson as the website shows it", { seconds: 10 });
+  await tap("Next lesson");
+  await find("What a packet carries", { seconds: 20 });
+});
+await step("a puzzle signs in by itself, and its keyboard does not cover it", async () => {
+  await home();
+  await tab("Practice");
+  await tap("Sudoku Six");
+  await find("/puzzles/sudoku-six", { seconds: 40 });
+  await tap("Your answer");
+  await sleep(1500);
+  picture("puzzle");
+});
+await step("downloading a course", async () => {
+  await home();
+  await tap("Open Networking");
+  await tap("Download, about", { scroll: true });
+  await find("On this phone", { seconds: 90 });
+  picture("downloaded");
+  must(shell(`ls -R /data/data/${APP}/files/courses | grep -c mp3`).trim() !== "0", "No recordings on the phone");
+});
+let pause;
+await step("listening", async () => {
+  await tap("Listen to it", { scroll: true });
+  await find("Start listening");
+  picture("listen");
+  await tap("Start listening");
+  await sleep(4000);
+  picture("listening");
+  const now = media();
+  must(now, "The phone does not know that the app plays");
+  must(now.playing, `It does not play: ${now.raw}`);
+  return now.words;
+});
+await step("it plays on with the screen off", async () => {
+  const before = media();
+  key(26);
+  await sleep(8000);
+  const after = media();
+  picture("screen-off");
+  key(82);
+  shell("wm dismiss-keyguard");
+  await sleep(1500);
+  must(after?.playing, "It stopped");
+  return `from ${before?.position}s to ${after.position}s`;
+});
+await step("the player", async () => {
+  // The clock on it moves all the time, so it is paused from the phone's side to be read.
+  key(127);
+  await sleep(1500);
+  must(!media()?.playing, "The pause button of a headset does nothing");
+  await tap("Open the player");
+  await sleep(1200);
+  picture("player");
+  pause = await find("Play", { seconds: 10 });
+  swipe(0.4);
+  await sleep(800);
+  picture("player-lower");
+});
+await step("without internet: the course, its text and its sound", async () => {
+  offline();
+  close();
+  open();
+  await sleep(6000);
+  picture("offline-learn");
+  await tap("Networking", { seconds: 40 });
+  await find("copy on your phone", { seconds: 40 });
+  picture("offline-course");
+  await tap("Continue");
+  await find("Saved copy", { seconds: 40 });
+  await find("Why ports exist");
+  picture("offline-lesson");
+  await tap("Listen instead");
+  await sleep(4000);
+  must(media()?.playing, "The saved recording does not play");
+  picture("offline-listening");
+  key(127);
+});
+online();
+for (const scale of ["1.3", "2.0"]) {
+  await step(`letters at ${scale} times the size`, async () => {
+    shell(`settings put system font_scale ${scale}`);
+    await home();
+    await sleep(1000);
+    picture(`letters-${scale}-learn`);
+    swipe(0.5);
+    await sleep(900);
+    picture(`letters-${scale}-learn-lower`);
+    for (const name of ["Practice", "Listen", "Ranks", "You"]) {
+      await tab(name);
+      await sleep(1500);
+      picture(`letters-${scale}-${name.toLowerCase()}`);
+    }
+    await tab("Learn");
+    swipe(-0.5);
+    swipe(-0.5);
+    await tap("Open Networking");
+    await find("How a page reaches you", { scroll: true });
+    picture(`letters-${scale}-course`);
+  });
+}
+shell("settings put system font_scale 1.0");
+await step("signing out takes the downloads off the phone", async () => {
+  await home();
+  await tab("You");
+  await tap("Sign out", { scroll: true });
+  await sleep(1500);
+  const again = (look() ?? []).filter((node) => /sign out/i.test(node.words)).at(-1);
+  if (again && !(look() ?? []).some((node) => node.words.includes("Password"))) await tapAt(again);
+  await find("Password", { seconds: 20 });
+  await sleep(1500);
+  picture("signed-out");
+  must(!shell(`ls -R /data/data/${APP}/files/courses 2>/dev/null`).includes(".mp3"), "Recordings are still there");
+});
+
+const log = adb("logcat", "-d", "*:W");
+writeFileSync(`${out}/log.txt`, log);
+writeFileSync(`${out}/asked.txt`, asked.join("\n"));
+const crashes = log.match(/FATAL EXCEPTION[\s\S]{0,1500}/g) ?? [];
+if (crashes.length > 0) say(`FAIL  the app crashed ${crashes.length} times:\n${crashes[0]}`);
+if (!running()) say("FAIL  the app is not running at the end");
+say(failed + crashes.length === 0 ? "Everything worked." : `${failed} steps failed.`);
+server.close();
+process.exit(failed + crashes.length === 0 && running() ? 0 : 1);

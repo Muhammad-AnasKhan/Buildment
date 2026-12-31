@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Installs the app on a fresh Android emulator and fails unless the sign-in screen shows. For GitHub's Linux machines.
+# With a second file, built for the made-up server in e2e/, it then walks through the whole app signed in.
 set -euo pipefail
 apk="$1"
+walk="${2:-}"
 out="$(dirname "$apk")/screens"
 mkdir -p "$out"
 sdk="${ANDROID_HOME:?}"
@@ -44,3 +46,5 @@ grep -A 20 "FATAL EXCEPTION" "$out/errors.txt" || true
 "$adb" shell pidof com.edorax.app || { echo "The app closed by itself."; exit 1; }
 [ -n "$seen" ] || { echo "The sign-in screen did not show."; exit 1; }
 echo "The app opened and showed the sign-in screen."
+
+[ -z "$walk" ] || node "$(dirname "$0")/../e2e/walk.mjs" "$walk" "$out/walk"
