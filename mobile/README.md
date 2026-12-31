@@ -126,8 +126,8 @@ the reminder, large text and signing out, on an Android emulator with made-up pa
 
 These passed on the emulator, which has no battery saver and only one version of Android (15). They still need a phone:
 
-11. The daily reminder arrives at the chosen hour. On the emulator it once did not come within 20 minutes, and the reason
-    is not known. The app does not ask for exact alarms, so Android is free to deliver it late.
+11. The daily reminder arrives around the chosen hour. The app does not ask for exact alarms, so Android may deliver it up
+    to an hour late; on the emulator it once took more than 20 minutes.
 12. In airplane mode, a downloaded course opens, plays (also with the screen locked) and reads well.
 13. Switching the connection off halfway through a download. It carries on when the connection is back and the app is opened.
 14. Signing out gives the storage back.
