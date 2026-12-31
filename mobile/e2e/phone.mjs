@@ -29,7 +29,8 @@ export function look() {
     const [left, top, right, bottom] = (value("bounds").match(/-?\d+/g) ?? []).map(Number);
     if (!(right > left && bottom > top)) continue;
     const words = [value("text"), value("content-desc"), value("hint")].filter(Boolean).join(" | ");
-    if (words) found.push({ words, left, top, right, bottom, x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), on: value("checked") === "true" || value("selected") === "true", enabled: value("enabled") !== "false", focused: value("focused") === "true", field: value("class").endsWith("EditText") });
+    const field = value("class").endsWith("EditText");
+    if (words || field) found.push({ words, left, top, right, bottom, x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), on: value("checked") === "true" || value("selected") === "true", enabled: value("enabled") !== "false", focused: value("focused") === "true", field });
   }
   return found;
 }
@@ -41,13 +42,13 @@ export const size = () => {
 
 const has = (nodes, words) => nodes?.filter((node) => node.words.toLowerCase().includes(words.toLowerCase())) ?? [];
 
-/** Waits for words to show, and gives the smallest piece of the screen that holds them. */
+/** Waits for words to show, and gives the smallest piece of the screen that holds them. A web page does not name its fields: "" finds any. */
 export async function find(words, { seconds = 20, scroll = false, field = false } = {}) {
   const until = Date.now() + seconds * 1000;
   let last = null;
   do {
     last = look() ?? last;
-    const here = has(last, words).filter((node) => !field || (node.field && node.words.split(" | ").includes(words))).sort((a, b) => (a.right - a.left) * (a.bottom - a.top) - (b.right - b.left) * (b.bottom - b.top))[0];
+    const here = has(last, words).filter((node) => !field || (node.field && (words === "" || node.words.split(" | ").includes(words)))).sort((a, b) => (a.right - a.left) * (a.bottom - a.top) - (b.right - b.left) * (b.bottom - b.top))[0];
     if (here) return here;
     if (scroll && last) swipe(0.45);
     await sleep(700);

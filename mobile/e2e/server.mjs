@@ -84,6 +84,9 @@ const recordings = { version: 1, chapters: Object.fromEntries(chapters.map(({ sl
 
 const page = (title, body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head><body style="font:18px sans-serif;margin:24px"><h1>${title}</h1>${body}</body></html>`;
 
+/** A field near the foot of the screen, where the keyboard comes up. */
+const low = (label) => `<div id="gap"></div><p><input aria-label="${label}"></p><script>gap.style.height = Math.max(0, innerHeight - gap.offsetTop - 110) + "px"</script>`;
+
 /** Everything the app asked for, newest last. */
 export const asked = [];
 /** Milliseconds a recording takes to come, for a download that can be cut off halfway. */
@@ -137,8 +140,8 @@ export function start() {
       return response.writeHead(206, { "Content-Type": "audio/mpeg", "Content-Length": to - from + 1, "Content-Range": `bytes ${from}-${to}/${sound.length}` }).end(sound.subarray(from, to + 1));
     }
     const lesson = /^\/courses\/([^/]+)\/c(\d+)$/.exec(url.pathname);
-    if (lesson) return send(200, "text/html", page(chapters[lesson[2]].title, `<p>The lesson as the website shows it.</p><p><a href="/courses/${lesson[1]}/c${Number(lesson[2]) + 1}">Next lesson</a></p><p><a href="/courses/${lesson[1]}/checkout">Buy more</a></p>`));
-    if (url.pathname.startsWith("/puzzles/") || url.pathname === "/voice" || url.pathname === "/mock-interviews") return send(200, "text/html", page("A page of the website", `<p>${url.pathname}</p><p><input aria-label="Your answer"></p>`));
+    if (lesson) return send(200, "text/html", page(chapters[lesson[2]].title, `<p>The lesson as the website shows it.</p><p><a href="/courses/${lesson[1]}/c${Number(lesson[2]) + 1}">Next lesson</a></p><p><a href="/courses/${lesson[1]}/checkout">Buy more</a></p>${low("Your words")}`));
+    if (url.pathname.startsWith("/puzzles/") || url.pathname === "/voice" || url.pathname === "/mock-interviews") return send(200, "text/html", page("A page of the website", `<p>${url.pathname}</p>${low("Your answer")}`));
     return send(404, "text/html", page("Not here", ""));
   });
   return new Promise((ready) => server.listen(PORT, "127.0.0.1", () => ready(server)));

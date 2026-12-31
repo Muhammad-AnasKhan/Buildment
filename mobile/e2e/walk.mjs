@@ -133,7 +133,7 @@ for (const [name, words] of [["Practice", "Two Dozen"], ["Listen", "Networking"]
 }
 await step("the daily reminder asks once, then waits in the phone's alarms", async () => {
   await tap("Daily reminder", { scroll: true });
-  const node = (look() ?? []).find((item) => /allow/i.test(item.words) && !/don/i.test(item.words));
+  const node = (look() ?? []).find((item) => /^allow$/i.test(item.words));
   if (node) await tapAt(node);
   await sleep(2500);
   picture("reminder-on");
@@ -146,10 +146,22 @@ await step("the reminder arrives, and opens the app", async () => {
   shell("settings put global auto_time 0");
   shell(`date ${today}1759${shell("date +%Y").trim()}.50`);
   shell("am broadcast -a android.intent.action.TIME_SET");
+  const shows = () => shell("dumpsys notification --noredact").includes("Time for a short lesson");
   let there = false;
   for (let tries = 0; tries < 30 && !there; tries++) {
     await sleep(2000);
-    there = shell("dumpsys notification --noredact").includes("Time for a short lesson");
+    there = shows();
+  }
+  let note = "within a minute of its hour";
+  if (!there) {
+    // Android may hold a reminder back for a while to save power.
+    note = "late, but within 20 minutes of its hour";
+    shell(`date @${Number(shell("date +%s").trim()) + 19 * 60}`);
+    shell("am broadcast -a android.intent.action.TIME_SET");
+    for (let tries = 0; tries < 30 && !there; tries++) {
+      await sleep(2000);
+      there = shows();
+    }
   }
   must(there, `No reminder by ${shell("date").trim()}`);
   shell("cmd statusbar expand-notifications");
@@ -157,11 +169,12 @@ await step("the reminder arrives, and opens the app", async () => {
   picture("reminder");
   await tap("Time for a short lesson");
   await find("Ports and connections", { seconds: 30 });
+  return note;
 });
 await step("a course", async () => {
   await home();
   await tap("Open Networking");
-  await find("How a page reaches you");
+  await find("Start here");
   await sleep(800);
   picture("course");
 });
@@ -178,21 +191,25 @@ await step("a lesson of the website, and the link to the next one", async () => 
   await tap("Continue", { scroll: true });
   await find("The lesson as the website shows it", { seconds: 40 });
   picture("lesson");
-  await tap("Buy more");
-  await sleep(1500);
-  await find("The lesson as the website shows it", { seconds: 10 });
+  must(!(look() ?? []).some((node) => node.words.includes("Buy more")), "A link to buy something shows");
   await tap("Next lesson");
   await find("What a packet carries", { seconds: 20 });
+});
+await step("an answer typed low in a lesson stays above the keyboard", async () => {
+  await tap("", { field: true });
+  await sleep(2000);
+  picture("lesson-typing");
+  above(await find("", { field: true }));
 });
 await step("a puzzle signs in by itself, and its keyboard does not cover it", async () => {
   await home();
   await tab("Practice");
   await tap("Sudoku Six");
   await find("/puzzles/sudoku-six", { seconds: 40 });
-  await tap("Your answer", { field: true });
+  await tap("", { field: true });
   await sleep(1500);
   picture("puzzle");
-  above(await find("Your answer", { field: true }));
+  above(await find("", { field: true }));
 });
 const recordings = () => Number(shell(`ls -R /data/data/${APP}/files/courses 2>/dev/null | grep -c "mp3$"`).trim());
 await step("a download that is cut off carries on by itself", async () => {
