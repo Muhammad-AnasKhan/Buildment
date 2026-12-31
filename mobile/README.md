@@ -24,14 +24,22 @@ It talks to the live site by default. To use a local one, set `EXPO_PUBLIC_WEB_U
 computer's own network address.
 
 In a browser, the live audio server does not answer requests from `localhost`. Set
-`EXPO_PUBLIC_NARRATION_URL` to a local copy to hear audio there. Phones do not have this limit.
+`EXPO_PUBLIC_NARRATION_URL` to a local copy to hear audio there. Phones do not have this limit. A lesson from the
+live site stays blank in a browser too, because the site does not open inside a frame on another address. Phones
+open it as a full page.
 
 ## Android test file
 
 The `Mobile app` workflow checks the app on every pull request that changes it, builds an Android file
-(`edorax-android-test` on the run's page, kept for 14 days) and opens it once on an emulator. The file is signed
+(`edorax-android-test` on the run's page, kept for 14 days) and opens it on an emulator. The file is signed
 with the public debug key, so it is for testers only: a store build needs its own key, and a phone with the test
-file must remove it before installing the store one.
+file must remove it before installing the store one. The You tab shows which build it is, such as `0.2.0 (1a2b3c4)`.
+
+The same run builds a second copy that talks to `e2e/server.mjs`, a small stand-in for Edorax with a made-up learner.
+`e2e/walk.mjs` signs in with it and goes through the app on the emulator: every tab, a lesson, a puzzle, downloads,
+sound with the screen off, no internet, the reminder and large text. Its report and pictures are in
+`edorax-android-screens`. When only the walk changed, start the workflow by hand with the number of an earlier run,
+and it uses that run's files instead of building again.
 
 ## Where things are
 
@@ -67,7 +75,8 @@ file must remove it before installing the store one.
   two do not share a position yet.
 - **A course can be kept on the phone.** One tap saves the audio first, then the lesson text. The rules are in
   `src/lib/downloads.ts`: a cut-off download keeps what arrived and carries on from there, one course downloads at a
-  time, and a recording only gets its name once all of it is there. The app has to stay open while it downloads.
+  time, and a recording only gets its name once all of it is there. The app has to stay open while it downloads. What was
+  cut off carries on by itself when the app opens or comes back; what the learner stopped waits for the learner.
 - **Saved lessons are text, and hold no answers.** The website's reader needs the internet, so `src/lib/lesson-text.ts`
   shows a saved lesson as a plain page without scripts. Quizzes, videos, diagrams and labs become a line saying they
   need the internet, and anything that could hold an answer is cut out before the file is written.
@@ -81,6 +90,12 @@ file must remove it before installing the store one.
   puzzles, the days of the week. The rules are in `src/lib/route.ts` and `src/lib/today.ts`, the drawing in `src/components/cable.tsx`.
 - **The phone answers a touch.** `src/state/feel.ts` has three small vibrations: a choice, a press and something
   finished. Movement follows the phone's "reduce motion" setting, through `useStill` in `src/components/motion.tsx`.
+- **A screen asks the player only for what it shows.** The player reports twice a second, and a list of 300 chapters must
+  not redraw each time. `usePlayer` in `src/state/player.ts` takes one thing at a time for that reason.
+- **Android's keyboard covers the page.** The app draws behind it, and nothing moves by itself. `src/components/keyboard.tsx`
+  ends a page where the keyboard begins. Every page with something to type in needs it.
+- **A screen that breaks says so.** `src/components/broken.tsx` replaces it. "Try again" also throws away the saved
+  copies of pages, because one of those may be what broke it.
 - **The sleep timer lives in the player.** It stops after 15, 30 or 45 minutes, or at the end of the chapter, and is not
   remembered for the next time.
 - **The reminder is set on the phone.** No push service is involved.
@@ -92,20 +107,27 @@ while the app is closed, dark mode.
 
 ## What needs a real phone
 
-A browser cannot show these, so check them on a phone before any release:
+The walk in `e2e/` covers sign-in, every tab, search, downloads, sound with the screen off, the sleep timer, no internet,
+the reminder, large text and signing out, on an Android emulator with made-up pages. Check these on a phone before any release:
 
-1. A lesson opens signed in, the website's audio card is hidden, and the back arrow returns to the course.
+1. A lesson of the real website opens signed in, its audio card is hidden, and the back arrow returns to the course.
 2. The emailed sign-in code, and "Forgot or never set a password".
 3. A lesson video plays, also full screen, and pauses the app's audio.
-4. Audio keeps playing with the screen locked, with controls on the lock screen. This needs a real build:
-   Expo Go cannot do it.
-5. The daily reminder arrives at the chosen hour.
-6. A puzzle opens signed in, can be solved, and shows as solved in Practice.
-7. A tutor or interview call hears the learner and can be heard. The microphone needs its own permission.
-8. Marking a sentence in a lesson, then finding it under Highlights.
-9. In airplane mode, a downloaded course opens, its audio plays (also with the screen locked) and its text reads well.
-10. Switching the connection off halfway through a download, then "Carry on".
-11. Signing out gives the storage back.
-12. Text at the phone's largest size, and VoiceOver or TalkBack.
-13. The small vibrations, and that scrolling and opening screens feel quick on an older phone.
-14. The sleep timer stops the audio while the screen is locked.
+4. The controls on the lock screen. This needs a real build: Expo Go cannot do it.
+5. A puzzle and a quiz of the real website can be answered, and a solved puzzle shows as solved in Practice.
+6. A tutor or interview call hears the learner and can be heard. The microphone needs its own permission.
+7. Marking a sentence in a lesson, then finding it under Highlights.
+8. VoiceOver or TalkBack.
+9. The small vibrations, and that scrolling and opening screens feel quick on an older phone.
+10. Everything on an iPhone: nothing has been tried there yet.
+
+These passed on the emulator, which has no battery saver and only one version of Android (15). They still need a phone:
+
+11. The daily reminder arrives at the chosen hour. On the emulator it once did not come within 20 minutes, and the reason
+    is not known. The app does not ask for exact alarms, so Android is free to deliver it late.
+12. In airplane mode, a downloaded course opens, plays (also with the screen locked) and reads well.
+13. Switching the connection off halfway through a download. It carries on when the connection is back and the app is opened.
+14. Signing out gives the storage back.
+15. The sleep timer stops the audio while the screen is locked.
+16. Text at the phone's largest size.
+17. The keyboard on an older Android: fields stay in view, without a gap above the keyboard.

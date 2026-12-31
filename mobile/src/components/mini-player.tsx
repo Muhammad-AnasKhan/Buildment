@@ -8,14 +8,18 @@ import { Icon } from "./icon";
 import { color, touch } from "./theme";
 import { T } from "./ui";
 
-/** What is playing now, at the foot of a page. Tapping the title opens the full player. */
+/** What is playing now, at the foot of a page. Tapping the title opens the full player. Paused, it can be put away. */
 export function MiniPlayer() {
-  const { book, index, position, duration, playing, waiting, error } = usePlayer();
+  const book = usePlayer((now) => now.book);
+  const index = usePlayer((now) => now.index);
+  const playing = usePlayer((now) => now.playing);
+  const waiting = usePlayer((now) => now.waiting);
+  const error = usePlayer((now) => now.error);
   const track = book?.tracks[index];
   if (!book || !track) return null;
   return (
     <View style={styles.bar}>
-      <View style={[styles.progress, { width: `${duration > 0 ? Math.min(100, (position / duration) * 100) : 0}%` }]} />
+      <Heard />
       <Pressable role="button" aria-label={`Open the player: ${track.title}`} onPress={() => router.push("/player")} style={({ pressed }) => [styles.open, pressed && { opacity: 0.7 }]}>
         <Cover url={book.coverUrl ?? null} slug={book.course} ratio={1} style={styles.cover} />
         <View style={styles.title}>
@@ -30,8 +34,19 @@ export function MiniPlayer() {
       <Pressable role="button" aria-label={playing || waiting ? "Pause" : "Play"} onPress={() => (feel.press(), player.toggle())} style={({ pressed }) => [styles.button, pressed && { opacity: 0.6 }]}>
         {waiting ? <ActivityIndicator color="#FFFFFF" /> : <Icon name={playing ? "pause" : "play"} size={26} color="#FFFFFF" />}
       </Pressable>
+      {playing || waiting ? null : (
+        <Pressable role="button" aria-label="Put the player away" onPress={() => (feel.tick(), player.close())} style={({ pressed }) => [styles.button, styles.away, pressed && { opacity: 0.6 }]}>
+          <Icon name="close" size={24} color={color.onInk} />
+        </Pressable>
+      )}
     </View>
   );
+}
+
+/** How far the chapter is. On its own, because it moves twice a second. */
+function Heard() {
+  const percent = usePlayer((now) => (now.duration > 0 ? Math.min(100, Math.round((now.position / now.duration) * 1000) / 10) : 0));
+  return <View style={[styles.progress, { width: `${percent}%` }]} />;
 }
 
 const styles = StyleSheet.create({
@@ -41,6 +56,7 @@ const styles = StyleSheet.create({
   cover: { width: 46, borderRadius: 3 },
   title: { flex: 1 },
   button: { width: touch + 16, minHeight: 64, alignItems: "center", justifyContent: "center" },
+  away: { width: touch, marginLeft: -8 },
   light: { color: "#FFFFFF" },
   soft: { color: color.onInk },
 });

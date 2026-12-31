@@ -1,10 +1,11 @@
 import * as WebBrowser from "expo-web-browser";
-import { useReducer, useRef, useState, type ComponentRef, type Ref } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
+import { useReducer, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
+import { ScrollView, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Dot } from "@/components/dot";
+import { AboveKeyboard, useKeyboard } from "@/components/keyboard";
 import { color, font, radius, touch } from "@/components/theme";
-import { Button, Notice, T } from "@/components/ui";
+import { Button, Link, Notice, T } from "@/components/ui";
 import { Wordmark } from "@/components/wordmark";
 import { WEB_URL } from "@/lib/config";
 import { signInReducer, signInStart } from "@/lib/sign-in";
@@ -18,8 +19,10 @@ export default function SignInScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [shown, setShown] = useState(false);
   const [reset, setReset] = useState<"idle" | "sending" | "sent">("idle");
   const now = useSession();
+  const typing = useKeyboard() > 0;
   const passwordField = useRef<ComponentRef<typeof TextInput>>(null);
   const expired = now.status === "signed-out" && now.reason === "expired";
   const onCode = state.step === "code";
@@ -53,16 +56,19 @@ export default function SignInScreen() {
 
   return (
     <SafeAreaView style={styles.page}>
-      <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <AboveKeyboard>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.column}>
             <Wordmark height={30} />
-            <View style={styles.brand}>
-              <Dot mood="wave" size={104} />
-              <T tone="display" style={styles.hello}>
-                {onCode ? "Enter your code" : "Pick up where you left off"}
-              </T>
-            </View>
+            {/* Steps aside for the keyboard, so both fields and the button stay in view while typing. */}
+            {typing ? null : (
+              <View style={styles.brand}>
+                <Dot mood="wave" size={104} />
+                <T tone="display" style={styles.hello}>
+                  {onCode ? "Enter your code" : "Pick up where you left off"}
+                </T>
+              </View>
+            )}
             {expired && !onCode ? <Notice>You were signed out. Sign in again to carry on.</Notice> : null}
 
             {onCode ? (
@@ -90,7 +96,7 @@ export default function SignInScreen() {
                   submitBehavior="submit"
                   onSubmitEditing={() => passwordField.current?.focus()}
                 />
-                <Field ref={passwordField} label="Password" value={password} onChangeText={typed(setPassword)} autoComplete="current-password" textContentType="password" secureTextEntry autoCapitalize="none" autoCorrect={false} returnKeyType="go" onSubmitEditing={submit} />
+                <Field ref={passwordField} label="Password" value={password} onChangeText={typed(setPassword)} autoComplete="current-password" textContentType="password" secureTextEntry={!shown} end={<Link quiet label={shown ? "Hide" : "Show"} aria-label={shown ? "Hide the password" : "Show the password"} onPress={() => setShown((now) => !now)} />} autoCapitalize="none" autoCorrect={false} returnKeyType="go" onSubmitEditing={submit} />
               </>
             )}
 
@@ -117,17 +123,22 @@ export default function SignInScreen() {
             {state.help === "website" ? <Button kind="quiet" label="Open edorax.com" onPress={() => void WebBrowser.openBrowserAsync(`${WEB_URL}/login`)} /> : null}
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </AboveKeyboard>
     </SafeAreaView>
   );
 }
 
-function Field({ label, ref, ...props }: TextInputProps & { label: string; ref?: Ref<ComponentRef<typeof TextInput>> }) {
+function Field({ label, end, ref, ...props }: TextInputProps & { label: string; end?: ReactNode; ref?: Ref<ComponentRef<typeof TextInput>> }) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
-      <T tone="label">{label}</T>
-      <TextInput {...props} ref={ref} aria-label={label} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} style={[styles.input, focused && styles.inputFocused]} selectionColor={color.cobalt} />
+      <View style={styles.labels}>
+        <T tone="label">{label}</T>
+        {end}
+      </View>
+      <View style={[styles.box, focused && styles.boxFocused]}>
+        <TextInput {...props} ref={ref} aria-label={label} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} style={styles.input} selectionColor={color.cobalt} />
+      </View>
     </View>
   );
 }
@@ -139,6 +150,9 @@ const styles = StyleSheet.create({
   brand: { gap: 12, marginTop: 28, marginBottom: 12 },
   hello: { fontSize: 30, lineHeight: 39 },
   field: { gap: 6 },
-  input: { minHeight: touch, borderRadius: radius, borderWidth: 1, borderColor: color.line, backgroundColor: color.card, paddingHorizontal: 14, fontFamily: font.body, fontSize: 17, color: color.ink },
-  inputFocused: { borderColor: color.cobalt, outlineColor: color.cobalt },
+  labels: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  // The gap is on the box: Android puts its own, smaller one inside a text field.
+  box: { borderRadius: radius, borderWidth: 1, borderColor: color.line, backgroundColor: color.card, paddingHorizontal: 12 },
+  boxFocused: { borderColor: color.cobalt },
+  input: { minHeight: touch, fontFamily: font.body, fontSize: 17, color: color.ink, outlineWidth: 0, outlineColor: "transparent" },
 });

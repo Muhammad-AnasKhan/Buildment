@@ -1,4 +1,4 @@
-import { lastHeard, nextSleep, nextSpeed, readListenState, resumeAt, resumeTarget, savePosition, SKIP_BACK, SKIP_FORWARD, SPEEDS, type ListenState, type Sleep, type Track } from "./listening";
+import { lastHeard, readListenState, resumeAt, resumeTarget, savePosition, SKIP_BACK, SKIP_FORWARD, SPEEDS, type ListenState, type Sleep, type Track } from "./listening";
 
 // The listen-along player without its screen or its sound: which chapter plays, from where, and what is
 // remembered. The sound itself comes in as `Sound`, so all of this is tested without a phone.
@@ -42,6 +42,8 @@ const MAX_SEEKS = 8;
 const SEEK_EVERY = 0.4;
 /** Seconds a sound may take to start before "not playing" is believed. */
 const START_WITHIN = 10;
+/** Up to this second, "previous" means the chapter before. After it, the start of this one. */
+const PREVIOUS_WITHIN = 5;
 
 export const lastHeardKey = (userId: string) => `edorax.heard.${userId}`;
 export const listenKey = (userId: string, course: string) => `edorax.listen.${userId}.${course}`;
@@ -227,16 +229,20 @@ export function createPlayerStore({ sound, storage, now = Date.now }: { sound: S
       start(index, resumeAt(saved?.tracks[next.chapter]));
     },
 
-    changeSpeed() {
-      const speed = nextSpeed(state.speed);
+    /** To the start of this chapter, or to the one before from its first seconds. */
+    previous() {
+      if (state.index === 0 || state.position > PREVIOUS_WITHIN) seek(0);
+      else this.jump(state.index - 1);
+    },
+
+    setSpeed(speed: number) {
       sound.setSpeed(speed);
       set({ speed });
       void storage.set(SPEED_KEY, String(speed)).catch(() => undefined);
     },
 
-    /** Off, then 15, 30 and 45 minutes, then the end of the chapter. */
-    changeSleep() {
-      const choice = nextSleep(state.sleep?.choice ?? null);
+    /** Counts from now, also when the same time is chosen again. */
+    setSleep(choice: Sleep | null) {
       set({ sleep: choice === null ? null : { choice, until: choice === "chapter" ? null : now() + choice * 60_000 } });
     },
 

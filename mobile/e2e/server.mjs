@@ -1,0 +1,148 @@
+// A small stand-in for Edorax with a made-up learner, so a test phone can be signed in without a real account.
+// It answers in the same shapes as the API, and speaks plain http to this computer only.
+import { createServer } from "node:http";
+import { setTimeout as sleep } from "node:timers/promises";
+
+export const PORT = 8099;
+export const EMAIL = "sara@example.com";
+export const PASSWORD = "made-up-password";
+
+const MODULES = [
+  ["Start here", ["What you will be able to do", "Set up your laptop"]],
+  ["How a page reaches you", ["Set the scene: the page that would not load", "Names become addresses", "Ports and connections", "What a packet carries", "Quiz: the basics"]],
+  ["Inside your home network", ["Your router does three jobs", "Private addresses", "Lab: find every device", "Wired and wireless", "A tidy home network"]],
+  ["Across the internet", ["Hops and routes", "Why some paths are slow", "Lab: trace a slow route", "Who owns the road", "When a cable breaks"]],
+  ["When it breaks", ["A method for any network fault", "Reading an error message", "Interview drill"]],
+];
+const HERE = 4;
+let count = 0;
+const modules = MODULES.map(([title, names], order) => {
+  const chapters = names.map((name, index) => {
+    const at = count++;
+    const locked = order === 4;
+    return { id: `c${at}`, slug: `c${at}`, title: name, status: at < HERE ? "COMPLETED" : at === HERE ? "IN_PROGRESS" : "NOT_STARTED", locked, unlocksAfter: locked && index === 0 ? "When a cable breaks" : null };
+  });
+  return { id: `m${order}`, order, title, chapters, completedCount: chapters.filter((chapter) => chapter.status === "COMPLETED").length };
+});
+const chapters = modules.flatMap((module) => module.chapters);
+const TITLES = { networking: "Networking, Hands On: How Your Devices Really Reach the Internet", communication: "Communication & Articulating Ideas" };
+
+const overview = (slug) => ({
+  course: { slug, title: TITLES[slug], description: null, coverUrl: null, estimatedHours: 24 },
+  access: "active",
+  enrollment: { percentComplete: 20, chaptersCompleted: HERE },
+  track: null,
+  syllabus: { chapterCount: count, continueHref: `/courses/${slug}/c${HERE}`, modules },
+});
+const course = (slug, state, done, target) => ({ id: slug, slug, title: TITLES[slug], coverUrl: null, state, percentComplete: (done / count) * 100, chaptersCompleted: done, chaptersTotal: count, currentModule: null, targetChapter: { title: target, slug: `c${HERE}` }, href: `/courses/${slug}/c${HERE}`, actionLabel: "Continue" });
+const growth = {
+  hidden: false,
+  xp: { total: 4280, thisWeek: 340 },
+  level: { level: 9, toNext: 220, percent: 63 },
+  career: { title: "Associate Engineer", nextTitle: "Engineer", tierIndex: 2, totalTiers: 7, percent: 40, requiredForNext: { courses: 3, minScore: 70 } },
+};
+const day = (ago) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+const dashboard = () => ({
+  learner: { name: "Sara Khan" },
+  courses: [course("networking", "IN_PROGRESS", HERE, "Ports and connections"), course("communication", "IN_PROGRESS", 12, "Say the point first")],
+  habit: { streakCount: 4 },
+  overview: { chaptersCompleted: 16, weekSeconds: 9240 },
+  activity: { week: [0, 1500, 0, 2400, 1800, 2700, 840].map((seconds, index) => ({ day: day(6 - index), seconds })) },
+  gamification: growth,
+});
+const NAMES = ["Hamza R.", "Ayesha M.", "Bilal S.", "Noor A.", "Sara K.", "Usman T.", "Zainab H.", "Omar F."];
+const board = (category) => ({
+  status: "ready",
+  metricLabel: category === "streak" ? "days" : "XP",
+  groupSize: 28,
+  you: { rank: 5, score: 340 },
+  entries: NAMES.map((name, index) => ({ rank: index + 1, name, score: category === "streak" ? 40 - index * 3 : [910, 720, 655, 410, 340, 325, 280, 190][index], isYou: index === 4 })),
+  league: category === "weekly_xp" ? { tier: "SILVER", nextTier: "GOLD", rank: 5, groupSize: 28, promotionZone: 4, goal: 500, goalMet: false } : null,
+});
+const game = (gameId, seconds) => ({ gameId, solvedToday: 30, you: { attempt: seconds ? { seconds } : null, streak: { count: 0 } } });
+const highlights = [{ id: "h1", color: "YELLOW", quote: "A port is a number the kernel uses to decide which program gets the bytes.", note: "Good one for interviews", createdAt: "2026-12-27T10:00:00Z", chapterTitle: "Ports and connections", chapterSlug: "c4", courseSlug: "networking", courseTitle: TITLES.networking }];
+const calls = [{ id: "v1", mode: "interview", status: "FINISHED", title: "Backend and system design", turnCount: 14, startedAt: "2026-12-26T10:00:00Z", summary: {} }];
+const source = "## Why ports exist\n\nYour laptop has **one address** but runs many programs.\n\n<Callout type=\"tip\" title=\"Try it\">\nRun `ss -tln` and look at the last number on each line.\n</Callout>\n\n<Quiz id=\"1\" />";
+
+/** A minute of silence. The phone looks at the sound itself, not at the name of the file. */
+const SECONDS = 60;
+const RATE = 8000;
+const sound = Buffer.alloc(44 + SECONDS * RATE, 128);
+sound.write("RIFF", 0);
+sound.writeUInt32LE(36 + SECONDS * RATE, 4);
+sound.write("WAVEfmt ", 8);
+sound.writeUInt32LE(16, 16);
+sound.writeUInt16LE(1, 20);
+sound.writeUInt16LE(1, 22);
+sound.writeUInt32LE(RATE, 24);
+sound.writeUInt32LE(RATE, 28);
+sound.writeUInt16LE(1, 32);
+sound.writeUInt16LE(8, 34);
+sound.write("data", 36);
+sound.writeUInt32LE(SECONDS * RATE, 40);
+const recordings = { version: 1, chapters: Object.fromEntries(chapters.map(({ slug }) => [slug, { file: `${slug}.mp3`, minutes: SECONDS / 60, bytes: sound.length }])) };
+
+const page = (title, body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head><body style="font:18px sans-serif;margin:24px"><h1>${title}</h1>${body}</body></html>`;
+
+/** A field near the foot of the screen, where the keyboard comes up. */
+const low = (label) => `<div id="gap"></div><p><input aria-label="${label}"></p><script>gap.style.height = Math.max(0, innerHeight - gap.offsetTop - 110) + "px"</script>`;
+
+/** Everything the app asked for, newest last. */
+export const asked = [];
+/** Milliseconds a recording takes to come, for a download that can be cut off halfway. */
+export const pace = { recording: 0 };
+
+function answer(method, url) {
+  const path = url.pathname.replace("/api/v1", "");
+  if (path === "/auth/me") return { user: { id: "u1", email: EMAIL, name: "Sara Khan" } };
+  if (path === "/auth/logout" || path === "/auth/password-reset") return {};
+  if (path === "/auth/web-handoff" && method === "POST") return { code: "one-time" };
+  if (path === "/learner/dashboard") return dashboard();
+  if (path === "/learner/gamification") return growth;
+  if (path === "/learner/highlights") return highlights;
+  if (path === "/learner/leaderboards") return board(url.searchParams.get("category"));
+  if (path === "/games") return { games: [game("two-dozen", 94), game("sudoku-six"), game("cable-run")] };
+  if (path === "/voice/sessions") return { sessions: calls };
+  const [, courses, slug, , chapter] = path.split("/");
+  if (courses !== "courses" || !TITLES[slug]) return undefined;
+  if (path.endsWith("/overview")) return overview(slug);
+  if (path.endsWith("/download")) return { lesson: { content: { source: `${source}\n\nThis is ${chapter}.` } } };
+  return undefined;
+}
+
+export function start() {
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url, `http://localhost:${PORT}`);
+    asked.push(`${request.method} ${url.pathname}`);
+    const send = (status, type, body, headers = {}) => response.writeHead(status, { "Content-Type": type, "Content-Length": Buffer.byteLength(body), ...headers }).end(body);
+    const json = (status, body) => send(status, "application/json", JSON.stringify(body));
+    let sent = "";
+    for await (const part of request) sent += part;
+
+    if (url.pathname === "/api/v1/auth/login") {
+      const { email, password } = JSON.parse(sent || "{}");
+      if (email !== EMAIL || password !== PASSWORD) return json(401, { success: false, code: "INVALID_CREDENTIALS", message: "That email and password do not match." });
+      return json(200, { success: true, data: { user: { id: "u1", email, name: "Sara Khan" }, session: { token: "made-up", expiresAt: "2035-01-01T00:00:00Z" } } });
+    }
+    if (url.pathname === "/api/v1/auth/web-handoff" && request.method === "GET") return response.writeHead(302, { Location: url.searchParams.get("redirectTo"), "Set-Cookie": "session=made-up; Path=/; HttpOnly" }).end();
+    if (url.pathname.startsWith("/api/v1/")) {
+      if (request.headers.authorization !== "Bearer made-up" && !request.headers.cookie?.includes("session=made-up")) return json(401, { success: false, code: "UNAUTHENTICATED", message: "Not signed in" });
+      const data = answer(request.method, url);
+      return data === undefined ? json(404, { success: false, code: "NOT_FOUND", message: "Not found" }) : json(200, { success: true, data });
+    }
+    if (url.pathname.endsWith("/manifest.json")) return json(200, recordings);
+    if (url.pathname.endsWith(".mp3")) {
+      await sleep(pace.recording);
+      const range = /bytes=(\d+)-(\d*)/.exec(request.headers.range ?? "");
+      if (!range) return response.writeHead(200, { "Content-Type": "audio/mpeg", "Content-Length": sound.length, "Accept-Ranges": "bytes" }).end(sound);
+      const from = Number(range[1]);
+      const to = range[2] ? Number(range[2]) : sound.length - 1;
+      return response.writeHead(206, { "Content-Type": "audio/mpeg", "Content-Length": to - from + 1, "Content-Range": `bytes ${from}-${to}/${sound.length}` }).end(sound.subarray(from, to + 1));
+    }
+    const lesson = /^\/courses\/([^/]+)\/c(\d+)$/.exec(url.pathname);
+    if (lesson) return send(200, "text/html", page(chapters[lesson[2]].title, `<p>The lesson as the website shows it.</p><p><a href="/courses/${lesson[1]}/c${Number(lesson[2]) + 1}">Next lesson</a></p><p><a href="/courses/${lesson[1]}/checkout">Buy more</a></p>${low("Your words")}`));
+    if (url.pathname.startsWith("/puzzles/") || url.pathname === "/voice" || url.pathname === "/mock-interviews") return send(200, "text/html", page("A page of the website", `<p>${url.pathname}</p>${low("Your answer")}`));
+    return send(404, "text/html", page("Not here", ""));
+  });
+  return new Promise((ready) => server.listen(PORT, "127.0.0.1", () => ready(server)));
+}

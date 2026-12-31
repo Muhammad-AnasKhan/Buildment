@@ -22,7 +22,8 @@ export default function ListenToCourseScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const now = useSession();
   const userId = now.status === "signed-in" ? now.user.id : "";
-  const playing = usePlayer();
+  const active = usePlayer((now) => (now.book?.course === slug ? (now.book.tracks[now.index]?.chapter ?? null) : null));
+  const playing = usePlayer((now) => now.playing || now.waiting);
   const { data, error, busy, fresh, reload } = useLoad(async () => {
     const { data: overview, offline } = await courseFor(slug);
     const book = await bookFor(overview);
@@ -47,7 +48,6 @@ export default function ListenToCourseScreen() {
   };
   const total = book.tracks.reduce((sum, track) => sum + track.minutes, 0);
   const target = resumeTarget(book.tracks, saved);
-  const active = playing.book?.course === slug ? playing.book.tracks[playing.index]?.chapter : null;
 
   return (
     <Screen foot={active ? undefined : <Button lines={1} icon="play" label={saved ? `Resume: ${book.tracks[target.index]!.title}` : "Start listening"} onPress={() => play()} />}>
@@ -85,7 +85,7 @@ export default function ListenToCourseScreen() {
                 <Icon name={on ? "volume-high" : state?.done ? "checkmark-circle" : "play-circle-outline"} size={24} color={color.cobalt} />
                 <View style={styles.grow}>
                   <T tone="label">{track.title}</T>
-                  <T tone="small">{on ? (playing.playing || playing.waiting ? "Playing now" : "Paused") : from > 0 ? `${listenLength(track.minutes)}, stopped at ${clock(from)}` : listenLength(track.minutes)}</T>
+                  <T tone="small">{on ? (playing ? "Playing now" : "Paused") : from > 0 ? `${listenLength(track.minutes)}, stopped at ${clock(from)}` : listenLength(track.minutes)}</T>
                 </View>
               </Pressable>
             </Fragment>

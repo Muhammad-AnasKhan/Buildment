@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useState } from "react";
+import { useEffect, useReducer, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Cover } from "@/components/cover";
@@ -9,13 +9,15 @@ import { Press } from "@/components/motion";
 import { color, font, gutter, pageWidth, radius, touch } from "@/components/theme";
 import { Button, Empty, Notice, T } from "@/components/ui";
 import { splitTitle } from "@/lib/courses";
-import { clock, listenLength, SKIP_BACK, SKIP_FORWARD } from "@/lib/listening";
+import { clock, listenLength, minutesLeft, SKIP_BACK, SKIP_FORWARD, SLEEPS, SPEEDS, type Sleep } from "@/lib/listening";
 import { hrefFor } from "@/lib/open";
 import { feel } from "@/state/feel";
 import { player, usePlayer } from "@/state/player";
 
 export default function PlayerScreen() {
-  const { book, index, position, duration, playing, waiting, error, speed, sleep } = usePlayer();
+  const book = usePlayer((now) => now.book);
+  const index = usePlayer((now) => now.index);
+  const error = usePlayer((now) => now.error);
   const track = book?.tracks[index];
   if (!book || !track) {
     return (
@@ -39,27 +41,15 @@ export default function PlayerScreen() {
             </T>
           </View>
           {error ? <Notice tone="error">This chapter could not be played. Check your connection, then press play.</Notice> : null}
-          <Scrubber position={position} duration={duration} />
+          <Scrubber />
           <View style={styles.controls}>
-            <IconButton icon="play-skip-back" label="Previous chapter" disabled={index === 0} onPress={() => player.jump(index - 1)} />
+            <IconButton icon="play-skip-back" label="Previous chapter" onPress={() => player.previous()} />
             <SkipButton seconds={SKIP_BACK} back onPress={player.back} />
-            <Press role="button" aria-label={playing || waiting ? "Pause" : "Play"} onPress={() => (feel.press(), player.toggle())} style={styles.play}>
-              {waiting ? <ActivityIndicator size="large" color={color.ink} /> : <Icon name={playing ? "pause" : "play"} size={38} color={color.ink} />}
-            </Press>
+            <PlayButton />
             <SkipButton seconds={SKIP_FORWARD} onPress={player.forward} />
             <IconButton icon="play-skip-forward" label="Next chapter" disabled={index === book.tracks.length - 1} onPress={() => player.jump(index + 1)} />
           </View>
-          <View style={styles.row}>
-            <Choice icon="speedometer-outline" words={`${speed}x speed`} label={`Speed ${speed} times. Tap to change.`} on={speed !== 1} onPress={player.changeSpeed} />
-            <Choice
-              icon="moon-outline"
-              words={sleep === null ? "Sleep timer" : sleep.choice === "chapter" ? "After this one" : `In ${sleep.choice} min`}
-              label={sleep === null ? "Sleep timer, off. Tap to change." : sleep.choice === "chapter" ? "Stops after this chapter. Tap to change." : `Stops ${sleep.choice} minutes after you set it. Tap to change.`}
-              on={sleep !== null}
-              onPress={player.changeSleep}
-            />
-            <Choice icon="book-outline" words="Read it" label="Read this chapter" onPress={() => router.dismissTo(hrefFor({ kind: "lesson", course: book.course, chapter: track.chapter }))} />
-          </View>
+          <Settings onRead={() => router.dismissTo(hrefFor({ kind: "lesson", course: book.course, chapter: track.chapter }))} />
           {index + 1 < book.tracks.length ? (
             <View>
               <View style={styles.nextHead}>
@@ -93,10 +83,87 @@ export default function PlayerScreen() {
 /** How many of the chapters that follow are listed. The rest are one tap away. */
 const NEXT = 4;
 
-/** A setting of the player. Marker yellow says it is on. */
-function Choice({ icon, words, label, on, onPress }: { icon: IconName; words: string; label: string; on?: boolean; onPress: () => void }) {
+function PlayButton() {
+  const playing = usePlayer((now) => now.playing);
+  const waiting = usePlayer((now) => now.waiting);
   return (
-    <Press role="button" aria-label={label} onPress={() => (feel.tick(), onPress())} outer={styles.grow} style={[styles.choice, on && { borderColor: color.marker }]}>
+    <Press role="button" aria-label={playing || waiting ? "Pause" : "Play"} onPress={() => (feel.press(), player.toggle())} style={styles.play}>
+      {waiting ? <ActivityIndicator size="large" color={color.ink} /> : <Icon name={playing ? "pause" : "play"} size={38} color={color.ink} />}
+    </Press>
+  );
+}
+
+const sleepName = (choice: Sleep) => (choice === "chapter" ? "End of chapter" : `${choice} min`);
+
+/** Speed, sleep timer and the way to the text. The first two open a row to choose from. */
+function Settings({ onRead }: { onRead: () => void }) {
+  const speed = usePlayer((now) => now.speed);
+  const sleep = usePlayer((now) => now.sleep);
+  const [open, setOpen] = useState<"speed" | "sleep" | null>(null);
+  const [, look] = useReducer((turn: number) => turn + 1, 0);
+  const until = sleep?.until ?? null;
+  // The time that is left also goes down while nothing plays.
+  useEffect(() => {
+    if (until === null) return;
+    const timer = setInterval(look, 10_000);
+    return () => clearInterval(timer);
+  }, [until]);
+
+  const show = (which: "speed" | "sleep") => setOpen((now) => (now === which ? null : which));
+  const pick = (choose: () => void) => () => {
+    feel.tick();
+    choose();
+    setOpen(null);
+  };
+  const left = until === null ? null : `${minutesLeft(until, Date.now())} min left`;
+  return (
+    <View style={styles.settings}>
+      <View style={styles.row}>
+        <Choice icon="speedometer-outline" words={`${speed}x speed`} label={`Speed, ${speed} times`} open={open === "speed"} on={speed !== 1} onPress={() => show("speed")} />
+        <Choice icon="moon-outline" words={left ?? (sleep ? "After this one" : "Sleep timer")} label={`Sleep timer, ${left ?? (sleep ? "stops after this chapter" : "off")}`} open={open === "sleep"} on={sleep !== null} onPress={() => show("sleep")} />
+        <Choice icon="book-outline" words="Read it" label="Read this chapter" onPress={onRead} />
+      </View>
+      {open === "speed" ? (
+        <Options label="Speed">
+          {SPEEDS.map((option) => (
+            <Option key={option} words={`${option}x`} chosen={option === speed} onPress={pick(() => player.setSpeed(option))} />
+          ))}
+        </Options>
+      ) : null}
+      {open === "sleep" ? (
+        <Options label="Stop playing after">
+          {SLEEPS.map((option) => (
+            <Option key={option} words={sleepName(option)} chosen={option === sleep?.choice} onPress={pick(() => player.setSleep(option))} />
+          ))}
+          <Option words="Off" chosen={sleep === null} onPress={pick(() => player.setSleep(null))} />
+        </Options>
+      ) : null}
+    </View>
+  );
+}
+
+function Options({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View role="radiogroup" aria-label={label} style={styles.options}>
+      {children}
+    </View>
+  );
+}
+
+function Option({ words, chosen, onPress }: { words: string; chosen: boolean; onPress: () => void }) {
+  return (
+    <Pressable role="radio" aria-checked={chosen} onPress={onPress} style={({ pressed }) => [styles.option, chosen && styles.optionOn, pressed && { opacity: 0.7 }]}>
+      <T tone="label" style={{ color: chosen ? color.ink : "#FFFFFF" }}>
+        {words}
+      </T>
+    </Pressable>
+  );
+}
+
+/** A setting of the player. Marker yellow says it is on. */
+function Choice({ icon, words, label, on, open, onPress }: { icon: IconName; words: string; label: string; on?: boolean; open?: boolean; onPress: () => void }) {
+  return (
+    <Press role="button" aria-label={label} aria-expanded={open} onPress={() => (feel.tick(), onPress())} outer={styles.grow} style={[styles.choice, open && { backgroundColor: color.track }, on && { borderColor: color.marker }]}>
       <Icon name={icon} size={20} color={on ? color.marker : "#FFFFFF"} />
       <T numberOfLines={1} style={[styles.choiceWords, on && { color: color.marker }]}>
         {words}
@@ -105,7 +172,9 @@ function Choice({ icon, words, label, on, onPress }: { icon: IconName; words: st
   );
 }
 
-function Scrubber({ position, duration }: { position: number; duration: number }) {
+function Scrubber() {
+  const position = usePlayer((now) => now.position);
+  const duration = usePlayer((now) => now.duration);
   const [width, setWidth] = useState(0);
   const [held, setHeld] = useState<number | null>(null);
   const shown = held ?? position;
@@ -189,7 +258,11 @@ const styles = StyleSheet.create({
   controls: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   icon: { width: 52, height: 56, alignItems: "center", justifyContent: "center" },
   play: { width: 80, height: 80, borderRadius: 40, alignItems: "center", justifyContent: "center", backgroundColor: color.marker },
+  settings: { gap: 12 },
   row: { flexDirection: "row", gap: 10 },
+  options: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  option: { minHeight: touch, flexBasis: "30%", flexGrow: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, borderRadius: radius, borderWidth: 1, borderColor: "#3A4270" },
+  optionOn: { backgroundColor: color.marker, borderColor: color.marker },
   grow: { flex: 1 },
   choice: { minHeight: 64, gap: 4, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#3A4270", borderRadius: radius },
   choiceWords: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, color: "#FFFFFF" },

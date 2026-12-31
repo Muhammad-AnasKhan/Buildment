@@ -1,6 +1,6 @@
 import { Tabs } from "expo-router";
 import { useEffect, useRef } from "react";
-import { Animated } from "react-native";
+import { Animated, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "@/components/icon";
 import { useStill } from "@/components/motion";
@@ -33,7 +33,12 @@ export default function TabsLayout() {
         tabBarActiveTintColor: color.cobalt,
         tabBarInactiveTintColor: color.muted,
         tabBarStyle: { backgroundColor: color.card, borderTopColor: color.line, height: 62 + bottom, paddingTop: 4 },
-        tabBarLabelStyle: { fontFamily: font.medium, fontSize: 12, lineHeight: 18 },
+        // Five names share one line, so they only grow as far as they fit.
+        tabBarLabel: ({ color: tint, children }) => (
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.25} style={[styles.label, { color: tint }]}>
+            {children}
+          </Text>
+        ),
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Learn", tabBarIcon: icon("book", "book-outline") }} />
@@ -44,3 +49,5 @@ export default function TabsLayout() {
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({ label: { fontFamily: font.medium, fontSize: 12, lineHeight: 18 } });

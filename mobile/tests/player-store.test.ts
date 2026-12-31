@@ -181,10 +181,32 @@ describe("controls", () => {
   });
 
   it("remembers the speed for next time", async () => {
-    s.player.changeSpeed();
+    s.player.setSpeed(1.25);
     const again = createPlayerStore({ sound: s.sound, storage: s.storage });
     await again.restoreSpeed();
     expect(again.get().speed).toBe(1.25);
+  });
+});
+
+describe("the way back", () => {
+  it("goes to the start of a chapter that is well under way, and to the chapter before from its first seconds", async () => {
+    await s.player.open("u1", book, "b");
+    s.report({ currentTime: 0 });
+    s.report({ currentTime: 80 });
+    s.player.previous();
+    expect(s.sound.seekTo).toHaveBeenLastCalledWith(0);
+    expect(s.player.get()).toMatchObject({ index: 1, position: 0 });
+    s.report({ currentTime: 2 });
+    s.player.previous();
+    expect(s.player.get().index).toBe(0);
+  });
+
+  it("starts the first chapter again, which has none before it", async () => {
+    await s.player.open("u1", book);
+    s.report({ currentTime: 0 });
+    s.report({ currentTime: 3 });
+    s.player.previous();
+    expect(s.player.get()).toMatchObject({ index: 0, position: 0 });
   });
 });
 
@@ -221,7 +243,7 @@ describe("the sleep timer", () => {
   it("pauses when the time is up and keeps the place", async () => {
     await s.player.open("u1", book);
     s.report({ currentTime: 0 });
-    s.player.changeSleep();
+    s.player.setSleep(15);
     s.pass(14 * 60);
     s.report({ currentTime: 100 });
     expect(s.sound.pause).not.toHaveBeenCalled();
@@ -235,7 +257,7 @@ describe("the sleep timer", () => {
   it("can stop at the end of the chapter instead of starting the next", async () => {
     await s.player.open("u1", book);
     s.report({ currentTime: 0 });
-    for (let press = 0; press < 4; press++) s.player.changeSleep();
+    s.player.setSleep("chapter");
     expect(s.player.get().sleep).toEqual({ choice: "chapter", until: null });
     s.report({ currentTime: 300, playing: false, didJustFinish: true });
     expect(s.sound.load).toHaveBeenCalledTimes(1);
@@ -246,7 +268,7 @@ describe("the sleep timer", () => {
   it.each(["the play button", "another chapter", "the lock screen"])("does not stop sound started again after the time ran out, from %s", async (from) => {
     await s.player.open("u1", book);
     s.report({ currentTime: 0 });
-    s.player.changeSleep();
+    s.player.setSleep(15);
     s.player.toggle();
     s.report({ currentTime: 0, playing: false });
     s.pass(20 * 60);
@@ -262,7 +284,7 @@ describe("the sleep timer", () => {
   it("still stops when the time runs out while the sound is loading", async () => {
     await s.player.open("u1", book);
     s.report({ currentTime: 0 });
-    s.player.changeSleep();
+    s.player.setSleep(15);
     s.pass(5);
     s.report({ currentTime: 5 });
     s.report({ currentTime: 5, playing: false, isBuffering: true });
@@ -273,11 +295,15 @@ describe("the sleep timer", () => {
     expect(s.player.get()).toMatchObject({ playing: false, sleep: null });
   });
 
-  it("turns off after the last choice, and when the player closes", async () => {
+  it("starts counting again when another time is chosen, and turns off when asked or when the player closes", async () => {
     await s.player.open("u1", book);
-    for (let press = 0; press < 5; press++) s.player.changeSleep();
+    s.player.setSleep(15);
+    s.pass(10 * 60);
+    s.player.setSleep(30);
+    expect(s.player.get().sleep).toEqual({ choice: 30, until: 1_000_000 + 40 * 60_000 });
+    s.player.setSleep(null);
     expect(s.player.get().sleep).toBeNull();
-    s.player.changeSleep();
+    s.player.setSleep(15);
     s.player.close();
     expect(s.player.get().sleep).toBeNull();
   });
@@ -297,8 +323,7 @@ describe("what was heard last", () => {
   it("is the next chapter once one ends, and nothing after the last", async () => {
     await s.player.open("u1", book, "b");
     s.report({ currentTime: 0 });
-    s.player.changeSleep();
-    while (s.player.get().sleep?.choice !== "chapter") s.player.changeSleep();
+    s.player.setSleep("chapter");
     s.report({ currentTime: 300, playing: false, didJustFinish: true });
     expect(last()).toMatchObject({ title: "Title c", position: 0 });
     s.player.jump(2);

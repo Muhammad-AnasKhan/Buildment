@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SyllabusModule } from "../src/lib/api-types";
-import { clock, listenLength, nextSpeed, readListenState, resumeAt, resumeTarget, savePosition, tracksFor, type Track } from "../src/lib/listening";
+import { clock, listenLength, readListenState, resumeAt, resumeTarget, savePosition, tracksFor, type Track } from "../src/lib/listening";
 
 const chapter = (slug: string, locked = false) => ({ id: slug, slug, title: `Title ${slug}`, status: "NOT_STARTED" as const, locked });
 const modules: SyllabusModule[] = [
@@ -74,6 +74,5 @@ describe("player labels", () => {
   it("shows time, length and speed", () => {
     expect([clock(65), clock(3729), clock(NaN)]).toEqual(["1:05", "1:02:09", "0:00"]);
     expect([listenLength(0.2), listenLength(60), listenLength(200)]).toEqual(["1 min", "1 h", "3 h 20 min"]);
-    expect([nextSpeed(1), nextSpeed(2)]).toEqual([1.25, 0.75]);
   });
 });

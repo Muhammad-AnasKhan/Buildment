@@ -36,7 +36,7 @@ export function Week({ days, streak, seconds }: { days: readonly { day: string; 
 
 const styles = StyleSheet.create({
   box: { gap: 12 },
-  words: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 },
+  words: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 12 },
   days: { flexDirection: "row", marginHorizontal: -6 },
   day: { flex: 1, alignItems: "center", gap: 4 },
   rest: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: color.wire, backgroundColor: color.paper },

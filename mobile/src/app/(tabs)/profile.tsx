@@ -1,5 +1,4 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import Constants from "expo-constants";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
@@ -9,7 +8,7 @@ import { Icon } from "@/components/icon";
 import { Screen } from "@/components/screen";
 import { color, font, gutter, radius, touch } from "@/components/theme";
 import { Notice, Row, Rows, Section, T } from "@/components/ui";
-import { WEB_URL } from "@/lib/config";
+import { VERSION, WEB_URL } from "@/lib/config";
 import { hourLabel, readReminder, REMINDER_HOURS, REMINDER_OFF, type Reminder } from "@/lib/reminder";
 import { useDownloads } from "@/state/downloads";
 import { feel } from "@/state/feel";
@@ -23,6 +22,7 @@ const open = (path: string) => void WebBrowser.openBrowserAsync(`${WEB_URL}${pat
 export default function ProfileScreen() {
   const now = useSession();
   const [leaving, setLeaving] = useState(false);
+  const [asking, setAsking] = useState(false);
   const kept = Object.keys(useDownloads().courses).length;
   const { data, reload } = useLoad(api.dashboard, "you");
   if (now.status !== "signed-in") return null;
@@ -57,11 +57,13 @@ export default function ProfileScreen() {
         <Row title="Terms" end={go} onPress={() => open("/legal/terms")} />
         <Row
           role="button"
-          title={leaving ? "Signing out" : "Sign out"}
-          text={kept > 0 ? "Also deletes your downloads from this phone" : undefined}
+          title={leaving ? "Signing out" : asking ? "Sign out and delete your downloads?" : "Sign out"}
+          text={leaving || kept === 0 ? undefined : asking ? "Tap again to go ahead" : "Also deletes your downloads from this phone"}
           disabled={leaving}
           last
           onPress={() => {
+            // Downloads take long to get back, so one stray tap is not enough.
+            if (kept > 0 && !asking) return setAsking(true);
             setLeaving(true);
             // The next person on this phone should not get this learner's reminder.
             if (remindersWork) void AsyncStorage.removeItem(REMINDER_KEY).then(clearDailyReminder).catch(() => undefined);
@@ -70,7 +72,7 @@ export default function ProfileScreen() {
         />
       </Rows>
       <T tone="small" style={styles.version}>
-        Edorax {Constants.expoConfig?.version}
+        Edorax {VERSION}
       </T>
     </Screen>
   );

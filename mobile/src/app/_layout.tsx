@@ -16,6 +16,9 @@ import { session, useSession } from "@/state/session";
 void SplashScreen.preventAutoHideAsync();
 void session.restore();
 
+/** What shows when a screen breaks, instead of an empty app. */
+export { Broken as ErrorBoundary } from "@/components/broken";
+
 export default function RootLayout() {
   const [fontsLoaded, fontsFailed] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_700Bold, Unbounded_700Bold });
   const now = useSession();

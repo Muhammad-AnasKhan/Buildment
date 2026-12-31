@@ -103,7 +103,7 @@ export function DownloadBox({ overview, offline, above }: { overview: CourseOver
           <Link label="Stop" onPress={() => void downloads.stop(slug)} />
         </View>
         <ProgressBar percent={(bytes / total) * 100} label={`Download: ${amount}`} />
-        <T tone="small">Keep the app open until it is done.</T>
+        <T tone="small">Keep the app open. If it gets cut off, it carries on when you come back.</T>
       </>,
     );
   }

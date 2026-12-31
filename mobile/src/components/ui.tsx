@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
   empty: { alignItems: "center", justifyContent: "center", gap: 12, padding: 28, flexGrow: 1 },
   centered: { textAlign: "center" },
   sectionBox: { gap: 14 },
-  sectionHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 16 },
+  sectionHead: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", columnGap: 16, rowGap: 2 },
   shrink: { flexShrink: 1 },
   rows: { marginHorizontal: -gutter, backgroundColor: color.card, borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line },
   row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 64, paddingHorizontal: gutter, paddingVertical: 12 },
