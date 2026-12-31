@@ -29,9 +29,15 @@ In a browser, the live audio server does not answer requests from `localhost`. S
 ## Android test file
 
 The `Mobile app` workflow checks the app on every pull request that changes it, builds an Android file
-(`edorax-android-test` on the run's page, kept for 14 days) and opens it once on an emulator. The file is signed
+(`edorax-android-test` on the run's page, kept for 14 days) and opens it on an emulator. The file is signed
 with the public debug key, so it is for testers only: a store build needs its own key, and a phone with the test
-file must remove it before installing the store one.
+file must remove it before installing the store one. The You tab shows which build it is, such as `0.2.0 (1a2b3c4)`.
+
+The same run builds a second copy that talks to `e2e/server.mjs`, a small stand-in for Edorax with a made-up learner.
+`e2e/walk.mjs` signs in with it and goes through the app on the emulator: every tab, a lesson, a puzzle, downloads,
+sound with the screen off, no internet, the reminder and large text. Its report and pictures are in
+`edorax-android-screens`. When only the walk changed, start the workflow by hand with the number of an earlier run,
+and it uses that run's files instead of building again.
 
 ## Where things are
 
@@ -67,7 +73,8 @@ file must remove it before installing the store one.
   two do not share a position yet.
 - **A course can be kept on the phone.** One tap saves the audio first, then the lesson text. The rules are in
   `src/lib/downloads.ts`: a cut-off download keeps what arrived and carries on from there, one course downloads at a
-  time, and a recording only gets its name once all of it is there. The app has to stay open while it downloads.
+  time, and a recording only gets its name once all of it is there. The app has to stay open while it downloads. What was
+  cut off carries on by itself when the app opens or comes back; what the learner stopped waits for the learner.
 - **Saved lessons are text, and hold no answers.** The website's reader needs the internet, so `src/lib/lesson-text.ts`
   shows a saved lesson as a plain page without scripts. Quizzes, videos, diagrams and labs become a line saying they
   need the internet, and anything that could hold an answer is cut out before the file is written.
@@ -81,6 +88,10 @@ file must remove it before installing the store one.
   puzzles, the days of the week. The rules are in `src/lib/route.ts` and `src/lib/today.ts`, the drawing in `src/components/cable.tsx`.
 - **The phone answers a touch.** `src/state/feel.ts` has three small vibrations: a choice, a press and something
   finished. Movement follows the phone's "reduce motion" setting, through `useStill` in `src/components/motion.tsx`.
+- **A screen asks the player only for what it shows.** The player reports twice a second, and a list of 300 chapters must
+  not redraw each time. `usePlayer` in `src/state/player.ts` takes one thing at a time for that reason.
+- **A screen that breaks says so.** `src/components/broken.tsx` replaces it. "Try again" also throws away the saved
+  copies of pages, because one of those may be what broke it.
 - **The sleep timer lives in the player.** It stops after 15, 30 or 45 minutes, or at the end of the chapter, and is not
   remembered for the next time.
 - **The reminder is set on the phone.** No push service is involved.
