@@ -137,7 +137,8 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
           {user ? "Explore the catalog and find the next course for your learning goals." : "Read the first chapter of any course free, with no account."}
         </p>
         {courses.length > 0 ? (
-          <CatalogFilterForm key={JSON.stringify([params.category, filters])} category={params.category} filters={filters} topics={topics} levels={levels} clearHref={active && params.category ? `/catalog?category=${encodeURIComponent(params.category)}` : "/catalog"} />
+          // The words are left out of the key: a new form after every search would lose the cursor while typing.
+          <CatalogFilterForm key={JSON.stringify([params.category, { ...filters, query: null }])} category={params.category} filters={filters} topics={topics} levels={levels} clearHref={active && params.category ? `/catalog?category=${encodeURIComponent(params.category)}` : "/catalog"} />
         ) : null}
         {courses.length > 0 ? <CatalogCategoryTiles counts={counts} total={matching.length} active={active} query={kept} /> : null}
         {filtering ? (
