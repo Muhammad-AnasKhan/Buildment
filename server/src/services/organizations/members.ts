@@ -17,7 +17,7 @@ import { recordOrganizationEvent } from "./audit.js";
 import { dispatchNotification } from "../notifications/service.js";
 import { emailOrganizationInvites } from "../notifications/events.js";
 import { getOrganizationPolicy } from "./policies.js";
-import { endOrganizationAccess, hasOrganizationRemoval, lockOrganizationMemberships } from "./membership-state.js";
+import { clearPendingMembershipRequests, endOrganizationAccess, hasOrganizationRemoval, lockOrganizationMemberships } from "./membership-state.js";
 
 // Organisations people run themselves. The creator becomes an ADMIN; admins invite
 // teachers with single-use links. Membership never changes a person's platform role:
@@ -408,18 +408,7 @@ export async function removeMember(user: SessionUser, organizationId: string, us
       update: { removedById: user.id, removedAt: new Date() },
     });
     await endOrganizationAccess(tx, organizationId, userId);
-    // Stale invites and join requests must not bring a removed person back, possibly as admin.
-    const removedUser = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
-    if (removedUser?.email) {
-      await tx.organizationInvite.updateMany({
-        where: { organizationId, email: removedUser.email.toLowerCase(), acceptedAt: null, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-    }
-    await tx.organizationJoinRequest.updateMany({
-      where: { organizationId, userId, status: "PENDING" },
-      data: { status: "REJECTED", resolvedAt: new Date(), resolvedById: user.id },
-    });
+    await clearPendingMembershipRequests(tx, organizationId, userId, user.id);
     await tx.organizationMember.delete({ where: { id: member.id } });
     await tx.organizationAuditEvent.create({
       data: {

@@ -175,6 +175,12 @@ describe("the personal dashboard", () => {
       expect(await courses("?scope=personal")).toEqual([own.course.id]);
       // Certificates, progress and the leaderboard read the full list.
       expect(await courses("")).toEqual([own.course.id, training.course.id, external.course.id].sort());
+
+      // A private company course enrolled directly (outside any team) also stays off the personal dashboard.
+      expect((await api("sara", "post", "/enrollments", { courseId: training.course.id })).status).toBe(201);
+      const saraCourses = async (query: string) => ((await api("sara", "get", `/learner/dashboard${query}`)).body.data.courses as Array<{ courseId: string }>).map((course) => course.courseId);
+      expect(await saraCourses("?scope=personal")).not.toContain(training.course.id);
+      expect(await saraCourses("")).toContain(training.course.id);
     } finally {
       await prisma.enrollment.deleteMany({ where: { courseId: own.course.id } });
       await own.cleanup();

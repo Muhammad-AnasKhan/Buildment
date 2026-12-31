@@ -122,9 +122,15 @@ export default async function OrganizationClassPage({
       : []),
   ];
 
+  const learnerIds = new Set(detail.members.map((member) => member.userId));
   const teacher = orgDetail.classes.find((item) => item.id === detail.id)?.teacher;
   const lead = isAdmin && teacher
-    ? { current: teacher, choices: orgDetail.members.filter((member) => member.role !== "LEARNER").map((member) => ({ id: member.userId, name: member.name })) }
+    ? {
+        current: teacher,
+        choices: orgDetail.members
+          .filter((member) => member.role !== "LEARNER" && !learnerIds.has(member.userId))
+          .map((member) => ({ id: member.userId, name: member.name })),
+      }
     : undefined;
 
   // Compute class KPIs from live member/gradebook data

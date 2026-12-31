@@ -43,24 +43,24 @@ export function clearLeaderboardCardCache(): void {
 
 /**
  * Courses the learner takes through an organization they are a member of: funded by it, or its private courses
- * in one of their classes there. These live on the organization's own page. Someone who is only in a class
- * cannot open that page, so nothing is hidden from them.
+ * (whether joined through a class, an archived class, or directly). These live on the organization's own page.
+ * Someone who is only in a class cannot open that page, so nothing is hidden from them.
  */
 async function organizationCourseIds(userId: string): Promise<string[]> {
   const memberships = await prisma.organizationMember.findMany({ where: { userId }, select: { organizationId: true } });
   if (memberships.length === 0) return [];
   const organizationIds = memberships.map((row) => row.organizationId);
-  const [funded, assigned] = await Promise.all([
-    prisma.enrollment.findMany({ where: { userId, organizationId: { in: organizationIds } }, select: { courseId: true } }),
-    prisma.teachingClassCourse.findMany({
-      where: {
-        course: { visibility: "ORGANIZATION", organizationId: { in: organizationIds } },
-        class: { organizationId: { in: organizationIds }, archivedAt: null, members: { some: { userId } } },
-      },
-      select: { courseId: true },
-    }),
-  ]);
-  return [...new Set([...funded, ...assigned].map((row) => row.courseId))];
+  const rows = await prisma.enrollment.findMany({
+    where: {
+      userId,
+      OR: [
+        { organizationId: { in: organizationIds } },
+        { course: { visibility: "ORGANIZATION", organizationId: { in: organizationIds } } },
+      ],
+    },
+    select: { courseId: true },
+  });
+  return [...new Set(rows.map((row) => row.courseId))];
 }
 
 export async function loadMenteeDashboard(args: {

@@ -119,9 +119,31 @@ describe("removing someone", () => {
     expect((await read("leaver")).status).toBe(200);
   });
 
-  it("does the same when a platform admin removes them", async () => {
+  it("does the same when a platform admin removes them, and clears pending invites and join requests", async () => {
+    const staleInvite = await prisma.organizationInvite.create({
+      data: { organizationId: companyId, token: `stale-${company.tag}`, role: "ADMIN", email: people.leaver.email, expiresAt: new Date(Date.now() + 86_400_000) },
+    });
+    const staleRequest = await prisma.organizationJoinRequest.create({
+      data: { organizationId: companyId, userId: people.leaver.id, status: "PENDING" },
+    });
     expect((await request(app).delete(`/api/v1/admin/organizations/${companyId}/members/${people.leaver.id}`).set(as("platform"))).status).toBeLessThan(300);
     expect((await read("leaver")).status).toBe(403);
+    expect((await prisma.organizationInvite.findUniqueOrThrow({ where: { id: staleInvite.id } })).revokedAt).not.toBeNull();
+    expect((await prisma.organizationJoinRequest.findUniqueOrThrow({ where: { id: staleRequest.id } })).status).toBe("REJECTED");
+  });
+
+  it("cancels a pending checkout enrollment in a private course when removed", async () => {
+    await prisma.enrollment.upsert({
+      where: { courseId_userId: { courseId: company.course.id, userId: people.colleague.id } },
+      create: { courseId: company.course.id, userId: people.colleague.id, source: "SELF", lifecycle: "PAYMENT_REQUIRED", status: "ASSIGNED" },
+      update: { lifecycle: "PAYMENT_REQUIRED", status: "ASSIGNED", organizationId: null },
+    });
+    expect((await request(app).delete(`/api/v1/organizations/${companyId}/members/${people.colleague.id}`).set(as("admin"))).status).toBe(204);
+    const updated = await prisma.enrollment.findUniqueOrThrow({
+      where: { courseId_userId: { courseId: company.course.id, userId: people.colleague.id } },
+    });
+    expect(updated.lifecycle).toBe("CANCELLED");
+    expect((await enroll("colleague")).status).toBe(404);
   });
 
   it("keeps a course the person paid for themselves", async () => {
