@@ -121,4 +121,13 @@ the reminder, large text and signing out, on an Android emulator with made-up pa
 9. The small vibrations, and that scrolling and opening screens feel quick on an older phone.
 10. Everything on an iPhone: nothing has been tried there yet.
 
-Android may hold the daily reminder back for up to an hour, because the app does not ask for exact alarms.
+These passed on the emulator, which has no battery saver and only one version of Android (15). They still need a phone:
+
+11. The daily reminder arrives at the chosen hour. On the emulator it once did not come within 20 minutes, and the reason
+    is not known. The app does not ask for exact alarms, so Android is free to deliver it late.
+12. In airplane mode, a downloaded course opens, plays (also with the screen locked) and reads well.
+13. Switching the connection off halfway through a download. It carries on when the connection is back and the app is opened.
+14. Signing out gives the storage back.
+15. The sleep timer stops the audio while the screen is locked.
+16. Text at the phone's largest size.
+17. The keyboard on an older Android: fields stay in view, without a gap above the keyboard.
