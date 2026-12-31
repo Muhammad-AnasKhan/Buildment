@@ -1,9 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { strFromU8, unzipSync } from "fflate";
 import { createApp } from "../../src/app.js";
 import { prisma } from "../../src/db/prisma.js";
 import { createSession } from "../../src/services/auth/session.js";
+import { COLLECTORS } from "../../src/services/data-center/collect.js";
 import { processNextExport, sweepExports } from "../../src/services/data-center/exports.js";
 import { createCourseFixture } from "../helpers/fixtures.js";
 
@@ -41,6 +42,18 @@ describe("/api/v1/data-center", () => {
   });
 
   it("builds a ZIP that holds no secrets", async () => {
+    await prisma.aiCredential.create({
+      data: {
+        userId: fx.learner.id,
+        purpose: "INTERVIEW",
+        provider: "GEMINI",
+        model: "gemini-2.5-flash",
+        ciphertext: "enc-secret-value",
+        iv: "iv-value",
+        authTag: "tag-value",
+        lastFour: "8hsg",
+      },
+    });
     // Other suites do not queue exports, so this drains only ours.
     while (await processNextExport()) {
       // keep going
@@ -60,7 +73,33 @@ describe("/api/v1/data-center", () => {
     expect(Object.keys(entries).sort()).toEqual(["README.txt", "learning.json", "profile.json"]);
     const profile = strFromU8(entries["profile.json"]!);
     expect(profile).toContain(fx.learner.email);
-    expect(profile).not.toMatch(/passwordHash|totpSecret|sessionToken|ciphertext/);
+    expect(profile).toContain("8hsg");
+    expect(profile).toContain("INTERVIEW");
+    expect(profile).not.toMatch(/passwordHash|totpSecret|sessionToken|ciphertext|enc-secret-value/);
+  });
+
+  it("defers failed export retries until the next worker tick", async () => {
+    const req = await request(app).post("/api/v1/data-center/exports").set(learner()).send({ categories: ["profile"] });
+    expect(req.status).toBe(201);
+    const failedId = req.body.data.id as string;
+    const spy = vi.spyOn(COLLECTORS, "profile").mockRejectedValueOnce(new Error("transient db blip"));
+    try {
+      const skipped = new Set<string>();
+      expect(await processNextExport(new Date(), skipped)).toBe(true);
+      expect(skipped.has(failedId)).toBe(true);
+      // Same tick does not immediately re-claim and burn remaining retries.
+      expect(await processNextExport(new Date(), skipped)).toBe(false);
+      const afterFirstTick = await prisma.dataExportRequest.findUniqueOrThrow({ where: { id: failedId } });
+      expect(afterFirstTick.status).toBe("QUEUED");
+      expect(afterFirstTick.attempts).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
+    // Next tick succeeds cleanly.
+    expect(await processNextExport(new Date(), new Set<string>())).toBe(true);
+    const completed = await prisma.dataExportRequest.findUniqueOrThrow({ where: { id: failedId } });
+    expect(completed.status).toBe("READY");
+    expect(completed.attempts).toBe(2);
   });
 
   it("never serves another user's export", async () => {
@@ -94,6 +133,17 @@ describe("/api/v1/data-center", () => {
       data: { email: `admin-${fx.tag}@test.local`, role: "ADMIN", emailVerified: new Date() },
     });
     const adminAuth = { Authorization: `Bearer ${(await createSession(admin.id)).sessionToken}` };
+    const assigned = await prisma.assignedMockInterview.create({
+      data: {
+        token: `erase-test-${fx.tag}`,
+        createdById: fx.mentor.id,
+        learnerId: fx.learner.id,
+        learnerEmail: fx.learner.email,
+        title: "Assigned privacy check",
+        interviewerRole: "Hiring Manager",
+        mentorInstructions: "Verify erasure clears learner email.",
+      },
+    });
     try {
       const asked = await request(app).post("/api/v1/data-center/deletion").set(learner()).send({ confirmEmail: fx.learner.email });
       const resolve = () =>
@@ -108,10 +158,14 @@ describe("/api/v1/data-center", () => {
 
       const user = await prisma.user.findUniqueOrThrow({ where: { id: fx.learner.id } });
       expect(user).toMatchObject({ name: "Deleted user", passwordHash: null, email: `deleted-${user.id}@deleted.invalid` });
-      // The enrollment is retained; the sessions are not.
+      // The enrollment is retained; the sessions and assigned interview PII are not.
       expect(await prisma.enrollment.count({ where: { userId: fx.learner.id } })).toBe(1);
+      expect(await prisma.aiCredential.count({ where: { userId: fx.learner.id } })).toBe(0);
+      const updatedAssigned = await prisma.assignedMockInterview.findUniqueOrThrow({ where: { id: assigned.id } });
+      expect(updatedAssigned).toMatchObject({ learnerId: null, learnerEmail: null, isActive: false });
       expect((await request(app).get("/api/v1/data-center").set(learner())).status).toBe(401);
     } finally {
+      await prisma.assignedMockInterview.deleteMany({ where: { id: assigned.id } });
       await prisma.emailOutbox.deleteMany({ where: { toEmail: fx.learner.email } });
       await prisma.session.deleteMany({ where: { userId: admin.id } });
       await prisma.user.delete({ where: { id: admin.id } });

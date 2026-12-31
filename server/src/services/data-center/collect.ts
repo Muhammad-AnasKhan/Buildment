@@ -35,7 +35,7 @@ export const COLLECTORS: Record<DataExportCategory, Collector> = {
         publicSlug: true,
         profile: { select: { timezone: true, skills: true, headline: true, learningInPublic: true } },
         accounts: { select: { provider: true } },
-        aiCredential: { select: { provider: true, model: true, lastFour: true, createdAt: true } },
+        aiCredentials: { select: { purpose: true, provider: true, model: true, lastFour: true, createdAt: true } },
         notificationPreference: { select: { emailOptOut: true, inAppOptOut: true } },
         reviewDigestPreference: { select: { frequency: true, itemsPerEmail: true, sendHourLocal: true } },
         organizationMemberships: { select: { role: true, createdAt: true, organization: { select: { name: true } } } },

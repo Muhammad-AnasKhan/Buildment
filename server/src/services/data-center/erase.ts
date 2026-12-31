@@ -74,6 +74,12 @@ export async function eraseAccount(tx: Tx, userId: string): Promise<void> {
   await tx.aiInterviewSession.deleteMany(own);
   await tx.voiceSession.deleteMany(own);
   await tx.aiCredential.deleteMany(own);
+  await tx.assignedMockInterview.updateMany({
+    where: { OR: [{ learnerId: userId }, { learnerEmail: email }] },
+    data: { learnerId: null, learnerEmail: null, isActive: false },
+  });
+  await tx.gameAttempt.deleteMany(own);
+  await tx.gameWin.deleteMany(own);
   await tx.chapterProgress.updateMany({ where: { enrollmentId }, data: { learningLog: Prisma.DbNull } });
   await tx.studySession.deleteMany({ where: { enrollmentId } });
   await tx.dailyActivity.deleteMany({ where: { enrollmentId } });

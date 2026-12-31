@@ -17,8 +17,9 @@ export function startDataExportWorker(): () => void {
     running = true;
     try {
       await sweepExports();
-      while (await processNextExport()) {
-        // drain the queue
+      const failedThisTick = new Set<string>();
+      while (await processNextExport(new Date(), failedThisTick)) {
+        // drain the queue without tight-looping failed retries in the same tick
       }
     } catch (error) {
       logger.error({ err: error }, "[data-export] worker tick failed");

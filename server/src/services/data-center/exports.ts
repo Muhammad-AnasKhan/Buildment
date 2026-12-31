@@ -135,9 +135,10 @@ export async function sweepExports(now = new Date()): Promise<void> {
 }
 
 /** Builds the oldest waiting export. Returns false when there is nothing to do. */
-export async function processNextExport(now = new Date()): Promise<boolean> {
+export async function processNextExport(now = new Date(), skipIds?: Set<string>): Promise<boolean> {
   const next = await prisma.dataExportRequest.findFirst({
     where: {
+      ...(skipIds?.size ? { id: { notIn: [...skipIds] } } : {}),
       attempts: { lt: MAX_ATTEMPTS },
       OR: [{ status: "QUEUED" }, { status: "PROCESSING", startedAt: { lt: new Date(now.getTime() - STALE_MS) } }],
     },
@@ -169,6 +170,7 @@ export async function processNextExport(now = new Date()): Promise<boolean> {
   } catch (error) {
     logger.error({ err: error, exportId: next.id }, "[data-export] build failed");
     const final = attempt >= MAX_ATTEMPTS;
+    if (!final) skipIds?.add(next.id);
     await prisma.dataExportRequest.updateMany({
       where: { id: next.id, status: "PROCESSING" },
       data: final ? { status: "FAILED", activeKey: null, completedAt: new Date() } : { status: "QUEUED" },
