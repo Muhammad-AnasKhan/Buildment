@@ -1,21 +1,20 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { InterviewAudio } from "@/app/(learn)/(main)/interviews/audio";
-import { apiFetch } from "@/lib/api-client";
+import { ApiError, apiFetch } from "@/lib/api-client";
 
-vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn(), ApiError: class extends Error {} }));
+vi.mock("@/lib/api-client", () => ({
+  apiFetch: vi.fn(),
+  ApiError: class extends Error {
+    constructor(message: string, readonly status: number, readonly code?: string) {
+      super(message);
+    }
+  },
+}));
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
-});
-
-it("keeps the mic closed during the opening, sends PCM during the answer and releases audio", async () => {
-  vi.useFakeTimers();
+function stubAudioGlobals() {
   const stop = vi.fn();
   const close = vi.fn();
   const port = { onmessage: (_event: { data: ArrayBuffer }) => {} };
-  const capture = () => port.onmessage({ data: new Uint8Array([1, 2, 3, 4]).buffer });
   vi.stubGlobal("navigator", { mediaDevices: {
     getUserMedia: async () => ({ getTracks: () => [{ stop }] }),
   } });
@@ -27,6 +26,19 @@ it("keeps the mic closed during the opening, sends PCM during the answer and rel
     createMediaStreamSource() { return { connect: (node: unknown) => node }; }
   });
   vi.stubGlobal("AudioWorkletNode", class { port = port; connect = vi.fn(); });
+  return { stop, close, port };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+it("keeps the mic closed during the opening, sends PCM during the answer and releases audio", async () => {
+  vi.useFakeTimers();
+  const { stop, close, port } = stubAudioGlobals();
+  const capture = () => port.onmessage({ data: new Uint8Array([1, 2, 3, 4]).buffer });
   const audio = new InterviewAudio();
   await audio.prepare();
   const request = vi.mocked(apiFetch);
@@ -41,4 +53,45 @@ it("keeps the mic closed during the opening, sends PCM during the answer and rel
   audio.stop();
   expect(stop).toHaveBeenCalledOnce();
   expect(close).toHaveBeenCalledOnce();
+});
+
+it("retries transient 5xx responses during an active interview and stops immediately on 4xx or initial 502", async () => {
+  vi.useFakeTimers();
+  stubAudioGlobals();
+  const request = vi.mocked(apiFetch);
+  const frame = { audio: [], listening: true, attempt: { status: "ACTIVE" } };
+
+  const audio = new InterviewAudio();
+  await audio.prepare();
+  const reconnect = vi.fn();
+  request
+    .mockResolvedValueOnce(frame)
+    .mockRejectedValueOnce(new ApiError("Temporary error", 503, "UNAVAILABLE"))
+    .mockResolvedValueOnce({ ...frame, attempt: { status: "FINISHED" } });
+  const loop = audio.run("abc", vi.fn(), reconnect);
+  await vi.advanceTimersByTimeAsync(2000);
+  await loop;
+  expect(reconnect).toHaveBeenCalledOnce();
+  audio.stop();
+
+  const initialFail = new InterviewAudio();
+  await initialFail.prepare();
+  const initialReconnect = vi.fn();
+  request.mockRejectedValueOnce(new ApiError("Gemini unavailable", 502, "GEMINI_UNAVAILABLE"));
+  await expect(initialFail.run("abc", vi.fn(), initialReconnect)).rejects.toThrow("Gemini unavailable");
+  expect(initialReconnect).not.toHaveBeenCalled();
+  initialFail.stop();
+
+  const conflictFail = new InterviewAudio();
+  await conflictFail.prepare();
+  const conflictReconnect = vi.fn();
+  request
+    .mockResolvedValueOnce(frame)
+    .mockRejectedValueOnce(new ApiError("Interview ended.", 409, "CONFLICT"));
+  const conflictLoop = conflictFail.run("abc", vi.fn(), conflictReconnect);
+  const caught = conflictLoop.catch((err: unknown) => err);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect((await caught) as Error).toMatchObject({ message: "Interview ended.", status: 409 });
+  expect(conflictReconnect).not.toHaveBeenCalled();
+  conflictFail.stop();
 });

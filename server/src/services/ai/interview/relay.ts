@@ -4,11 +4,13 @@ import type { AiInterviewSession } from "../../../generated/prisma/index.js";
 import type { AudioPacket, VoiceFrame } from "../../../shared/api/interviews.js";
 import { AiInterviewTranscriptSchema, type AiInterviewTurn } from "../../../shared/blocks/ai-interview/schema.js";
 import { AppError, ConflictError } from "../../../utils/errors.js";
+import { logger } from "../../../utils/logger.js";
 import { ActivityClock, graceMs } from "./activity.js";
 import { attemptView, closeAttempt, deadline, ownedAttempt } from "./attempts.js";
 import { connectGemini, liveEvent } from "./gemini.js";
 
 const calls = new Map<string, Relay>();
+const closingCalls = new Map<string, Promise<void>>();
 const leaseMs = graceMs + 6000;
 
 class Relay {
@@ -29,14 +31,15 @@ class Relay {
   private reconnecting = false;
   private connected = false;
   private lastReconnect = 0;
+  private closing?: Promise<void>;
 
   constructor(readonly row: AiInterviewSession, private socket: WebSocket, readonly lease: string) {
     this.clock = new ActivityClock(deadline(row), row.configuredInactivitySeconds!, Date.now());
     this.turns = AiInterviewTranscriptSchema.parse(row.transcript);
     this.timer = setInterval(() => {
-      if (this.reconnecting && Date.now() - this.lastReconnect >= graceMs) return this.fail("Gemini connection ended");
+      if (this.reconnecting && Date.now() - this.lastReconnect >= graceMs) return void this.fail("Gemini connection ended");
       const reason = this.clock.reason(Date.now());
-      if (reason) this.fail(reason);
+      if (reason) void this.fail(reason);
     }, 250);
     this.timer.unref();
     this.attach(socket);
@@ -47,8 +50,9 @@ class Relay {
       try {
         const json = typeof event.data === "string" ? event.data : Buffer.from(event.data).toString("utf8");
         this.receive(liveEvent.parse(JSON.parse(json)));
-      } catch {
-        this.fail("Gemini response unavailable");
+      } catch (error) {
+        logger.warn({ err: error, sessionId: this.row.id }, "[interview-relay] malformed live event");
+        void this.fail("Gemini response unavailable");
       }
     };
     socket.onerror = socket.onclose = () => void this.reconnect();
@@ -72,8 +76,9 @@ class Relay {
       if (this.closed) return next.close();
       this.socket = next;
       this.attach(next);
-    } catch {
-      this.fail("Gemini connection ended");
+    } catch (error) {
+      logger.warn({ err: error, sessionId: this.row.id }, "[interview-relay] reconnect failed");
+      void this.fail("Gemini connection ended");
     }
   }
 
@@ -90,7 +95,10 @@ class Relay {
         data: { transcript, turnCount, lastUserSpeechAt },
       });
       if (!result.count) this.stop();
-    }).catch(() => this.fail("Interview could not be saved"));
+    }).catch((error) => {
+      logger.error({ err: error, sessionId: this.row.id }, "[interview-relay] failed to persist transcript");
+      void this.fail("Interview could not be saved");
+    });
   }
 
   private receive(event: ReturnType<typeof liveEvent.parse>) {
@@ -144,19 +152,30 @@ class Relay {
     this.socket.close();
   }
 
-  fail(reason: string) {
-    if (this.closed) return;
+  fail(reason: string): Promise<void> {
+    if (this.closing) return this.closing;
+    if (this.closed) return Promise.resolve();
     this.stop();
-    void this.pending.then(() => closeAttempt(this.row, reason, true)).catch(() => {
-      // An expired lease is also recovered by the database sweep.
-    });
+    const task = this.pending
+      .then(() => closeAttempt(this.row, reason, true))
+      .then(() => undefined)
+      .catch((error) => {
+        // An expired lease is also recovered by the database sweep.
+        logger.error({ err: error, sessionId: this.row.id, reason }, "[interview-relay] failed to close attempt");
+      })
+      .finally(() => {
+        if (closingCalls.get(this.row.id) === task) closingCalls.delete(this.row.id);
+      });
+    this.closing = task;
+    closingCalls.set(this.row.id, task);
+    return task;
   }
 
   async exchange(row: AiInterviewSession, packet: AudioPacket): Promise<VoiceFrame> {
     const now = Date.now();
     const reason = this.clock.reason(now);
     if (reason) {
-      this.fail(reason);
+      await this.fail(reason);
       throw new ConflictError("Interview ended.");
     }
     if (this.connection !== packet.connection) {
@@ -196,7 +215,13 @@ class Relay {
   }
 }
 
+export async function waitClosingVoice(id: string) {
+  const closing = closingCalls.get(id);
+  if (closing) await closing;
+}
+
 export async function exchangeAudio(userId: string, id: string, packet: AudioPacket): Promise<VoiceFrame> {
+  await waitClosingVoice(id);
   const row = await ownedAttempt(userId, id);
   let call = calls.get(id);
   if (row.status !== "ACTIVE") {
@@ -230,6 +255,7 @@ export async function exchangeAudio(userId: string, id: string, packet: AudioPac
 export async function flushVoice(userId: string, id: string) {
   const call = calls.get(id);
   if (call?.row.userId === userId) await call.pending;
+  await waitClosingVoice(id);
 }
 
 export function stopVoice(id: string) {

@@ -43,10 +43,12 @@ it("uses only the owner key, saves provider turns, resumes one socket and closes
       post("/" + attemptId + "/audio").send({ connection, sequence, pcm: "AAAAAA==" });
     const opened = await packet(id).expect(200);
     expect(JSON.stringify(opened.body)).not.toMatch(/test-ephemeral|test-only-secret/);
-    const [, options] = fetchMock.mock.calls.at(-1)!;
+    const [fetchUrl, options] = fetchMock.mock.calls.at(-1)!;
+    expect(fetchUrl).toBe("https://generativelanguage.googleapis.com/v1alpha/auth_tokens");
     expect(new Headers(options.headers).get("x-goog-api-key")).toBe(key);
     expect(options.body).toContain(track.questionGuidance);
     const socket = FakeSocket.instances[0];
+    expect(socket.url).toContain("v1alpha");
     expect(socket.url).not.toContain(key);
     socket.onopen?.();
     socket.emit({ setupComplete: {} });
@@ -114,6 +116,16 @@ it("uses only the owner key, saves provider turns, resumes one socket and closes
     const failed = await packet(rejected).expect(502);
     expect(JSON.stringify(failed.body)).not.toContain(key);
     expect((await prisma.aiInterviewSession.findUniqueOrThrow({ where: { id: rejected } })).status).toBe("ABANDONED");
+
+    const raced = await start();
+    const racedConn = randomUUID();
+    await packet(raced, racedConn, 0).expect(200);
+    const racedSocket = FakeSocket.instances.at(-1)!;
+    racedSocket.emit({ error: { message: "upstream boom" } });
+    // Immediate GET after async fail() waits for closeAttempt instead of returning stale ACTIVE.
+    const immediate = await api.get(path + "/" + raced).auth(fx.learnerToken, { type: "bearer" }).expect(200);
+    expect(immediate.body.data.status).toBe("ABANDONED");
+    expect(immediate.body.data.reason).toBe("Gemini could not continue");
   } finally {
     ids.forEach(stopVoice);
     vi.restoreAllMocks();

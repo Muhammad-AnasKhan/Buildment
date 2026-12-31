@@ -65,9 +65,9 @@ export class InterviewAudio {
         if (frame.attempt.status !== "ACTIVE") return;
       } catch (error) {
         if (signal.aborted) return;
-        if (error instanceof ApiError && error.status < 500) throw error;
+        if (error instanceof ApiError && (error.status < 500 || sequence === 0)) throw error;
         offlineSince ||= start;
-        if (Date.now() - offlineSince > 10000 || error instanceof ApiError) throw error;
+        if (Date.now() - offlineSince > 10000) throw error;
         reconnect();
       }
       await new Promise((resolve) => setTimeout(resolve, Math.max(80, (offlineSince ? 900 : 400) - (Date.now() - start))));

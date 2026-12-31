@@ -36,8 +36,15 @@ export function InterviewKey() {
     }
   }
 
-  return <section className="space-y-3 rounded-xl border bg-card p-5">
-    <h2 className="text-lg font-semibold">Gemini for interview tracks</h2>
+  return <section id="interview-gemini-key" className="scroll-mt-24 space-y-3 rounded-xl border bg-card p-5">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="text-lg font-semibold">Gemini for interview tracks</h2>
+      {status?.hasKey && (
+        <span className="inline-flex items-center rounded-md border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground">
+          Saved · ends in {status.lastFour}
+        </span>
+      )}
+    </div>
     <p className="text-sm text-muted-foreground">This key is separate from your course AI key. Voice calls use your Gemini quota and may incur charges.</p>
     {status && !status.configured && <p>Credential storage is disabled on this server.</p>}
     {status?.configured && <form className="space-y-3" onSubmit={(event) => {
@@ -47,8 +54,19 @@ export function InterviewKey() {
       form.reset();
       void change("PUT", key);
     }}>
-      <label htmlFor="interview-key">{status.hasKey ? "Replace key ending in " + status.lastFour : "Gemini API key"}</label>
-      <Input id="interview-key" name="apiKey" type="password" autoComplete="off" minLength={20} maxLength={300} required />
+      <label htmlFor="interview-key" className="block text-sm font-medium">
+        {status.hasKey ? "Replace saved Gemini API key" : "Gemini API key"}
+      </label>
+      <Input
+        id="interview-key"
+        name="apiKey"
+        type="password"
+        autoComplete="off"
+        placeholder={status.hasKey && status.lastFour ? `••••••••••••${status.lastFour}` : "AIza..."}
+        minLength={20}
+        maxLength={300}
+        required
+      />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy}>Validate and save</Button>
         {status.hasKey && <>

@@ -3,6 +3,7 @@ import { env } from "../../../config/env.js";
 import { prisma } from "../../../db/prisma.js";
 import type { AiInterviewSession } from "../../../generated/prisma/index.js";
 import { AppError } from "../../../utils/errors.js";
+import { logger } from "../../../utils/logger.js";
 import { loadInterviewKey } from "../credentials.js";
 import { liveSocketBase } from "../voice/live.js";
 import { deadline } from "./attempts.js";
@@ -44,7 +45,7 @@ export async function connectGemini(row: AiInterviewSession, handle?: string) {
   ].join("\n");
   // Mint a single constrained token without using the general voice service's platform fallback.
   try {
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens", {
+    const response = await fetch("https://generativelanguage.googleapis.com/v1alpha/auth_tokens", {
       method: "POST", signal: AbortSignal.timeout(10000),
       headers: { "content-type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
@@ -63,13 +64,17 @@ export async function connectGemini(row: AiInterviewSession, handle?: string) {
         },
       }),
     });
-    if (!response.ok) throw new Error();
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`Gemini auth_tokens HTTP ${response.status}: ${detail.slice(0, 300)}`);
+    }
     const { name } = z.object({ name: z.string().min(1) }).parse(await response.json());
-    const socket = new WebSocket(liveSocketBase("v1beta") + "?access_token=" + encodeURIComponent(name));
+    const socket = new WebSocket(liveSocketBase("v1alpha") + "?access_token=" + encodeURIComponent(name));
     socket.binaryType = "arraybuffer";
     socket.onopen = () => socket.send(JSON.stringify({ setup: { model } }));
     return socket;
-  } catch {
+  } catch (error) {
+    logger.error({ err: error, sessionId: row.id, model }, "[interview-gemini] live connection failed");
     throw new AppError("Gemini Live could not start. Check your key, model access and quota.", 502, "GEMINI_UNAVAILABLE");
   }
 }

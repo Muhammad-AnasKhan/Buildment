@@ -104,7 +104,7 @@ export function VoiceRoom({ track, resumed, leave }: {
     </div>
     {!running && !ended && <p className="text-sm text-muted-foreground">
       Allow microphone access to speak. Your audio goes to Gemini and your transcript is saved.
-      {" "}<Link className="underline" href="/settings/profile#ai-interviews">Manage your Gemini interview key</Link>
+      {" "}<Link className="underline" href="/settings/profile#interview-gemini-key">Manage your Gemini interview key</Link>
     </p>}
     <p role="status">{ended ? attempt.reason : label}</p>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

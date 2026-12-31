@@ -12,7 +12,7 @@ import { activeAttempt, attemptView, endAttempt, ownedAttempt, startAttempt } fr
 import { deleteAiCredential, getAiCredentialStatus, saveAiCredential, testAiCredential } from "../../services/ai/credentials.js";
 import { aiCredentialSaveBody } from "../../validations/ai.js";
 
-import { exchangeAudio, flushVoice, stopLearnerVoice, stopVoice } from "../../services/ai/interview/relay.js";
+import { exchangeAudio, flushVoice, stopLearnerVoice, stopVoice, waitClosingVoice } from "../../services/ai/interview/relay.js";
 
 const router = Router();
 router.use(authenticate, requireVerified);
@@ -32,7 +32,9 @@ router.get("/attempts/active", async (req, res) => {
   ok(res, { attempt: row ? attemptView(row) : null });
 });
 router.get("/attempts/:id", validateParams(attemptParams), async (req, res) => {
-  ok(res, attemptView(await ownedAttempt(req.user!.id, String(req.params.id))));
+  const id = String(req.params.id);
+  await waitClosingVoice(id);
+  ok(res, attemptView(await ownedAttempt(req.user!.id, id)));
 });
 for (const action of ["submit", "cancel"] as const) {
   router.post("/attempts/:id/" + action, validateParams(attemptParams), async (req, res) => {
