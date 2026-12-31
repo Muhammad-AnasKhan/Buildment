@@ -67,6 +67,10 @@ export const NOTIFICATION_TYPES = [
   "admin.granted",
   "organization.course_request",
   "organization.course_approved",
+  "data.export_ready",
+  "data.export_failed",
+  "account.deletion_requested",
+  "account.deleted",
   "approval.requested",
   "approval.decided",
 ] as const;

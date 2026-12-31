@@ -10,6 +10,7 @@ import { ProfileSettingsTabs } from "@/components/auth/profile-settings-tabs";
 import { NotificationPreferencesForm } from "@/components/notifications/notification-preferences-form";
 import { MfaSettingsCard } from "@/components/admin/admin-mfa-card";
 import { AiKeySettings } from "@/components/learner/ai-key-settings";
+import { DataCenterLink } from "@/components/data-center/data-center-link";
 import { SessionsSection } from "@/components/auth/sessions-section";
 
 export default async function InstructorProfilePage() {
@@ -75,6 +76,7 @@ export default async function InstructorProfilePage() {
               <div className="space-y-4">
                 <MfaSettingsCard mode="account" enabled={mfa.enabled} recoveryCodesRemaining={mfa.recoveryCodesRemaining} />
                 <PasswordForm />
+                <DataCenterLink />
                 <SessionsSection mfaEnabled={mfa.enabled} />
               </div>
             ),

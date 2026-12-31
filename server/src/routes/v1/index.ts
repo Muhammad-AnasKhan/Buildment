@@ -31,6 +31,7 @@ import teachInterviewRoutes from "./teach-interviews.js";
 import organizationRoutes from "./organizations.js";
 import interviewRoutes from "./interviews.js";
 import voiceRoutes from "./voice.js";
+import dataCenterRoutes from "./data-center.js";
 import scimRoutes from "./scim.js";
 import { enforceDesktopMinVersion } from "../../middlewares/desktop-version.js";
 
@@ -74,6 +75,7 @@ router.use("/classes", classRoutes);
 router.use("/organizations", organizationRoutes);
 router.use("/interviews", interviewRoutes);
 router.use("/voice", voiceRoutes);
+router.use("/data-center", dataCenterRoutes);
 router.use("/scim/v2", scimRoutes);
 
 export default router;
