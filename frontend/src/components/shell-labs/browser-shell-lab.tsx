@@ -11,13 +11,14 @@ import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api-client";
 import { BrowserLabRuntime, BrowserLabUnsupportedError, type BrowserLabStage } from "@/lib/browser-lab/runtime";
 import type { BrowserLab, BrowserLabStep, BrowserLabStepResult } from "@/lib/browser-lab/types";
-import { hostedLabRuntime } from "@/lib/hosted-lab/runtime";
+import { hostedLabRuntime, type HostedLabProgress } from "@/lib/hosted-lab/runtime";
 import { firePartyPopper } from "@/lib/party-popper";
 import { isSoundEnabled, playFeedback, setSoundEnabled } from "@/lib/sound-feedback";
 import { cn } from "@/lib/utils";
 import { LabMachinesFull, labMachinesFull } from "./lab-machines-full";
 import { machineNotes } from "./machine-note";
 import { Rich } from "./rich";
+import { StartProgress } from "./start-progress";
 
 // A shell lab that runs in the browser: the steps on the left, a real Linux terminal on the right.
 // The machine lives in this tab only. Passed steps are saved on the account, like in the desktop app.
@@ -52,6 +53,27 @@ const HOSTED_ENDED = "Your lab machines are no longer running. Press Try again t
  */
 const HOSTED_IDLE_MS = 10 * 60_000;
 
+/** Meshly's site: the hosted lab machines are capacity shared on Meshly (Community Cloud). */
+const MESHLY_URL = "https://meshlycloud.com";
+
+/** A small line under a hosted lab's start stages: where the lab machines come from. */
+function RunsOnMeshly() {
+  return (
+    <p className="text-sm text-white/50">
+      Lab machines by{" "}
+      <a
+        href={MESHLY_URL}
+        target="_blank"
+        rel="noopener"
+        className="inline-flex min-h-11 items-center font-bold text-white/80 underline underline-offset-4 outline-none hover:text-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
+        Meshly
+        <span className="sr-only"> (opens in a new tab)</span>
+      </a>
+    </p>
+  );
+}
+
 /** What the page needs from a runtime: the browser's own (BrowserLabRuntime) or a hosted one. */
 interface LabPty {
   output: ReadableStream<Uint8Array | string>;
@@ -61,7 +83,8 @@ interface LabPty {
 }
 interface LabRuntime {
   readonly running: boolean;
-  start(onStage: (stage: BrowserLabStage) => void): Promise<void>;
+  /** A hosted runtime also passes on the lab server's progress reports; the browser's own does not. */
+  start(onStage: (stage: BrowserLabStage) => void, onProgress?: (progress: HostedLabProgress) => void): Promise<void>;
   openTerminal(cols: number, rows: number): Promise<LabPty>;
   check(steps: BrowserLabStep[], options?: { mistakes?: boolean }): Promise<BrowserLabStepResult[]>;
   stop(): Promise<void>;
@@ -215,6 +238,8 @@ export function BrowserShellLab({ lab, initialDone, hosted = false, downloads = 
   const [error, setError] = useState("");
   /** The last start failed because no lab machine had room. */
   const [full, setFull] = useState(false);
+  /** The lab server's last progress report during this start (hosted labs only). */
+  const [report, setReport] = useState<HostedLabProgress | null>(null);
   const [done, setDone] = useState<string[]>(initialDone);
   const [active, setActive] = useState(() => Math.max(0, lab.steps.findIndex((step) => !initialDone.includes(step.id))));
   const [results, setResults] = useState<Record<string, BrowserLabStepResult>>({});
@@ -279,8 +304,9 @@ export function BrowserShellLab({ lab, initialDone, hosted = false, downloads = 
   const start = useCallback(async () => {
     setError("");
     setFull(false);
+    setReport(null);
     try {
-      await runtime.start(setPhase);
+      await runtime.start(setPhase, setReport);
       setSession((value) => value + 1);
       setPassedAtStart(doneRef.current.length);
       playFeedback("notification");
@@ -303,6 +329,7 @@ export function BrowserShellLab({ lab, initialDone, hosted = false, downloads = 
   const restart = useCallback(async () => {
     setResults({});
     setAsked({});
+    setReport(null); // the last start's report says 100: the new start's bar starts low again
     setPhase("boot");
     await runtime.stop();
     if (!mounted.current) return;
@@ -691,20 +718,24 @@ export function BrowserShellLab({ lab, initialDone, hosted = false, downloads = 
                     <p className="max-w-md text-sm text-white/60">{error}</p>
                   </>
                 ) : busy ? (
-                  <ol className="w-full max-w-xs space-y-3 text-left" role="status" aria-label="Starting the lab">
-                    {stages.map((item, index) => (
-                      <li key={item.id} className={cn("flex items-center gap-3 text-base", index > stageIndex && "text-white/40")}>
-                        {index < stageIndex ? (
-                          <Check className="size-5 shrink-0 text-emerald-400" aria-hidden />
-                        ) : index === stageIndex ? (
-                          <LoaderCircle className="size-5 shrink-0 animate-spin text-brand-yellow" aria-hidden />
-                        ) : (
-                          <Circle className="size-5 shrink-0" aria-hidden />
-                        )}
-                        <span className={cn(index === stageIndex && "font-bold")}>{item.label}</span>
-                      </li>
-                    ))}
-                  </ol>
+                  <>
+                    <ol className="w-full max-w-xs space-y-3 text-left" role="status" aria-label="Starting the lab">
+                      {stages.map((item, index) => (
+                        <li key={item.id} className={cn("flex items-center gap-3 text-base", index > stageIndex && "text-white/40")}>
+                          {index < stageIndex ? (
+                            <Check className="size-5 shrink-0 text-emerald-400" aria-hidden />
+                          ) : index === stageIndex ? (
+                            <LoaderCircle className="size-5 shrink-0 animate-spin text-brand-yellow" aria-hidden />
+                          ) : (
+                            <Circle className="size-5 shrink-0" aria-hidden />
+                          )}
+                          <span className={cn(index === stageIndex && "font-bold")}>{item.label}</span>
+                        </li>
+                      ))}
+                    </ol>
+                    <StartProgress stage={Math.max(stageIndex, 0)} reported={report?.percent} detail={report?.detail} />
+                    {hosted && <RunsOnMeshly />}
+                  </>
                 ) : phase === "error" && full ? (
                   <LabMachinesFull
                     lab={lab}
