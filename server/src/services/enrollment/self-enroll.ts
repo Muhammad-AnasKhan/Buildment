@@ -1,6 +1,7 @@
 import { ENROLLMENT_ERROR_CODES, type SelfEnrollResult } from "../../shared/api/catalog.js";
 import { prisma } from "../../db/prisma.js";
 import { ConflictError, NotFoundError } from "../../utils/errors.js";
+import { trackEvent } from "../analytics/posthog.js";
 import { notifyMentorNewEnrollment } from "../notifications/events.js";
 import { dispatchNotification } from "../notifications/service.js";
 import { SelfEnrollmentError, createSelfEnrollment } from "./create-self-enrollment.js";
@@ -10,6 +11,7 @@ export async function selfEnroll(userId: string, courseId: string, couponCode?: 
   try {
     const result = await createSelfEnrollment(prisma, { userId, courseId, couponCode });
     if (result.created && !result.ownCourse) await dispatchNotification(() => notifyMentorNewEnrollment(result.enrollmentId));
+    if (result.created && !result.ownCourse) trackEvent(userId, "course_enrolled", { courseId, needsPayment: result.lifecycle === "PAYMENT_REQUIRED" });
     return result;
   } catch (error) {
     if (!(error instanceof SelfEnrollmentError)) throw error;

@@ -7,6 +7,7 @@ import type { SessionUser } from "../../types/auth.js";
 import { shouldBypassProgressGating } from "../auth/seed-access.js";
 import { requireBlockSubmissionAccess } from "../enrollment/api-learn-access.js";
 import { awardChapterCompletionXp } from "../gamification/xp.js";
+import { trackEvent } from "../analytics/posthog.js";
 import { lockEnrollmentVariant, recomputeEnrollmentRollup } from "./compute.js";
 import { ChapterLockedError, assertChapterUnlocked } from "./gate.js";
 import { milestoneReflectionBlocked } from "./reflection.js";
@@ -174,5 +175,8 @@ export async function markChapterComplete(chapterId: string, user: SessionUser):
   });
   markChapterProgressUpdated();
   // Finishing the last chapter of a module earns module kudos (once per module).
-  if (firstCompletion) queueMilestoneKudos(() => kudosForModuleOfChapter(enrollment.id, chapter.id));
+  if (firstCompletion) {
+    queueMilestoneKudos(() => kudosForModuleOfChapter(enrollment.id, chapter.id));
+    trackEvent(learnerUserId, "chapter_completed", { courseId: chapter.courseId, chapterId: chapter.id });
+  }
 }

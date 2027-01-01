@@ -8,6 +8,7 @@ import type { SessionUser } from "../../types/auth.js";
 import { ConflictError, NotFoundError } from "../../utils/errors.js";
 import type { SsoConnectionBody } from "../../validations/sso.js";
 import { decryptSecret, encryptSecret, parseEncryptionKey } from "../ai/credential-crypto.js";
+import { trackEvent } from "../analytics/posthog.js";
 import { recordOrganizationEvent } from "../organizations/audit.js";
 import { requireOrganizationAdmin } from "../organizations/members.js";
 import { homeRouteForRole } from "./access-rules.js";
@@ -168,6 +169,7 @@ export async function signInWithSso(connection: SsoConnection, profile: SsoProfi
     record = await prisma.user.create({
       data: { email: profile.email, name: profile.name, emailVerified: new Date(), role: "MENTEE", profile: { create: { timezone: "UTC", skills: [] } } },
     });
+    trackEvent(record.id, "user_signed_up", { method: "sso" });
   } else if (!record.emailVerified) {
     // Whoever set a password on an unconfirmed address may not own it.
     await prisma.session.deleteMany({ where: { userId: record.id } });

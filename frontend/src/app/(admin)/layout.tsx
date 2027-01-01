@@ -5,6 +5,7 @@ import { signOutAction } from "@/server/auth/actions";
 import { serverApiFetch } from "@/lib/api-server";
 import { AdminWorkspaceShell } from "@/components/admin/admin-workspace-shell";
 import { NotificationCenter } from "@/components/notifications/notification-center";
+import { AnalyticsUser } from "@/components/posthog-provider";
 import { AccountSetupPrompt } from "@/components/auth/account-setup-prompt";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -22,6 +23,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       organizations={myOrganizations?.organizations ?? []}
       signOutAction={signOutAction}
     >
+      <AnalyticsUser id={user.id} role={user.role} />
       <NotificationCenter />
       <AccountSetupPrompt user={user} />
       {children}

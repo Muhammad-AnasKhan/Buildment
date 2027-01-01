@@ -40,8 +40,10 @@ status: draft v1 — updated 2026-08-03 with editor/runner/auth research
   queue is still deferred (see [`10-deferred-v2.mdx`](10-deferred-v2.mdx)).
 - **Email:** Resend (invites, review notifications, nudges).
 - **File storage:** Cloudflare R2 through the S3 client (`server/src/services/storage/r2.ts`).
-- **Analytics/errors:** PostHog and Sentry in the frontend. The API logs with pino and has no
-  error tracking yet.
+- **Analytics/errors:** PostHog: page views from the frontend (`frontend/src/lib/analytics.ts`), and
+  sign-ups, enrollments, payments and completions from the API
+  (`server/src/services/analytics/posthog.ts`). Sentry in the frontend. The API logs with pino and has
+  no error tracking yet.
 - **AI review drafts:** OpenRouter Chat Completions API, called server-side with strict structured
   output after an explicit mentor action. The model is configurable with `OPENROUTER_REVIEW_MODEL`;
   generated feedback remains an editable suggestion and never performs grading writes.

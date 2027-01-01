@@ -53,6 +53,10 @@ const schema = z.object({
 
   AUTH_RESEND_KEY: optionalString,
 
+  /** PostHog project key (phc_...), the same one as the web app's. Product events are off without it. */
+  POSTHOG_KEY: optionalString,
+  POSTHOG_HOST: optionalString.transform((value) => (value ?? "https://us.i.posthog.com").replace(/\/$/, "")),
+
   /**
    * Edorax's own share of every paid sale, in whole percent. The seller (instructor, or the organization for
    * its own courses) gets the rest. 30 leaves the seller 70%, the same split courses had before this setting.

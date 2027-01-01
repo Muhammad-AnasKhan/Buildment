@@ -2,6 +2,7 @@ import { AUTH_ERROR_CODES, type SignupResult } from "../../shared/api/auth.js";
 import { isDisposable } from "@isdisposable/js";
 import { prisma } from "../../db/prisma.js";
 import { ConflictError, UnprocessableError } from "../../utils/errors.js";
+import { trackEvent } from "../analytics/posthog.js";
 import { hashPassword } from "./password.js";
 import {
   ensureUserEmailVerified,
@@ -28,6 +29,8 @@ export async function signup(input: { name: string; email: string; password: str
       profile: { create: { timezone: "UTC", skills: [] } },
     },
   });
+
+  trackEvent(user.id, "user_signed_up", { method: "email" });
 
   if (shouldAutoVerifyWithoutEmailDelivery()) {
     await ensureUserEmailVerified(user.id);

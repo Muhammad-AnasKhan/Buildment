@@ -1,4 +1,5 @@
 import { prisma } from "../../db/prisma.js";
+import { trackEvent } from "../analytics/posthog.js";
 import { redeemCouponUsage } from "../coupons/issue.js";
 import { commitOrganizationCredits } from "../organizations/credits.js";
 import { logger } from "../../utils/logger.js";
@@ -47,7 +48,7 @@ export async function fulfillPolarOrderPaid(input: PolarOrderPaidInput): Promise
     return { fulfilled: false, enrollmentId: enrollment.id };
   }
 
-  await prisma.$transaction(async (tx) => {
+  const paid = await prisma.$transaction(async (tx) => {
     const updated = await tx.enrollment.updateMany({
       where: { id: enrollment.id, lifecycle: "PAYMENT_REQUIRED" },
       data: {
@@ -56,7 +57,7 @@ export async function fulfillPolarOrderPaid(input: PolarOrderPaidInput): Promise
         startedAt: enrollment.startedAt ?? new Date(),
       },
     });
-    if (!updated.count) return;
+    if (!updated.count) return false;
 
     await tx.payment.update({
       where: { enrollmentId: enrollment.id },
@@ -71,7 +72,16 @@ export async function fulfillPolarOrderPaid(input: PolarOrderPaidInput): Promise
 
     await commitOrganizationCredits(tx, enrollment.id);
     await redeemCouponUsage(tx, enrollment.id);
+    return true;
   });
+  // Polar can report the same order twice at once; only the call that opened the course counts it.
+  if (paid && enrollment.userId) {
+    trackEvent(enrollment.userId, "course_purchased", {
+      courseId: enrollment.courseId,
+      amountCents: enrollment.payment.learnerAmountCents,
+      currency: enrollment.payment.currency,
+    });
+  }
 
   return { fulfilled: true, enrollmentId: enrollment.id };
 }
