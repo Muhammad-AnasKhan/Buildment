@@ -10,7 +10,7 @@ export function ReportView({ report }: { report: ReadyReport }) {
   const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" })
     .format(new Date(report.evaluatedAt));
   return (
-    <article className="space-y-8 [overflow-wrap:anywhere]">
+    <article className="space-y-8 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300 [overflow-wrap:anywhere]">
       <header className="space-y-3">
         <p className="text-sm font-medium text-muted-foreground">Interview report</p>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{report.track}</h1>
@@ -73,11 +73,11 @@ export function ReportView({ report }: { report: ReadyReport }) {
         <h2 className="text-xl font-semibold">Answer feedback</h2>
         {report.answers.map((item) => (
           <details key={item.answer} className="rounded-xl border bg-card">
-            <summary className="cursor-pointer rounded-xl p-4 focus-visible:outline-2">
+            <summary className="cursor-pointer rounded-xl p-4 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2">
               <span className="font-medium">Answer {item.answer} · {topics.get(item.topic)} · {item.score} / 100</span>
               {item.question && <span className="mt-2 block text-sm text-muted-foreground">{item.question}</span>}
             </summary>
-            <dl className="space-y-4 border-t p-4 leading-7">
+            <dl className="space-y-4 border-t p-4 leading-7 motion-safe:animate-in motion-safe:fade-in">
               <div><dt className="font-semibold">Your answer</dt><dd className="whitespace-pre-wrap">{item.response}</dd></div>
               <div><dt className="font-semibold">Feedback</dt><dd>{item.feedback}</dd></div>
               <div><dt className="font-semibold">Try next time</dt><dd>{item.improvement}</dd></div>

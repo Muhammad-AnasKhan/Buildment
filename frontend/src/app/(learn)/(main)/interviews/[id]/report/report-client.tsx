@@ -94,9 +94,10 @@ export function ReportClient({ id }: { id: string }) {
   return (
     <section className="space-y-3 rounded-xl border bg-card p-6">
       <h1 className="text-xl font-semibold">Interview report</h1>
-      <p role="status">{!view ? "Loading report…" : view.status === "PENDING"
+      <p role="status" aria-live="polite">{!view ? "Loading report…" : view.status === "PENDING"
         ? "Your answers are saved. Evaluation is queued." : "Evaluating your answers against the track rubric…"}</p>
       <div aria-hidden className="h-2 rounded-full bg-muted motion-safe:animate-pulse" />
+      <p className="text-sm text-muted-foreground">You can leave this page and return through interview history.</p>
     </section>
   );
 }

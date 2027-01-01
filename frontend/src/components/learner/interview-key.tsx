@@ -10,15 +10,16 @@ const path = "/api/v1/interviews/credential";
 
 export function InterviewKey() {
   const [status, setStatus] = useState<AiCredentialStatus>();
+  const [revision, retry] = useState(0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let active = true;
     apiFetch<AiCredentialStatus>(path, { cache: "no-store" })
       .then((data) => { if (active) setStatus(data); })
-      .catch(() => { if (active) setMessage("Could not load Gemini settings. Reload to retry."); });
+      .catch(() => { if (active) setMessage("Could not load Gemini settings. Check your connection."); });
     return () => { active = false; };
-  }, []);
+  }, [revision]);
 
   async function change(method: "PUT" | "DELETE" | "POST", apiKey?: string) {
     setBusy(true);
@@ -45,7 +46,7 @@ export function InterviewKey() {
         </span>
       )}
     </div>
-    <p className="text-sm text-muted-foreground">This key is separate from your course AI key. Voice calls use your Gemini quota and may incur charges.</p>
+    <p id="interview-key-help" className="text-sm leading-6 text-muted-foreground">This key is separate from your course AI key. Voice calls use your Gemini quota and may incur charges.</p>
     {status && !status.configured && <p>Credential storage is disabled on this server.</p>}
     {status?.configured && <form className="space-y-3" onSubmit={(event) => {
       event.preventDefault();
@@ -58,6 +59,8 @@ export function InterviewKey() {
         {status.hasKey ? "Replace saved Gemini API key" : "Gemini API key"}
       </label>
       <Input
+        aria-describedby="interview-key-help"
+        disabled={busy}
         id="interview-key"
         name="apiKey"
         type="password"
@@ -75,6 +78,7 @@ export function InterviewKey() {
         </>}
       </div>
     </form>}
-    <p role="status">{busy ? "Checking…" : message}</p>
+    <p role="status">{busy ? "Updating Gemini settings…" : message || (!status && "Loading Gemini settings…")}</p>
+    {!status && message && <Button onClick={() => { setMessage(""); retry(n => n + 1); }}>Try again</Button>}
   </section>;
 }
