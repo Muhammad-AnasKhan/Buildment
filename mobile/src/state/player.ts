@@ -11,6 +11,7 @@ import { downloads } from "./downloads";
 function phoneSound(): Sound {
   let player: AudioPlayer | null = null;
   let listener: (status: SoundStatus) => void = () => undefined;
+  let controls = false;
 
   function get(): AudioPlayer {
     if (player) return player;
@@ -31,10 +32,18 @@ function phoneSound(): Sound {
     describe(track) {
       // Expo Go on Android has no lock screen controls, and says so in a banner over the mini player.
       if (Platform.OS === "android" && isRunningInExpoGo()) return;
-      if (!track) return player?.clearLockScreenControls();
+      if (!track) {
+        controls = false;
+        return player?.clearLockScreenControls();
+      }
+      const words = { title: track.title, artist: "Edorax", albumTitle: track.course };
+      // Setting the controls up again makes Android's audio service leave the foreground, and with the screen off it may
+      // not come back. Without it the phone cuts the connection in deep sleep, so a new chapter only changes the words.
+      if (controls) return get().updateLockScreenMetadata(words);
+      controls = true;
       get().setActiveForLockScreen(
         true,
-        { title: track.title, artist: "Edorax", albumTitle: track.course },
+        words,
         { showSeekBackward: true, showSeekForward: true, seekBackwardIntervalSeconds: SKIP_BACK, seekForwardIntervalSeconds: SKIP_FORWARD },
       );
     },
