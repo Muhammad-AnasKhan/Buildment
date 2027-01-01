@@ -36,9 +36,11 @@ describe("GET /api/v1/blocks/:blockId/state for the course preview", () => {
     fx = await createCourseFixture();
     oldReleaseId = (await prisma.$transaction((tx) => ensureBaselineRelease(tx, fx.course.id))).id;
 
+    // Place the new chapter in Module 2 so it stays outside the public first-module preview.
+    const secondModule = await prisma.module.create({ data: { courseId: fx.course.id, title: "Module 2", order: 2 } });
     const chapter = await prisma.chapter.create({
       data: {
-        courseId: fx.course.id, moduleId: fx.chapterA.moduleId, slug: "new-chapter", title: "New chapter", order: 3,
+        courseId: fx.course.id, moduleId: secondModule.id, slug: "new-chapter", title: "New chapter", order: 1,
         source: "# New", publishedAt: new Date(),
       },
     });
