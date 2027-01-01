@@ -137,6 +137,7 @@ it("does not queue a report when an attempt closes with zero answers", async () 
   await post("submit").expect(409);
   // Exercise the transaction guard independently of the HTTP submit check.
   expect((await closeAttempt(empty, "Submitted", false)).count).toBe(1);
+  expect((await auth(api.get("/api/v1/interviews/attempts/active")).expect(200)).body.data.latestReportId).toBeNull();
   expect(await prisma.interviewReport.count({ where: { sessionId: id } })).toBe(0);
   await get().expect(404);
   await post("report").expect(404);
@@ -149,4 +150,13 @@ it("does not accept a greeting as the only submitted answer", async () => {
   } });
   await post("submit").expect(409);
   expect(await prisma.interviewReport.count({ where: { sessionId: id } })).toBe(0);
+});
+
+it("only links to the signed-in learner's submitted interview", async () => {
+  const active = "/api/v1/interviews/attempts/active";
+  expect((await auth(api.get(active)).expect(200)).body.data.latestReportId).toBeNull();
+  await post("submit").expect(200);
+  expect((await auth(api.get(active)).expect(200)).body.data.latestReportId).toBe(id);
+  const other = (await createSession(fx.mentor.id)).sessionToken;
+  expect((await api.get(active).auth(other, { type: "bearer" }).expect(200)).body.data.latestReportId).toBeNull();
 });

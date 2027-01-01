@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Clock3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ export function TrackPicker() {
   const [tracks, setTracks] = useState<InterviewTrackView[]>();
   const [selected, select] = useState<InterviewTrackView>();
   const [resumed, resume] = useState<AttemptView | null>(null);
+  const [reportId, setReportId] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [retry, refresh] = useState(0);
 
@@ -19,12 +21,13 @@ export function TrackPicker() {
     const options = { signal: controller.signal, cache: "no-store" } as const;
     Promise.all([
       apiFetch<unknown>("/api/v1/interviews/tracks", options),
-      apiFetch<{ attempt: AttemptView | null }>("/api/v1/interviews/attempts/active", options),
-    ]).then(([data, { attempt }]) => {
+      apiFetch<{ attempt: AttemptView | null; latestReportId: string | null }>("/api/v1/interviews/attempts/active", options),
+    ]).then(([data, { attempt, latestReportId }]) => {
       if (controller.signal.aborted) return;
       const catalog = interviewCatalog.parse(data);
       setTracks(catalog.tracks);
       resume(attempt);
+      setReportId(latestReportId);
       if (attempt) {
         const track = catalog.tracks.find((item) => item.id === attempt.trackId);
         select({
@@ -40,10 +43,15 @@ export function TrackPicker() {
 
   if (failed) return <div role="alert">Could not load tracks. <Button onClick={() => { setFailed(false); refresh(retry + 1); }}>Try again</Button></div>;
   if (!tracks) return <p role="status">Loading interview tracks…</p>;
-  if (!tracks.length && !selected) return <p role="status">No interview tracks are available right now.</p>;
 
   return (
     <div className="space-y-6">
+      {!selected && reportId && (
+        <Link className="inline-block font-medium text-primary underline" href={`/interviews/${encodeURIComponent(reportId)}/report`}>
+          View latest scoring report
+        </Link>
+      )}
+      {!selected && !tracks.length && <p role="status">No interview tracks are available right now.</p>}
       {!selected && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {tracks.map((track) => (
           <button key={track.id} type="button"
@@ -62,7 +70,7 @@ export function TrackPicker() {
         <ul className="flex flex-wrap gap-2">{selected.topics.map((name) => <li key={name} className="rounded-md bg-muted px-2 py-1 text-sm">{name}</li>)}</ul>
         <p className="text-sm text-muted-foreground">Once the interviewer finishes speaking, {selected.inactivityTimeoutSeconds} seconds of silence will end your session.</p>
       </section>}
-      {selected && <VoiceRoom key={selected.id} track={selected} resumed={resumed} leave={() => { resume(null); select(undefined); }} />}
+      {selected && <VoiceRoom key={selected.id} track={selected} resumed={resumed} leave={() => { resume(null); select(undefined); refresh((value) => value + 1); }} />}
     </div>
   );
 }

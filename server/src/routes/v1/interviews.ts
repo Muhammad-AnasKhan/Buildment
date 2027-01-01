@@ -1,4 +1,4 @@
-import { getReport, requestReport } from "../../services/ai/interview/reports.js";
+import { getReport, latestReportAttemptId, requestReport } from "../../services/ai/interview/reports.js";
 import { Router } from "express";
 import { authenticate } from "../../middlewares/authenticate.js";
 import { requireVerified } from "../../middlewares/require-verified.js";
@@ -29,8 +29,9 @@ router.post("/attempts", validateBody(startAttemptBody),
   userRateLimit({ scope: "track-start", max: 12, message: "Please wait before starting again." }),
   async (req, res) => { ok(res, await startAttempt(req.user!.id, req.body)); });
 router.get("/attempts/active", async (req, res) => {
-  const row = await activeAttempt(req.user!.id);
-  ok(res, { attempt: row ? attemptView(row) : null });
+  const userId = req.user!.id;
+  const [row, latestReportId] = await Promise.all([activeAttempt(userId), latestReportAttemptId(userId)]);
+  ok(res, { attempt: row ? attemptView(row) : null, latestReportId });
 });
 router.get("/attempts/:id", validateParams(attemptParams), async (req, res) => {
   const id = String(req.params.id);
