@@ -6,8 +6,17 @@ import { evaluateInterview, readRubric } from "./evaluation.js";
 import { scoreInterview } from "./scoring.js";
 
 const eligible = {
-  trackId: { not: null }, status: "FINISHED" as const, cancelledAt: null,
-  endReason: "Submitted", finishedAt: { not: null }, turnCount: { gt: 0 },
+  blockId: null,
+  OR: [
+    { trackId: { not: null } },
+    { assignedInterviewId: { not: null } },
+    { customTopic: { not: null } },
+  ],
+  status: "FINISHED" as const,
+  cancelledAt: null,
+  endReason: "Submitted",
+  finishedAt: { not: null },
+  turnCount: { gt: 0 },
 };
 
 export async function latestReportAttemptId(userId: string) {
@@ -87,7 +96,9 @@ export async function processNextReport() {
     if (row.rubricVersion !== rubric.rubricVersion) {
       throw new ConflictError("This rubric version is unavailable.", "RUBRIC_UNAVAILABLE");
     }
-    const review = await evaluateInterview(row.userId, row.transcript, rubric);
+    const review = await evaluateInterview(row.userId, row.transcript, rubric, {
+      assignedInterviewId: row.assignedInterviewId,
+    });
     const scores = scoreInterview(review, rubric);
     const durationSeconds = row.configuredDurationSeconds!;
     const elapsedSeconds = Math.min(durationSeconds,

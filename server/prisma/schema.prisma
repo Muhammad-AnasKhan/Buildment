@@ -536,6 +536,9 @@ model AiInterviewSession {
   block      Block?            @relation(fields: [blockId], references: [id], onDelete: Cascade)
   trackId    String?
   track      InterviewTrack?   @relation(fields: [trackId], references: [id], onDelete: Restrict)
+  assignedInterviewId String?
+  assignedInterview AssignedMockInterview? @relation(fields: [assignedInterviewId], references: [id], onDelete: Cascade)
+  customTopic String?          @db.VarChar(160)
   configuredDurationSeconds Int?
   configuredInactivitySeconds Int?
   requestId String?
@@ -568,8 +571,10 @@ model AiInterviewSession {
   @@unique([userId, requestId])
   @@index([userId, blockId, status])
   @@index([userId, trackId, status, createdAt])
+  @@index([userId, assignedInterviewId, status, createdAt])
   @@index([userId, createdAt, id])
   @@index([trackId])
+  @@index([assignedInterviewId])
   @@index([blockId])
 }
 
@@ -3084,6 +3089,7 @@ model AssignedMockInterview {
   isActive             Boolean          @default(true)
   dueAt                DateTime?
   sessions             VoiceSession[]
+  interviewAttempts    AiInterviewSession[]
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
 

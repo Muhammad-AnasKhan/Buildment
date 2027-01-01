@@ -57,11 +57,14 @@ export type LearnerAssignedInterviewView = {
   dueAt: string | null;
   assignedByName: string | null;
   organizationName: string | null;
+  isPartnerAssigned?: boolean;
   courseId: string | null;
   chapterId: string | null;
   blockId: string | null;
   launchPath: string;
   latestSession: VoiceSessionView | null;
+  latestReportId?: string | null;
+  latestReportScore?: number | null;
   attemptCount: number;
   createdAt: string;
 };
@@ -74,6 +77,8 @@ export type MentorAssignedInterviewSessionSummary = {
   learnerEmail: string;
   status: VoiceSessionView["status"];
   turnCount: number;
+  score?: number | null;
+  reportId?: string | null;
   summary: VoiceSessionView["summary"];
   startedAt: string;
   finishedAt: string | null;

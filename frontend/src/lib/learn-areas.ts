@@ -81,14 +81,14 @@ export const LEARN_AREAS: readonly LearnArea[] = [
   },
   {
     id: "interviews",
-    name: "Mock interviews",
+    name: "Interviews",
     short: "Interviews",
-    href: "/mock-interviews",
+    href: "/interviews",
     status: "live",
-    tagline: "Answer out loud, then read what went well and what to fix.",
+    tagline: "Answer out loud in full-screen voice mode, then review your scored report.",
     summary:
-      "Spoken mock interviews for backend, frontend, data, DevOps and behavioural questions, or any role you type. The interviewer asks follow-up questions, and you get written feedback at the end. Every report is saved, so you can read it again.",
-    matches: ["/mock-interviews"],
+      "Spoken practice interviews across curated tracks, mentor-assigned personas, or your own topic. Every submitted interview generates a structured scoring report and history.",
+    matches: ["/interviews", "/mock-interviews"],
   },
   {
     id: "voice",

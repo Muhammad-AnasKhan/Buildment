@@ -279,7 +279,8 @@ export function expireDisconnectedAttempts() {
         "updatedAt" = NOW(), "endReason" = CASE
           WHEN "createdAt" + "configuredDurationSeconds" * interval '1 second' <= NOW() THEN 'Time expired'
           ELSE 'Connection lost' END
-      WHERE "trackId" IS NOT NULL AND "requestId" IS NOT NULL AND status = 'ACTIVE'
+      WHERE ("trackId" IS NOT NULL OR "assignedInterviewId" IS NOT NULL OR "customTopic" IS NOT NULL)
+        AND "requestId" IS NOT NULL AND status = 'ACTIVE'
         AND ("voiceUntil" < NOW() OR "createdAt" + "configuredDurationSeconds" * interval '1 second' <= NOW())
     `;
 }

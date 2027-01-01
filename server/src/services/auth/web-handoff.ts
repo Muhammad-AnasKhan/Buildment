@@ -13,7 +13,8 @@ const hash = (value: string) => createHash("sha256").update(value).digest("hex")
 const APP_PAGES = [
   /^\/courses\/[a-z0-9][a-z0-9-]*(?:\/(?!checkout$)[a-z0-9][a-z0-9-]*)?$/i,
   /^\/puzzles\/[a-z0-9][a-z0-9-]*$/,
-  /^\/mock-interviews(?:\?(?:topic|report)=[a-z0-9-]+)?$/i,
+  /^\/mock-interviews(?:\?(?:topic|report)=[a-z0-9_-]+)?$/i,
+  /^\/interviews(?:\/(?:history|past\/[a-z0-9_-]+|a\/[a-z0-9_-]+|[a-z0-9_-]+\/report))?(?:\?topic=[a-z0-9-]+)?$/i,
   /^\/voice(?:\?(?:mode|report)=[a-z0-9-]+)?$/i,
 ];
 export const isAppPage = (path: string) => APP_PAGES.some((page) => page.test(path));

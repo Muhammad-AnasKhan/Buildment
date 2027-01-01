@@ -95,7 +95,7 @@ describe("assigned persona mock interviews (mentor + learner + Pathment integrat
     expect(created.status).toBe(201);
     const interview = created.body.data.interview;
     expect(interview.token).toBeTruthy();
-    expect(interview.launchPath).toBe(`/mock-interviews/a/${interview.token}`);
+    expect(interview.launchPath).toBe(`/interviews/a/${interview.token}`);
     expect(interview.mentorInstructions).toBe(secretInstruction);
 
     // Target learner loads by direct token: receives safe brief and role, NEVER instructions or rubric.
@@ -181,7 +181,7 @@ describe("assigned persona mock interviews (mentor + learner + Pathment integrat
 
     expect(created.status).toBe(201);
     expect(created.body.created).toBe(true);
-    expect(created.body.launch_url).toContain(`/mock-interviews/a/${created.body.token}`);
+    expect(created.body.launch_url).toContain(`/interviews/a/${created.body.token}`);
     expect(created.body.interviewer_role).toBe("Hiring Manager");
     expect(created.body.status).toBe("not_started");
 

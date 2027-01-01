@@ -1,3 +1,4 @@
+import { getInterviewAccess } from "../../services/ai/interview/access.js";
 import { readInterviewSettings, updateInterviewTiming } from "../../services/ai/interview/timing.js";
 import { z } from "zod";
 import { trackProgress } from "../../services/ai/interview/progress.js";
@@ -30,10 +31,13 @@ router.use((_req, res, next) => {
 router.get("/tracks", async (_req, res) => {
   ok(res, await listInterviewTracks());
 });
+router.get("/access", async (req, res) => {
+  ok(res, await getInterviewAccess(req.user!));
+});
 
 router.post("/attempts", validateBody(startAttemptBody),
   userRateLimit({ scope: "track-start", max: 12, message: "Please wait before starting again." }),
-  async (req, res) => { ok(res, await startAttempt(req.user!.id, req.body)); });
+  async (req, res) => { ok(res, await startAttempt(req.user!, req.body)); });
 router.get("/attempts/active", async (req, res) => {
   const userId = req.user!.id;
   const [row, latestReportId] = await Promise.all([activeAttempt(userId), latestReportAttemptId(userId)]);
