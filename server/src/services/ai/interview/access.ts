@@ -4,7 +4,7 @@ import type { AssignedMockInterview } from "../../../generated/prisma/index.js";
 import type { InterviewAccessView } from "../../../shared/api/interviews.js";
 import { ForbiddenError } from "../../../utils/errors.js";
 import { startOfUtcDay } from "../chapter-qa/usage.js";
-import { loadAiKeyForUse, testAiCredential } from "../credentials.js";
+import { loadInterviewKey, testAiCredential } from "../credentials.js";
 import { AiError } from "../openrouter.js";
 import { releasePlatformCall, reservePlatformCall, type PlatformLimits } from "../platform-usage.js";
 import { findUserGeminiVoicePurpose, loadUserGeminiVoiceKey } from "../voice/gemini-key.js";
@@ -190,7 +190,7 @@ export async function resolveInterviewGeminiKey(
 ): Promise<{ apiKey: string; source: "byok" | "platform" }> {
   // 1. Check learner's INTERVIEW key first (strict existing behavior)
   try {
-    const { apiKey } = await loadAiKeyForUse(userId, { purpose: "INTERVIEW" });
+    const apiKey = await loadInterviewKey(userId);
     return { apiKey, source: "byok" };
   } catch (error) {
     if (!(error instanceof AiError) || !["AI_KEY_REQUIRED", "AI_NOT_CONFIGURED"].includes(error.code)) {
