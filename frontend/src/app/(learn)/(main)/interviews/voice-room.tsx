@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api-client";
-import type { AttemptView, InterviewTrackView } from "@/shared/api/interviews";
+import { pairInterviewAnswers, type AttemptView, type InterviewTrackView } from "@/shared/api/interviews";
 import { InterviewAudio } from "./audio";
 
 const path = "/api/v1/interviews/attempts";
@@ -96,6 +96,7 @@ export function VoiceRoom({ track, resumed, leave }: {
     }
   }
 
+  const hasAnswer = !!attempt && pairInterviewAnswers(attempt.transcript).length > 0;
   const ended = attempt && attempt.status !== "ACTIVE";
   return <section className="space-y-4 rounded-xl border bg-card p-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -103,7 +104,7 @@ export function VoiceRoom({ track, resumed, leave }: {
       {attempt && !ended && <Countdown {...attempt} />}
     </div>
     {!running && !ended && <p className="text-sm text-muted-foreground">
-      Allow microphone access to speak. Your audio goes to Gemini and your transcript is saved.
+      Allow microphone access to speak. Your audio goes to Gemini and your transcript is saved. Submitting sends your answers for evaluation using your Gemini key and may incur charges.
       {" "}<Link className="underline" href="/settings/profile#interview-gemini-key">Manage your Gemini interview key</Link>
     </p>}
     <p role="status">{ended ? attempt.reason : label}</p>
@@ -111,10 +112,16 @@ export function VoiceRoom({ track, resumed, leave }: {
     <div className="flex flex-wrap gap-2">
       {!running && !ended && <Button onClick={start} disabled={ending}>{attempt ? "Resume interview" : "Start free interview"}</Button>}
       {attempt && !ended && <>
-        <Button disabled={ending || !attempt.transcript.some((turn) => turn.role === "candidate")} onClick={() => end("submit")}>Submit</Button>
+        <Button disabled={ending || !hasAnswer} onClick={() => end("submit")}>Submit</Button>
         <Button variant="outline" disabled={ending} onClick={() => end("cancel")}>Cancel interview</Button>
       </>}
       {!attempt && !running && <Button variant="outline" onClick={leave}>Change track</Button>}
+      {attempt?.status === "FINISHED" && attempt.reason === "Submitted" && hasAnswer && (
+        <Link href={`/interviews/${encodeURIComponent(attempt.id)}/report`}
+          className="inline-flex items-center rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground">
+          View scoring report
+        </Link>
+      )}
       {ended && <Button onClick={leave}>Choose another track</Button>}
     </div>
     {attempt && <ol className="max-h-96 space-y-3 overflow-y-auto" aria-label="Interview transcript">

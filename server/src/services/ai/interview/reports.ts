@@ -10,6 +10,15 @@ const eligible = {
   endReason: "Submitted", finishedAt: { not: null }, turnCount: { gt: 0 },
 };
 
+export async function latestReportAttemptId(userId: string) {
+  const latest = await prisma.aiInterviewSession.findFirst({
+    where: { userId, ...eligible },
+    orderBy: [{ finishedAt: "desc" }, { id: "desc" }],
+    select: { id: true },
+  });
+  return latest?.id ?? null;
+}
+
 export async function getReport(userId: string, sessionId: string): Promise<InterviewReportView> {
   const row = await prisma.aiInterviewSession.findFirst({
     where: { id: sessionId, userId, ...eligible },
