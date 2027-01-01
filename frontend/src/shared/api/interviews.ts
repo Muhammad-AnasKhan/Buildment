@@ -41,3 +41,21 @@ export type VoiceFrame = {
   listening: boolean;
   attempt: AttemptView;
 };
+
+export function pairInterviewAnswers(turns: readonly AiInterviewTurn[]) {
+  const pairs: { answer: number; question: string; response: string }[] = [];
+  let question = "";
+  for (const turn of turns) {
+    const content = turn.content.trim();
+    if (!content) continue;
+    if (turn.role === "interviewer") {
+      question = content;
+    } else if (question) {
+      pairs.push({ answer: pairs.length + 1, question, response: content });
+      question = "";
+    } else if (pairs.length) {
+      pairs[pairs.length - 1].response += " " + content;
+    }
+  }
+  return pairs;
+}
