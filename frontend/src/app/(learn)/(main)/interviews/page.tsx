@@ -1,41 +1,45 @@
 import Link from "next/link";
 import { History, SlidersHorizontal } from "lucide-react";
+import { AreaHero, AreaPage } from "@/components/areas/area-page";
 import { canAccessTeachSurface, requireVerifiedUser } from "@/server/auth/guards";
 import { TrackPicker } from "./track-picker";
 
-export const metadata = { title: "Interview tracks" };
+export const metadata = { title: "Interviews" };
 
-export default async function InterviewsPage() {
-  const user = await requireVerifiedUser();
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default async function InterviewsPage({ searchParams }: { searchParams: SearchParams }) {
+  const [user, query] = await Promise.all([requireVerifiedUser(), searchParams]);
+  const initialTopic = typeof query.topic === "string" ? query.topic : undefined;
+
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8 sm:px-8 sm:py-10">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
-        <div className="space-y-1.5">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Choose your interview track</h1>
-          <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-            Practise out loud with Gemini in full-screen voice mode. Requires a microphone and your own Gemini key.
-          </p>
-        </div>
-        <nav aria-label="Interview tools" className="flex flex-wrap items-center gap-2">
+    <AreaPage>
+      <AreaHero
+        title="Interviews"
+        mood="happy"
+        intro="Pick a role track, open an interview assigned by your mentor, or type your own topic. Answer out loud in full-screen voice mode and get a scored report at the end."
+      >
+        <Link
+          href="/interviews/history"
+          className="inline-flex min-h-11 items-center gap-2 border border-border bg-card px-4 text-sm font-bold text-foreground transition-colors hover:border-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          <History className="size-4 text-primary" aria-hidden />
+          Interview history
+        </Link>
+        {canAccessTeachSurface(user) && (
           <Link
-            href="/interviews/history"
-            className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors hover:border-foreground/40 hover:bg-muted/40"
+            href="/interviews/settings"
+            className="inline-flex min-h-11 items-center gap-2 border border-border bg-card px-4 text-sm font-bold text-foreground transition-colors hover:border-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
-            <History className="size-4 text-muted-foreground" aria-hidden />
-            View interview history
+            <SlidersHorizontal className="size-4 text-muted-foreground" aria-hidden />
+            Timing settings
           </Link>
-          {canAccessTeachSurface(user) && (
-            <Link
-              href="/interviews/settings"
-              className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors hover:border-foreground/40 hover:bg-muted/40"
-            >
-              <SlidersHorizontal className="size-4 text-muted-foreground" aria-hidden />
-              Interview settings
-            </Link>
-          )}
-        </nav>
-      </header>
-      <TrackPicker />
-    </main>
+        )}
+      </AreaHero>
+
+      <div className="mt-9">
+        <TrackPicker initialTopic={initialTopic} />
+      </div>
+    </AreaPage>
   );
 }

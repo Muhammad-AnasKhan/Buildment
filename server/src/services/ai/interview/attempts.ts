@@ -1,10 +1,27 @@
-import { readRubric } from "./evaluation.js";
+import { buildAssignedInterviewRubric, buildCustomTopicRubric, readRubric } from "./evaluation.js";
 import { testAiCredential } from "../credentials.js";
+import { loadAssignedInterviewForUser } from "../voice/assigned.js";
 import { prisma } from "../../../db/prisma.js";
-import type { AiInterviewSession } from "../../../generated/prisma/index.js";
+import type { AiInterviewSession, Prisma } from "../../../generated/prisma/index.js";
 import { pairInterviewAnswers, type AttemptView, type StartAttempt } from "../../../shared/api/interviews.js";
 import { AiInterviewTranscriptSchema } from "../../../shared/blocks/ai-interview/schema.js";
+import type { SessionUser } from "../../../types/auth.js";
 import { ConflictError, NotFoundError } from "../../../utils/errors.js";
+
+const standaloneSourceWhere: Prisma.AiInterviewSessionWhereInput = {
+  blockId: null,
+  OR: [
+    { trackId: { not: null } },
+    { assignedInterviewId: { not: null } },
+    { customTopic: { not: null } },
+  ],
+};
+
+function matchesAttemptSource(row: AiInterviewSession, input: StartAttempt): boolean {
+  if ("trackId" in input) return row.trackId === input.trackId;
+  if ("assignedInterviewId" in input) return row.assignedInterviewId === input.assignedInterviewId;
+  return row.customTopic === input.customTopic.trim();
+}
 
 export function deadline(row: AiInterviewSession) {
   return row.createdAt.getTime() + row.configuredDurationSeconds! * 1000;
@@ -12,14 +29,22 @@ export function deadline(row: AiInterviewSession) {
 
 export function attemptView(row: AiInterviewSession): AttemptView {
   return {
-    id: row.id, trackId: row.trackId!, status: row.status, reason: row.endReason,
-    durationSeconds: row.configuredDurationSeconds!, inactivitySeconds: row.configuredInactivitySeconds!,
-    expiresAt: deadline(row), serverTime: Date.now(), transcript: AiInterviewTranscriptSchema.parse(row.transcript),
+    id: row.id,
+    trackId: row.trackId,
+    assignedInterviewId: row.assignedInterviewId,
+    customTopic: row.customTopic,
+    status: row.status,
+    reason: row.endReason,
+    durationSeconds: row.configuredDurationSeconds!,
+    inactivitySeconds: row.configuredInactivitySeconds!,
+    expiresAt: deadline(row),
+    serverTime: Date.now(),
+    transcript: AiInterviewTranscriptSchema.parse(row.transcript),
   };
 }
 
 export async function ownedAttempt(userId: string, id: string) {
-  const row = await prisma.aiInterviewSession.findFirst({ where: { userId, id, trackId: { not: null } } });
+  const row = await prisma.aiInterviewSession.findFirst({ where: { userId, id, ...standaloneSourceWhere } });
   if (!row) throw new NotFoundError("Interview not found.");
   if (row.status === "ACTIVE" && deadline(row) <= Date.now()) {
     await closeAttempt(row, "Time expired", true);
@@ -32,9 +57,13 @@ export async function closeAttempt(row: AiInterviewSession, reason: string, aban
   const now = new Date();
   return prisma.$transaction(async (tx) => {
     const changed = await tx.aiInterviewSession.updateMany({
-      where: { id: row.id, userId: row.userId, trackId: { not: null }, status: "ACTIVE" },
-      data: { status: abandoned ? "ABANDONED" : "FINISHED", finishedAt: now,
-        cancelledAt: abandoned ? now : null, endReason: reason },
+      where: { id: row.id, userId: row.userId, ...standaloneSourceWhere, status: "ACTIVE" },
+      data: {
+        status: abandoned ? "ABANDONED" : "FINISHED",
+        finishedAt: now,
+        cancelledAt: abandoned ? now : null,
+        endReason: reason,
+      },
     });
     if (changed.count && !abandoned && row.turnCount > 0) {
       await tx.interviewReport.create({ data: { sessionId: row.id } });
@@ -45,7 +74,7 @@ export async function closeAttempt(row: AiInterviewSession, reason: string, aban
 
 export async function activeAttempt(userId: string) {
   const row = await prisma.aiInterviewSession.findFirst({
-    where: { userId, requestId: { not: null }, status: "ACTIVE", trackId: { not: null } },
+    where: { userId, requestId: { not: null }, status: "ACTIVE", ...standaloneSourceWhere },
     select: { id: true },
   });
   if (!row) return null;
@@ -53,34 +82,93 @@ export async function activeAttempt(userId: string) {
   return attempt.status === "ACTIVE" ? attempt : null;
 }
 
-export async function startAttempt(userId: string, input: StartAttempt) {
-  const { trackId, requestId } = input;
+async function resolveSessionUser(actor: string | SessionUser): Promise<Pick<SessionUser, "id" | "email" | "role">> {
+  if (typeof actor !== "string") return actor;
+  const user = await prisma.user.findUnique({
+    where: { id: actor },
+    select: { id: true, email: true, role: true },
+  });
+  if (!user) throw new NotFoundError("User not found.");
+  return user;
+}
+
+export async function startAttempt(actor: string | SessionUser, input: StartAttempt) {
+  const userId = typeof actor === "string" ? actor : actor.id;
+  const { requestId } = input;
   const existing = await activeAttempt(userId);
   const retry = await prisma.aiInterviewSession.findUnique({ where: { userId_requestId: { userId, requestId } } });
+
+  // Authorize mentor-assigned interview access before verifying credentials or starting.
+  const assignedInterview = "assignedInterviewId" in input
+    ? await loadAssignedInterviewForUser(await resolveSessionUser(actor), { id: input.assignedInterviewId })
+    : null;
+
   if (!existing && !retry) await testAiCredential(userId, { purpose: "INTERVIEW" });
+
   // Serialize starts per learner. The unique indexes also guard retries across workers.
   const row = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
     const previous = await tx.aiInterviewSession.findUnique({ where: { userId_requestId: { userId, requestId } } });
     if (previous) {
-      if (previous.trackId !== trackId) throw new ConflictError("This request belongs to a different track.");
+      if (!matchesAttemptSource(previous, input)) {
+        throw new ConflictError("This request belongs to a different interview.");
+      }
       return previous;
     }
     const current = await tx.aiInterviewSession.findFirst({
-      where: { userId, status: "ACTIVE", requestId: { not: null }, trackId: { not: null } },
+      where: { userId, status: "ACTIVE", requestId: { not: null }, ...standaloneSourceWhere },
     });
     if (current) {
-      if (current.trackId !== trackId) throw new ConflictError("Finish your current interview first.");
+      if (!matchesAttemptSource(current, input)) {
+        throw new ConflictError("Finish your current interview first.");
+      }
       return current;
     }
-    const track = await tx.interviewTrack.findFirst({
-      where: { id: trackId, isActive: true }, include: { topics: { orderBy: { sortOrder: "asc" } } },
+
+    if ("trackId" in input) {
+      const track = await tx.interviewTrack.findFirst({
+        where: { id: input.trackId, isActive: true },
+        include: { topics: { orderBy: { sortOrder: "asc" } } },
+      });
+      if (!track) throw new NotFoundError("Interview track unavailable.");
+      return tx.aiInterviewSession.create({
+        data: {
+          userId,
+          trackId: input.trackId,
+          requestId,
+          voiceUntil: new Date(Date.now() + 30000),
+          rubricVersion: track.rubricVersion,
+          rubricSnapshot: readRubric(track),
+        },
+      });
+    }
+
+    if (assignedInterview) {
+      const rubric = buildAssignedInterviewRubric(assignedInterview);
+      return tx.aiInterviewSession.create({
+        data: {
+          userId,
+          assignedInterviewId: assignedInterview.id,
+          requestId,
+          voiceUntil: new Date(Date.now() + 30000),
+          rubricVersion: rubric.rubricVersion,
+          rubricSnapshot: rubric,
+        },
+      });
+    }
+
+    const topic = "customTopic" in input ? input.customTopic.trim() : "";
+    const rubric = buildCustomTopicRubric(topic);
+    return tx.aiInterviewSession.create({
+      data: {
+        userId,
+        customTopic: topic,
+        requestId,
+        voiceUntil: new Date(Date.now() + 30000),
+        rubricVersion: rubric.rubricVersion,
+        rubricSnapshot: rubric,
+      },
     });
-    if (!track) throw new NotFoundError("Interview track unavailable.");
-    return tx.aiInterviewSession.create({ data: {
-      userId, trackId, requestId, voiceUntil: new Date(Date.now() + 30000),
-      rubricVersion: track.rubricVersion, rubricSnapshot: readRubric(track),
-    } });
   });
   return attemptView(row);
 }

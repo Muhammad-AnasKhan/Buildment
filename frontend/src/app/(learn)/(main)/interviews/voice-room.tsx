@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   Clock3,
+  FileCheck2,
   KeyRound,
   Maximize2,
   MessageSquareText,
@@ -27,16 +28,101 @@ import {
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
-import { pairInterviewAnswers, type AttemptView, type InterviewTrackView } from "@/shared/api/interviews";
+import type { LearnerAssignedInterviewView } from "@/shared/api/assigned-interviews";
+import { pairInterviewAnswers, type AttemptView, type InterviewTrackView, type StartAttempt } from "@/shared/api/interviews";
 import { InterviewAudio } from "./audio";
 
 const path = "/api/v1/interviews/attempts";
+
+export type InterviewRoomTarget =
+  | {
+      kind: "track";
+      track: InterviewTrackView;
+    }
+  | {
+      kind: "assigned";
+      assigned: LearnerAssignedInterviewView;
+      inactivityTimeoutSeconds: number;
+    }
+  | {
+      kind: "custom";
+      topic: string;
+      durationSeconds: number;
+      inactivityTimeoutSeconds: number;
+    };
+
+const CUSTOM_TOPIC_AREAS = [
+  "Core fundamentals",
+  "Practical application",
+  "Problem-solving and trade-offs",
+  "Clarity and structure",
+];
 
 function durationLabel(seconds: number) {
   return [Math.floor(seconds / 60) ? Math.floor(seconds / 60) + " min" : "", seconds % 60 ? seconds % 60 + " sec" : ""].filter(Boolean).join(" ");
 }
 
-/** Flat Edorax brand-kit interviewer portrait (matches VoiceAiSession's Google Meet room). */
+function initialsFor(name: string | null, role: string): string {
+  const source = (name?.trim() || role.trim()).split(/\s+/).filter(Boolean);
+  if (source.length >= 2) return `${source[0][0]}${source[1][0]}`.toUpperCase();
+  return (source[0]?.slice(0, 2) ?? "IN").toUpperCase();
+}
+
+function describeTarget(target: InterviewRoomTarget) {
+  if (target.kind === "track") {
+    return {
+      heading: `${target.track.name} interview`,
+      roomBadge: `${target.track.name} · Voice room`,
+      interviewerLabel: "Interviewer",
+      personaLine: null as string | null,
+      personaInitials: null as string | null,
+      assignedBy: null as string | null,
+      brief: null as string | null,
+      durationSeconds: target.track.durationSeconds,
+      inactivityTimeoutSeconds: target.track.inactivityTimeoutSeconds,
+      topics: target.track.topics,
+      changeLabel: "Change track",
+      latestReportId: null as string | null,
+      buildStartBody: (requestId: string): StartAttempt => ({ trackId: target.track.id, requestId }),
+    };
+  }
+  if (target.kind === "assigned") {
+    const a = target.assigned;
+    const persona = a.interviewerName ? `${a.interviewerName}, ${a.interviewerRole}` : a.interviewerRole;
+    return {
+      heading: a.title,
+      roomBadge: `${persona} · Voice room`,
+      interviewerLabel: a.interviewerName?.trim() || a.interviewerRole,
+      personaLine: persona,
+      personaInitials: initialsFor(a.interviewerName, a.interviewerRole),
+      assignedBy: a.organizationName ?? a.assignedByName,
+      brief: a.learnerBrief,
+      durationSeconds: Math.max(120, a.maxMinutes * 60),
+      inactivityTimeoutSeconds: target.inactivityTimeoutSeconds,
+      topics: [] as string[],
+      changeLabel: "All interviews",
+      latestReportId: a.latestReportId ?? null,
+      buildStartBody: (requestId: string): StartAttempt => ({ assignedInterviewId: a.id, requestId }),
+    };
+  }
+  return {
+    heading: target.topic,
+    roomBadge: "Custom topic · Voice room",
+    interviewerLabel: "Interviewer",
+    personaLine: "Custom topic interview",
+    personaInitials: null as string | null,
+    assignedBy: null as string | null,
+    brief: null as string | null,
+    durationSeconds: target.durationSeconds,
+    inactivityTimeoutSeconds: target.inactivityTimeoutSeconds,
+    topics: CUSTOM_TOPIC_AREAS,
+    changeLabel: "Change topic",
+    latestReportId: null as string | null,
+    buildStartBody: (requestId: string): StartAttempt => ({ customTopic: target.topic, requestId }),
+  };
+}
+
+/** Flat Edorax brand-kit interviewer portrait. */
 function InterviewerAvatar({ className }: { className?: string }) {
   const clipId = useId();
   return (
@@ -103,12 +189,13 @@ function StageBars({ active, level = 0.65, tone }: { active: boolean; level?: nu
   );
 }
 
-function VoiceRoomInner({ track, resumed, leave, headingRef }: {
-  track: InterviewTrackView;
+function VoiceRoomInner({ target, resumed, leave, headingRef }: {
+  target: InterviewRoomTarget;
   resumed: AttemptView | null;
   leave: () => void;
   headingRef?: RefObject<HTMLHeadingElement | null>;
 }) {
+  const meta = describeTarget(target);
   const { spring, transition } = useMotionTokens();
   const reducedMotion = useShouldReduceMotion();
   const [attempt, setAttempt] = useState(resumed);
@@ -213,7 +300,7 @@ function VoiceRoomInner({ track, resumed, leave, headingRef }: {
     }
     setError("");
     setRunning(true);
-    setLabel("Checking Gemini and microphone access…");
+    setLabel("Checking Gemini and microphone access...");
     let row = attempt;
     try {
       const call = new InterviewAudio();
@@ -223,16 +310,17 @@ function VoiceRoomInner({ track, resumed, leave, headingRef }: {
       if (!row) {
         requestId.current ||= crypto.randomUUID();
         row = await apiFetch<AttemptView>(path, {
-          method: "POST", json: { trackId: track.id, requestId: requestId.current },
+          method: "POST",
+          json: meta.buildStartBody(requestId.current),
         });
         setAttempt(row);
       }
       if (row.status !== "ACTIVE" || audio.current !== call) return;
-      setLabel("Connecting to Gemini…");
+      setLabel("Connecting to Gemini...");
       await call.run(row.id, (next, status) => {
         setAttempt(next);
         setLabel(status);
-      }, () => setLabel("Connection interrupted. Reconnecting…"));
+      }, () => setLabel("Connection interrupted. Reconnecting..."));
     } catch (cause) {
       if (!audio.current && row) return;
       setError(cause instanceof ApiError ? cause.message : "Check microphone permission, browser audio support and your connection.");
@@ -293,13 +381,13 @@ function VoiceRoomInner({ track, resumed, leave, headingRef }: {
         transition={transition.reveal}
         role="dialog"
         aria-modal="true"
-        aria-label={`${track.name} live interview`}
+        aria-label={`${meta.heading} live interview`}
         className="fixed inset-0 z-[1000] flex flex-col bg-foreground text-background"
       >
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-background/15 px-4 py-3 sm:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <h2 ref={headingRef} tabIndex={-1} className="truncate text-sm font-semibold sm:text-base">
-              {track.name} interview
+            <h2 ref={headingRef} tabIndex={-1} className="truncate text-sm font-semibold focus:outline-none sm:text-base">
+              {meta.heading}
             </h2>
             <span className="hidden text-xs text-background/60 sm:inline">Live voice</span>
           </div>
@@ -351,8 +439,8 @@ function VoiceRoomInner({ track, resumed, leave, headingRef }: {
                 </div>
                 <StageBars active={isInterviewerSpeaking} tone="yellow" />
                 <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 px-4 py-2.5 text-xs">
-                  <span className="rounded bg-foreground/75 px-2 py-0.5 font-semibold">Interviewer</span>
-                  <span className="flex items-center gap-1.5 text-background/80">
+                  <span className="truncate rounded bg-foreground/75 px-2 py-0.5 font-semibold">{meta.interviewerLabel}</span>
+                  <span className="flex shrink-0 items-center gap-1.5 text-background/80">
                     <Volume2 className="size-3.5" aria-hidden />
                     {isInterviewerSpeaking ? "Speaking" : "Listening"}
                   </span>
@@ -400,7 +488,7 @@ function VoiceRoomInner({ track, resumed, leave, headingRef }: {
                         className="break-words py-3 text-sm leading-6 first:pt-0"
                       >
                         <strong className="mb-0.5 block text-xs font-semibold text-muted-foreground">
-                          {turn.role === "candidate" ? "You" : "Interviewer"}
+                          {turn.role === "candidate" ? "You" : meta.interviewerLabel}
                         </strong>
                         <span className="text-foreground">{turn.content}</span>
                       </li>
@@ -419,7 +507,7 @@ function VoiceRoomInner({ track, resumed, leave, headingRef }: {
           className="min-h-20 border-t border-background/15 px-4 py-4 text-center text-base leading-relaxed sm:px-8"
         >
           <p ref={outcome} tabIndex={-1} role="status" className="sr-only">
-            {ending ? "Ending interview…" : label}
+            {ending ? "Ending interview..." : label}
           </p>
           {latestTurn ? (
             <p className={cn("mx-auto line-clamp-3 max-w-3xl", latestTurn.role === "candidate" ? "text-background/70" : "text-background")}>
@@ -427,7 +515,7 @@ function VoiceRoomInner({ track, resumed, leave, headingRef }: {
             </p>
           ) : (
             <p className="mx-auto max-w-3xl text-sm text-background/60">
-              {ending ? "Ending interview…" : label}
+              {ending ? "Ending interview..." : label}
             </p>
           )}
         </div>
@@ -485,7 +573,7 @@ function VoiceRoomInner({ track, resumed, leave, headingRef }: {
       >
         <div className="space-y-2 border-b border-border pb-5">
           <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-24 text-2xl font-semibold tracking-tight focus:outline-none">
-            {track.name} interview
+            {meta.heading}
           </h2>
           <p
             ref={outcome}
@@ -513,7 +601,7 @@ function VoiceRoomInner({ track, resumed, leave, headingRef }: {
             </Link>
           )}
           <Button variant="outline" onClick={leave} className="min-h-11 rounded-full px-5">
-            Choose another track
+            Back to interviews
           </Button>
         </div>
 
@@ -536,7 +624,7 @@ function VoiceRoomInner({ track, resumed, leave, headingRef }: {
                   )}
                 >
                   <strong className="mb-0.5 block text-xs font-semibold text-muted-foreground">
-                    {turn.role === "candidate" ? "You" : "Interviewer"}
+                    {turn.role === "candidate" ? "You" : meta.interviewerLabel}
                   </strong>
                   {turn.content}
                 </li>
@@ -563,16 +651,15 @@ function VoiceRoomInner({ track, resumed, leave, headingRef }: {
           className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-4" aria-hidden />
-          All tracks
+          All interviews
         </button>
       )}
 
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr] lg:items-start">
-        {/* Left: Google Meet studio preview tile with interactive mic check */}
         <div className="overflow-hidden rounded-2xl border border-border bg-foreground text-background">
           <div className="relative flex aspect-video min-h-68 flex-col items-center justify-center gap-3.5 p-6 pb-14">
-            <div className="absolute left-4 top-4 rounded-md bg-background/10 px-2.5 py-1 text-xs font-medium text-background/90">
-              {track.name} · Voice room
+            <div className="absolute left-4 top-4 max-w-[75%] truncate rounded-md bg-background/10 px-2.5 py-1 text-xs font-medium text-background/90">
+              {meta.roomBadge}
             </div>
             {attempt && (
               <div className="absolute right-4 top-4 flex items-center gap-1.5 rounded-md border border-background/20 bg-foreground/80 px-2.5 py-1 text-background">
@@ -586,7 +673,7 @@ function VoiceRoomInner({ track, resumed, leave, headingRef }: {
             </div>
 
             <div className="text-center">
-              <p className="text-sm font-semibold text-background">Your interviewer is ready</p>
+              <p className="text-sm font-semibold text-background">{meta.interviewerLabel} is ready</p>
               <p className="mt-0.5 text-xs text-background/65">
                 {micCheck === "active"
                   ? "Microphone is picking up audio"
@@ -617,29 +704,50 @@ function VoiceRoomInner({ track, resumed, leave, headingRef }: {
           </div>
         </div>
 
-        {/* Right: Clean Meet-style Join panel */}
         <div className="space-y-5 rounded-2xl border border-border bg-card p-6">
           <div className="space-y-2">
+            {meta.personaLine && (
+              <div className="flex items-center gap-2.5">
+                {meta.personaInitials && (
+                  <span
+                    aria-hidden
+                    className="grid size-7 shrink-0 place-items-center rounded-md bg-secondary font-mono text-xs font-bold text-primary"
+                  >
+                    {meta.personaInitials}
+                  </span>
+                )}
+                <p className="text-xs font-medium text-muted-foreground">
+                  {meta.personaLine}
+                  {meta.assignedBy ? ` · Assigned by ${meta.assignedBy}` : ""}
+                </p>
+              </div>
+            )}
             <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-24 text-2xl font-semibold tracking-tight focus:outline-none">
-              {track.name} interview
+              {meta.heading}
             </h2>
             <div className="flex flex-wrap items-center gap-4 pt-1 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                 <Clock3 className="size-4 text-primary" aria-hidden />
-                {durationLabel(track.durationSeconds)}
+                {durationLabel(meta.durationSeconds)}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Timer className="size-4 text-muted-foreground" aria-hidden />
-                {track.inactivityTimeoutSeconds}s silence timeout
+                {meta.inactivityTimeoutSeconds}s silence timeout
               </span>
             </div>
           </div>
 
-          {track.topics.length > 0 && (
+          {meta.brief && (
+            <p className="border-t border-border pt-4 text-sm leading-6 text-muted-foreground">
+              {meta.brief}
+            </p>
+          )}
+
+          {meta.topics.length > 0 && (
             <div className="space-y-2 border-t border-border pt-4">
               <p className="text-xs font-medium text-muted-foreground">Topics covered</p>
               <ul className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
-                {track.topics.map((name) => (
+                {meta.topics.map((name) => (
                   <li key={name} className="flex items-center gap-2 text-sm text-foreground">
                     <Check className="size-3.5 shrink-0 text-primary" aria-hidden />
                     <span>{name}</span>
@@ -649,8 +757,23 @@ function VoiceRoomInner({ track, resumed, leave, headingRef }: {
             </div>
           )}
 
+          {meta.latestReportId && !attempt && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-xs">
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <FileCheck2 className="size-3.5 text-primary" aria-hidden />
+                Previous attempt scored
+              </span>
+              <Link
+                href={`/interviews/${encodeURIComponent(meta.latestReportId)}/report`}
+                className="font-medium text-primary underline underline-offset-4"
+              >
+                View report
+              </Link>
+            </div>
+          )}
+
           <p ref={outcome} tabIndex={-1} role="status" className="text-sm font-medium text-foreground empty:sr-only">
-            {ending ? "Ending interview…" : label}
+            {ending ? "Ending interview..." : label}
           </p>
 
           {error && (
@@ -676,7 +799,7 @@ function VoiceRoomInner({ track, resumed, leave, headingRef }: {
                 onClick={() => { stopMicPreview(); leave(); }}
                 className="h-12 rounded-full px-5"
               >
-                Change track
+                {meta.changeLabel}
               </Button>
             )}
           </div>
@@ -712,7 +835,7 @@ function VoiceRoomInner({ track, resumed, leave, headingRef }: {
 }
 
 export function VoiceRoom(props: {
-  track: InterviewTrackView;
+  target: InterviewRoomTarget;
   resumed: AttemptView | null;
   leave: () => void;
   headingRef?: RefObject<HTMLHeadingElement | null>;

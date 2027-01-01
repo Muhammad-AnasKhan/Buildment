@@ -12,9 +12,13 @@ const TONES: Record<Tone, { bg: string; fg: string; accent: string }> = {
 
 // Which drawing each topic uses. Topics not listed fall back to their mode's drawing.
 const TOPIC_ART: Record<string, [ArtKind, Tone]> = {
+  "full-stack": ["diagram", "cobalt"],
   "system-design": ["diagram", "cobalt"],
   networking: ["diagram", "ink"],
   "ai-engineering": ["code", "yellow"],
+  founder: ["chat", "ink"],
+  frontend: ["layout", "ink"],
+  backend: ["database", "cobalt"],
   "git-basics": ["branch", "ink"],
   "linux-shell": ["terminal", "ink"],
   "sql-basics": ["database", "cobalt"],

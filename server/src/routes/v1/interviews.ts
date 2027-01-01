@@ -33,7 +33,7 @@ router.get("/tracks", async (_req, res) => {
 
 router.post("/attempts", validateBody(startAttemptBody),
   userRateLimit({ scope: "track-start", max: 12, message: "Please wait before starting again." }),
-  async (req, res) => { ok(res, await startAttempt(req.user!.id, req.body)); });
+  async (req, res) => { ok(res, await startAttempt(req.user!, req.body)); });
 router.get("/attempts/active", async (req, res) => {
   const userId = req.user!.id;
   const [row, latestReportId] = await Promise.all([activeAttempt(userId), latestReportAttemptId(userId)]);

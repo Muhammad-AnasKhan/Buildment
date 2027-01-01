@@ -3,7 +3,8 @@ export type HistoryPage = {
   more: boolean;
   items: {
     id: string;
-    trackId: string;
+    trackId: string | null;
+    kind?: "track" | "assigned" | "custom";
     track: string;
     date: string;
     status: string;

@@ -6,8 +6,17 @@ import { evaluateInterview, readRubric } from "./evaluation.js";
 import { scoreInterview } from "./scoring.js";
 
 const eligible = {
-  trackId: { not: null }, status: "FINISHED" as const, cancelledAt: null,
-  endReason: "Submitted", finishedAt: { not: null }, turnCount: { gt: 0 },
+  blockId: null,
+  OR: [
+    { trackId: { not: null } },
+    { assignedInterviewId: { not: null } },
+    { customTopic: { not: null } },
+  ],
+  status: "FINISHED" as const,
+  cancelledAt: null,
+  endReason: "Submitted",
+  finishedAt: { not: null },
+  turnCount: { gt: 0 },
 };
 
 export async function latestReportAttemptId(userId: string) {

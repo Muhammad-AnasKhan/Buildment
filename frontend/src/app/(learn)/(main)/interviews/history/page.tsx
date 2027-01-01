@@ -36,6 +36,16 @@ export default async function History({ searchParams }: { searchParams: Promise<
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-semibold">{item.track}</h2>
+              {item.kind === "assigned" && (
+                <span className="inline-flex items-center rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                  Mentor assigned
+                </span>
+              )}
+              {item.kind === "custom" && (
+                <span className="inline-flex items-center rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                  Custom topic
+                </span>
+              )}
               <span className={cn("inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium", attemptStatusBadge(item.status))}>
                 {item.status}
               </span>
@@ -56,7 +66,9 @@ export default async function History({ searchParams }: { searchParams: Promise<
                 </strong>
               </div>
             )}
-            <Link aria-label={"Track progress for " + item.track} className="inline-flex min-h-11 items-center text-sm underline" href={"/interviews/history/" + encodeURIComponent(item.trackId)}>Track progress</Link>
+            {item.trackId && (
+              <Link aria-label={"Track progress for " + item.track} className="inline-flex min-h-11 items-center text-sm underline" href={"/interviews/history/" + encodeURIComponent(item.trackId)}>Track progress</Link>
+            )}
             {item.report && <Link aria-label={labels[item.report] + " for " + item.track + " on " + new Date(item.date).toUTCString()} className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline" href={"/interviews/" + encodeURIComponent(item.id) + "/report"}>
               {labels[item.report]}
             </Link>}

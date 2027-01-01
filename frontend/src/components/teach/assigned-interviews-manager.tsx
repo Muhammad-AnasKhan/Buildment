@@ -672,9 +672,16 @@ function AssignedInterviewsManagerInner({
                                     <span className="truncate font-medium text-foreground">
                                       {session.learnerName ?? session.learnerEmail}
                                     </span>
-                                    <span className="shrink-0 tabular-nums text-muted-foreground">
-                                      {session.turnCount} turns
-                                    </span>
+                                    <div className="flex shrink-0 items-center gap-2 tabular-nums">
+                                      {typeof session.score === "number" ? (
+                                        <span className="rounded bg-secondary px-1.5 py-0.5 font-semibold text-primary">
+                                          {session.score}/100
+                                        </span>
+                                      ) : null}
+                                      <span className="text-muted-foreground">
+                                        {session.turnCount} turns
+                                      </span>
+                                    </div>
                                   </div>
                                   {session.summary?.headline ? (
                                     <p className="mt-1 text-muted-foreground">{session.summary.headline}</p>

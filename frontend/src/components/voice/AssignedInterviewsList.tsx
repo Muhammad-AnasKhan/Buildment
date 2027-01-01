@@ -75,7 +75,7 @@ function AssignedInterviewsListInner({
 
       <ul className="grid gap-4 md:grid-cols-2">
         {items.map((item) => {
-          const completed = item.latestSession?.status === "FINISHED";
+          const completed = Boolean(item.latestReportId) || item.latestSession?.status === "FINISHED";
           const interviewer = item.interviewerName
             ? `${item.interviewerName}, ${item.interviewerRole}`
             : item.interviewerRole;

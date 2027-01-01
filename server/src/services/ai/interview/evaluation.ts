@@ -25,6 +25,83 @@ export function readRubric(value: unknown) {
   return result.data;
 }
 
+export function buildAssignedInterviewRubric(assigned: {
+  title: string;
+  interviewerRole: string;
+  mentorInstructions: string;
+  privateRubric: string | null;
+}): TrackRubric {
+  const guidance = assigned.privateRubric?.trim() || assigned.mentorInstructions.trim();
+  return readRubric({
+    name: assigned.title,
+    rubricVersion: 1,
+    evaluationGuidance: guidance,
+    weakBelow: 60,
+    topics: [
+      {
+        slug: "role-execution",
+        name: "Role expectations",
+        criteria: [`Demonstrates the practical judgement expected for ${assigned.interviewerRole}.`],
+        weight: 30,
+      },
+      {
+        slug: "technical-depth",
+        name: "Depth and trade-offs",
+        criteria: ["Supports decisions with concrete details, trade-offs and edge cases."],
+        weight: 30,
+      },
+      {
+        slug: "problem-solving",
+        name: "Problem-solving",
+        criteria: ["Breaks down follow-up constraints clearly and adapts with observable reasoning."],
+        weight: 25,
+      },
+      {
+        slug: "communication",
+        name: "Clarity and communication",
+        criteria: ["Answers the question directly with structured, concise reasoning."],
+        weight: 15,
+      },
+    ],
+  });
+}
+
+export function buildCustomTopicRubric(topic: string): TrackRubric {
+  const clean = topic.trim();
+  return readRubric({
+    name: clean,
+    rubricVersion: 1,
+    evaluationGuidance: `Evaluate practical readiness for ${clean}. Reward concrete examples, accurate reasoning, trade-off awareness and clear communication.`,
+    weakBelow: 60,
+    topics: [
+      {
+        slug: "fundamentals",
+        name: "Core fundamentals",
+        criteria: [`Demonstrates accurate foundational knowledge for ${clean}.`],
+        weight: 30,
+      },
+      {
+        slug: "application",
+        name: "Practical application",
+        criteria: ["Applies concepts to real examples and realistic edge cases."],
+        weight: 30,
+      },
+      {
+        slug: "problem-solving",
+        name: "Problem-solving and trade-offs",
+        criteria: ["Analyzes constraints, debugging steps and trade-offs clearly."],
+        weight: 25,
+      },
+      {
+        slug: "communication",
+        name: "Clarity and structure",
+        criteria: ["Explains reasoning concisely and answers follow-up questions directly."],
+        weight: 15,
+      },
+    ],
+  });
+}
+
 const mark = z.int().min(0).max(100);
 const assessment = z.strictObject({
   answer: z.int().positive(),

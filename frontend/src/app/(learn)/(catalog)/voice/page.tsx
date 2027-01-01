@@ -41,7 +41,7 @@ export default async function VoicePage({ searchParams }: { searchParams: Search
   const initialMode: VoiceMode | null = (rawMode as VoiceMode | null) ?? null;
   const initialTopic = typeof query.topic === "string" ? query.topic : undefined;
   // Mock interviews were a mode here before they got their own page.
-  if (initialMode === "interview") redirect(`/mock-interviews${initialTopic ? `?topic=${encodeURIComponent(initialTopic)}` : ""}`);
+  if (initialMode === "interview") redirect(`/interviews${initialTopic ? `?topic=${encodeURIComponent(initialTopic)}` : ""}`);
 
   return (
     <AreaPage>

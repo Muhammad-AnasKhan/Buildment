@@ -16,7 +16,7 @@ export function SiteFooter() {
         { href: "/catalog", label: "Courses" },
         { href: "/catalog?price=free", label: "Free courses" },
         { href: "/labs", label: "Labs" },
-        { href: "/mock-interviews", label: "Mock interviews" },
+        { href: "/interviews", label: "Interviews" },
         { href: "/voice", label: "Voice tutors" },
         { href: "/learn", label: "All areas" },
       ],
