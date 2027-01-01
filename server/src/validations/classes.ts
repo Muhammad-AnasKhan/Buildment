@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { id, params } from "./common.js";
+import { email, id, params } from "./common.js";
 
 const name = z.string().trim().min(2, "Give the class a name.").max(120);
 const when = z.string().datetime({ offset: true }).nullable();
@@ -30,6 +30,20 @@ export const updateClassBody = z
     teacherId: id.optional(),
   })
   .refine(datesInOrder, datesMessage);
+
+/** The organisation's learners to add, by id (picked from the list) and/or email (pasted). */
+export const addClassLearnersBody = z
+  .object({
+    userIds: z.array(id).max(200).default([]),
+    emails: z.array(email).max(200).default([]),
+  })
+  .refine((value) => value.userIds.length + value.emails.length > 0, { message: "Choose at least one learner.", path: ["userIds"] });
+
+export const classLearnerCandidatesQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  offset: z.coerce.number().int().min(0).max(10_000).default(0),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
 
 /** `dueAt: null` clears a module's due date. */
 export const classDueDatesBody = z.object({

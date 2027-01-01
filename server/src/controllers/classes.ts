@@ -47,6 +47,17 @@ export async function setDueDates(req: Request, res: Response) {
 }
 
 // DELETE /api/v1/teach/classes/:classId/members/:userId
+// GET /api/v1/teach/classes/:classId/learner-candidates?q=&offset=&limit=
+export async function listLearnerCandidates(req: Request, res: Response) {
+  const { q, offset, limit } = req.query as { q?: string; offset?: number; limit?: number };
+  ok(res, await classes.listClassLearnerCandidates(req.user!, param(req, "classId"), { q, offset, limit }));
+}
+
+// POST /api/v1/teach/classes/:classId/members
+export async function addLearners(req: Request, res: Response) {
+  ok(res, await classes.addClassLearners(req.user!, param(req, "classId"), req.body));
+}
+
 export async function removeMember(req: Request, res: Response) {
   await classes.removeClassMember(req.user!, param(req, "classId"), param(req, "userId"));
   noContent(res);

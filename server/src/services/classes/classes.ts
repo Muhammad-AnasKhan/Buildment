@@ -1,6 +1,9 @@
 import { randomInt } from "node:crypto";
 import {
   CLASS_ERROR_CODES,
+  type AddClassLearnersResult,
+  type ClassLearnerCandidate,
+  type ClassLearnerCandidatesView,
   type ClassCourseOptionsView,
   type ClassCourseRef,
   type ClassEnrollmentState,
@@ -26,6 +29,7 @@ import { buildLearnerModuleCompletionResolver } from "../learner/org-training.js
 import { reserveClassMemberSeats } from "../organizations/seats.js";
 import { getOrganizationPolicy } from "../organizations/policies.js";
 import { hasOrganizationRemoval, lockOrganizationMemberships } from "../organizations/membership-state.js";
+import { logger } from "../../utils/logger.js";
 
 // A class is a teacher's named group of learners. Learners join with a code, which
 // gives the teacher sight of their progress in the class's courses and nothing else.
@@ -281,6 +285,167 @@ export async function removeClassMember(user: SessionUser, classId: string, user
   await requireOwnClass(user, classId);
   const removed = await prisma.teachingClassMember.deleteMany({ where: { classId, userId } });
   if (!removed.count) throw new NotFoundError("That learner is not in this class.");
+}
+
+// ─── Adding the organisation's learners ──────────────────────────────────────
+
+const CANDIDATE_LIMIT = 20;
+
+/** Thrown inside one learner's transaction to undo their join when no seat is left. */
+class NoSeatLeft extends Error {}
+
+/** An organisation class the viewer runs, still open to new learners. */
+async function requireOpenOrganizationClass(user: SessionUser, classId: string, now = new Date()) {
+  const found = await requireOwnClass(user, classId);
+  if (!found.organizationId) {
+    throw new UnprocessableError("Only an organisation's class can add its learners. Share the join link instead.", CLASS_ERROR_CODES.CLASS_NOT_IN_ORGANIZATION);
+  }
+  if (found.archivedAt) throw new ConflictError("This class is archived, so no one can be added.", CLASS_ERROR_CODES.CLASS_ARCHIVED);
+  if (found.endsAt && found.endsAt <= now) throw new ConflictError("This class has ended.", CLASS_ERROR_CODES.CLASS_ENDED);
+  return { ...found, organizationId: found.organizationId };
+}
+
+/** Whether the viewer may see learners' emails: admins always, mentors when the organisation allows reports. */
+async function emailsVisible(user: SessionUser, organizationId: string, policyReports: boolean) {
+  const { role } = await requireMembership(user, organizationId);
+  return role === "ADMIN" || policyReports;
+}
+
+type LearnerRow = { userId: string; user: { name: string | null; email: string | null; image: string | null } };
+const toCandidate = (row: LearnerRow, showEmail: boolean): ClassLearnerCandidate => ({
+  userId: row.userId,
+  name: row.user.name ?? "Unnamed learner",
+  email: showEmail ? row.user.email : null,
+  image: row.user.image,
+});
+
+/** The organisation's learners who are not in the class yet. Only LEARNER members are offered. */
+export async function listClassLearnerCandidates(
+  user: SessionUser,
+  classId: string,
+  options: { q?: string; offset?: number; limit?: number } = {},
+): Promise<ClassLearnerCandidatesView> {
+  const found = await requireOwnClass(user, classId);
+  if (!found.organizationId) return { candidates: [], canAddByEmail: false, hasMore: false, nextOffset: null };
+  const policy = await getOrganizationPolicy(found.organizationId);
+  const showEmail = await emailsVisible(user, found.organizationId, policy.effective.reportsEnabled);
+  const needle = options.q?.trim();
+  const limit = Math.max(1, Math.min(50, options.limit ?? CANDIDATE_LIMIT));
+  const offset = Math.max(0, options.offset ?? 0);
+  const rows = await prisma.organizationMember.findMany({
+    where: {
+      organizationId: found.organizationId,
+      role: "LEARNER",
+      user: {
+        classMemberships: { none: { classId } },
+        ...(needle
+          ? { OR: [{ name: { contains: needle, mode: "insensitive" as const } }, ...(showEmail ? [{ email: { contains: needle, mode: "insensitive" as const } }] : [])] }
+          : {}),
+      },
+    },
+    orderBy: [{ user: { name: "asc" } }, { userId: "asc" }],
+    skip: offset,
+    take: limit + 1,
+    select: { userId: true, user: { select: { name: true, email: true, image: true } } },
+  });
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  return {
+    candidates: page.map((row) => toCandidate(row, showEmail)),
+    canAddByEmail: showEmail,
+    hasMore,
+    nextOffset: hasMore ? offset + page.length : null,
+  };
+}
+
+/**
+ * Adds the organisation's learners to one of its classes, by id or by email. The same rules as joining with the
+ * code apply: seats are reserved (and a learner is left out when the policy rejects full classes), and the
+ * class's free courses are opened for them. Anyone who is not one of the organisation's learners is reported as
+ * not found, whether or not they have an account.
+ */
+export async function addClassLearners(
+  user: SessionUser,
+  classId: string,
+  input: { userIds: string[]; emails: string[] },
+): Promise<AddClassLearnersResult> {
+  const found = await requireOpenOrganizationClass(user, classId);
+  const organizationId = found.organizationId;
+  const policy = await getOrganizationPolicy(organizationId);
+  const showEmail = await emailsVisible(user, organizationId, policy.effective.reportsEnabled);
+
+  const userIds = [...new Set(input.userIds)];
+  const emails = [...new Set(input.emails.map((value) => value.trim().toLowerCase()))];
+  if (!showEmail && emails.length > 0) {
+    throw new ForbiddenError("Adding learners by email is disabled while learner emails are hidden from mentors.");
+  }
+  const learners = await prisma.organizationMember.findMany({
+    where: {
+      organizationId,
+      role: "LEARNER",
+      userId: { not: found.teacherId },
+      OR: [{ userId: { in: userIds } }, ...emails.map((value) => ({ user: { email: { equals: value, mode: "insensitive" as const } } }))],
+    },
+    select: { userId: true, user: { select: { name: true, email: true, image: true } } },
+  });
+  const matchedIds = new Set(learners.map((row) => row.userId));
+  const matchedEmails = new Set(learners.map((row) => row.user.email?.toLowerCase()).filter(Boolean));
+
+  const result: AddClassLearnersResult = {
+    added: [],
+    alreadyInClass: [],
+    noSeat: [],
+    notFound: emails.filter((value) => !matchedEmails.has(value)),
+    skippedIds: userIds.filter((value) => !matchedIds.has(value)),
+  };
+
+  for (const learner of learners) {
+    try {
+      const outcome = await prisma.$transaction(async (tx) => {
+        const existing = await tx.teachingClassMember.findUnique({ where: { classId_userId: { classId, userId: learner.userId } }, select: { id: true } });
+        if (existing) return "already" as const;
+        await tx.teachingClassMember.create({ data: { classId, userId: learner.userId } });
+        const seatReserved = await reserveClassMemberSeats(learner.userId, classId, tx);
+        // Throw inside the transaction so a rejected add never commits.
+        if (!seatReserved && policy.effective.fullSeatBehavior === "REJECT") throw new NoSeatLeft();
+        return "added" as const;
+      });
+      (outcome === "already" ? result.alreadyInClass : result.added).push(toCandidate(learner, showEmail));
+    } catch (error) {
+      if (error instanceof NoSeatLeft) {
+        result.noSeat.push(toCandidate(learner, showEmail));
+      } else if ((error as { code?: string })?.code === "P2002") {
+        // Another request (or the learner joining with the link) added them concurrently.
+        result.alreadyInClass.push(toCandidate(learner, showEmail));
+      } else {
+        throw error;
+      }
+    }
+  }
+
+  if (result.added.length) {
+    const freeCourses = await prisma.teachingClassCourse.findMany({
+      where: { classId, course: { status: "PUBLISHED", pricingType: "FREE" } },
+      select: { courseId: true },
+    });
+    for (const learner of result.added) {
+      for (const { courseId } of freeCourses) {
+        try {
+          await selfEnroll(learner.userId, courseId);
+        } catch (error) {
+          // Already in the course (or part-way through a checkout): the class simply picks that up.
+          // Isolate unexpected per-learner failures so remaining added learners still get enrolled.
+          if (!(error instanceof ConflictError)) {
+            logger.warn(
+              { err: error, classId, userId: learner.userId, courseId },
+              "failed to enrol added class learner in free course",
+            );
+          }
+        }
+      }
+    }
+  }
+  return result;
 }
 
 const enrollmentStateSelect = {
