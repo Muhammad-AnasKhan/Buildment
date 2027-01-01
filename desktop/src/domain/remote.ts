@@ -21,7 +21,7 @@ export function isAllowedRemoteRequest(path: unknown, method: unknown): boolean 
 }
 
 // Web pages the desktop app may open in the browser: checkout, settings, notifications, questions,
-// and a shell lab's page (there the lab runs on the hosted lab machines, with no Docker needed).
+// and a shell lab's page (the lab needs no Docker there).
 const WEB_PATH = /^\/(courses\/[a-z0-9-]+\/checkout|labs\/shell\/[a-z0-9-]+|settings|notifications|my-questions|help)(\/[A-Za-z0-9_-]+)*\/?$/;
 
 export function isAllowedWebPath(path: unknown): boolean {

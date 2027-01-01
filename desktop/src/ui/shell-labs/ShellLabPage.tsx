@@ -87,7 +87,7 @@ type Step = ShellLabView['stepList'][number];
 
 export function ShellLabPage({ slug, onBack }: { slug: string; onBack: () => void }) {
   const [api] = useState(() => window.buildment.shellLabs);
-  // The same lab on the website, where it runs on the hosted lab machines instead of this computer's Docker.
+  // The same lab on the website, where it does not need this computer's Docker.
   const openOnWeb = () => void window.buildment.openWeb(`/labs/shell/${slug}`);
   const [view, setView] = useState<ShellLabView | null>(null);
   const [status, setStatus] = useState<ShellLabStatus | null>(null);
@@ -294,7 +294,7 @@ export function ShellLabPage({ slug, onBack }: { slug: string; onBack: () => voi
     <div className="flex h-full flex-col items-center justify-center">
       <DockerSetup api={api} onReady={() => void refresh()} />
       <p className="max-w-md px-8 pb-8 text-center text-sm leading-relaxed text-white/70">
-        No Docker? This lab also runs on the Edorax website, on our lab machines.{' '}
+        No Docker? This lab also runs on the Edorax website.{' '}
         <button type="button" onClick={openOnWeb} className="font-semibold text-white underline underline-offset-4 hover:text-white/80">
           Continue on the web
         </button>
@@ -351,7 +351,7 @@ export function ShellLabPage({ slug, onBack }: { slug: string; onBack: () => voi
             <button
               type="button"
               onClick={openOnWeb}
-              title="Open this lab on the Edorax website. It runs there on our lab machines, so Docker is not needed. Your passed steps are saved on your account."
+              title="Open this lab on the Edorax website, where you do not need Docker. Your passed steps are saved on your account."
               className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:border-primary"
             >
               <ExternalLink size={13} /> Continue on the web
