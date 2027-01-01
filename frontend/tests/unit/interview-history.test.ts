@@ -31,3 +31,18 @@ it("tags mentor-assigned and custom-topic interviews and omits track progress li
   expect(html).toContain("/c1/report");
   expect(html).not.toContain("Track progress");
 });
+
+it("links earlier voice interview sessions to /interviews/past/:id", async () => {
+  load.mockResolvedValueOnce({
+    more: false,
+    items: [
+      { id: "old-1", trackId: null, kind: "legacy", date: "2026-12-20T00:00:00Z", track: "Backend system design", status: "Submitted", reason: null, score: null, report: "READY" },
+      { id: "old-2", trackId: null, kind: "legacy", date: "2026-12-19T00:00:00Z", track: "Frontend React", status: "Left early", reason: "Ended before report", score: null, report: "NOT_REQUESTED" },
+    ],
+  });
+  const html = renderToStaticMarkup(await History({ searchParams: Promise.resolve({}) }));
+  expect(html).toContain("Earlier interview");
+  expect(html).toContain("/interviews/past/old-1");
+  expect(html).toContain("/interviews/past/old-2");
+  expect(html).toContain("Get my report");
+});

@@ -4,7 +4,7 @@ export type HistoryPage = {
   items: {
     id: string;
     trackId: string | null;
-    kind?: "track" | "assigned" | "custom";
+    kind?: "track" | "assigned" | "custom" | "legacy";
     track: string;
     date: string;
     status: string;

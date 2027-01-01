@@ -46,6 +46,11 @@ export default async function History({ searchParams }: { searchParams: Promise<
                   Custom topic
                 </span>
               )}
+              {item.kind === "legacy" && (
+                <span className="inline-flex items-center rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                  Earlier interview
+                </span>
+              )}
               <span className={cn("inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium", attemptStatusBadge(item.status))}>
                 {item.status}
               </span>
@@ -69,9 +74,19 @@ export default async function History({ searchParams }: { searchParams: Promise<
             {item.trackId && (
               <Link aria-label={"Track progress for " + item.track} className="inline-flex min-h-11 items-center text-sm underline" href={"/interviews/history/" + encodeURIComponent(item.trackId)}>Track progress</Link>
             )}
-            {item.report && <Link aria-label={labels[item.report] + " for " + item.track + " on " + new Date(item.date).toUTCString()} className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline" href={"/interviews/" + encodeURIComponent(item.id) + "/report"}>
-              {labels[item.report]}
-            </Link>}
+            {item.report && (
+              <Link
+                aria-label={labels[item.report] + " for " + item.track + " on " + new Date(item.date).toUTCString()}
+                className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+                href={
+                  item.kind === "legacy"
+                    ? "/interviews/past/" + encodeURIComponent(item.id)
+                    : "/interviews/" + encodeURIComponent(item.id) + "/report"
+                }
+              >
+                {item.kind === "legacy" && item.report === "NOT_REQUESTED" ? "Get my report" : labels[item.report]}
+              </Link>
+            )}
           </div>
         </li>;
       })}

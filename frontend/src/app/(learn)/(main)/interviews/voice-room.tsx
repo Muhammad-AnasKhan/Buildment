@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Clock3,
   FileCheck2,
-  KeyRound,
   Maximize2,
   MessageSquareText,
   Mic,
@@ -804,6 +803,13 @@ function VoiceRoomInner({ target, resumed, leave, headingRef }: {
             )}
           </div>
 
+          <p className="text-xs leading-5 text-muted-foreground">
+            Your voice audio goes to Gemini and your transcript is saved for scoring. Calls use your Gemini API key and may incur charges on your key.{" "}
+            <Link className="font-medium text-primary underline underline-offset-4" href="/settings/profile#interview-gemini-key">
+              Manage your Gemini interview key
+            </Link>
+          </p>
+
           {attempt && (
             <div className="space-y-2 border-t border-border pt-4">
               <div className="flex flex-wrap gap-2">
@@ -818,14 +824,6 @@ function VoiceRoomInner({ target, resumed, leave, headingRef }: {
               {!hasAnswer && <p className="text-xs text-muted-foreground">Submit becomes available after your first answer.</p>}
             </div>
           )}
-
-          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
-            <KeyRound className="size-3.5 shrink-0" aria-hidden />
-            <span>Uses your Gemini key.</span>
-            <Link className="font-medium text-primary underline underline-offset-4" href="/settings/profile#interview-gemini-key">
-              Manage your Gemini interview key
-            </Link>
-          </div>
         </div>
       </div>
 
