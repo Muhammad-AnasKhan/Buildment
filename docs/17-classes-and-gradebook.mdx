@@ -38,7 +38,7 @@ a course for their own students on catalog courses they did not write. A course 
 | `TeachingClass` | Name, join code, teacher, optional start and end, archived flag, and the organisation that runs it (null for a teacher's own class). |
 | `TeachingClassCourse` | The courses the class follows, in the teacher's order. |
 | `TeachingClassMember` | One row per learner in the class. |
-| `TeachingClassDueDate` | A due date for one module in one class. |
+| `TeachingClassDueDate` | A due date for one module in one class. A deadline for the whole course is `TeachingClassCourse.dueAt`; a course can have both. |
 
 Nothing about marks is stored for a class. The gradebook reads what the reader already records.
 
@@ -56,6 +56,7 @@ One row per learner. For each course, in order:
   release is marked against the lessons they were given.
 - A cell is **late** when the module has a due date and it is past the date and unfinished, or it
   was finished after the date.
+- The course total is **late** the same way against the whole-course deadline, by when the course was completed.
 - A learner who is not enrolled in a course has no cells for it.
 - The spreadsheet export has a mark column per item, a progress column where that applies, a
   "late" column for items with a due date, and a count of late items.
@@ -72,7 +73,7 @@ Teacher, under `/api/v1/teach/classes` (instructor only):
 | `GET /:classId` | Courses, modules with due dates, roster |
 | `PATCH /:classId` | Rename, change dates or courses, archive or reopen |
 | `POST /:classId/rotate-code` | New join code; the old one stops working |
-| `PUT /:classId/due-dates` | Set or clear module due dates |
+| `PUT /:classId/due-dates` | Set or clear due dates: `items` for modules, `courses` for whole courses |
 | `DELETE /:classId/members/:userId` | Remove a learner |
 | `GET /:classId/gradebook` | The gradebook |
 | `GET /:classId/gradebook/export` | The gradebook as CSV |

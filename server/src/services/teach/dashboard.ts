@@ -7,7 +7,7 @@ import type {
 } from "../../shared/api/teach-dashboard.js";
 import { prisma } from "../../db/prisma.js";
 import type { SessionUser } from "../../types/auth.js";
-import { CONFIRMED_ENROLLMENT_WHERE } from "../enrollment/lifecycle.js";
+import { CONFIRMED_ENROLLMENT_WHERE, isEnrollmentCompleted } from "../enrollment/lifecycle.js";
 import { closedWrongCheckpoints } from "../progress/attention.js";
 import { mentoredCoursesWhere } from "./access.js";
 import { activityState, average } from "./helpers.js";
@@ -51,7 +51,7 @@ export async function loadTeachDashboard(user: SessionUser, now = new Date()): P
         name: true,
         organization: { select: { name: true, type: true } },
         members: { select: { userId: true } },
-        courses: { select: { courseId: true } },
+        courses: { select: { courseId: true, dueAt: true } },
         dueDates: {
           select: {
             moduleId: true,
@@ -83,6 +83,8 @@ export async function loadTeachDashboard(user: SessionUser, now = new Date()): P
             userId: true,
             courseId: true,
             status: true,
+            lifecycle: true,
+            completedAt: true,
             percentComplete: true,
             pendingReviews: true,
             lastActiveAt: true,
@@ -227,9 +229,28 @@ export async function loadTeachDashboard(user: SessionUser, now = new Date()): P
   // Compute overdue counts per class and per (userId, courseId).
   const overdueLearnersSet = new Set<string>();
   const overdueByUserCourse = new Map<string, number>();
+  const finishedCourses = new Set(enrollments.filter(isEnrollmentCompleted).map((row) => `${row.userId}:${row.courseId}`));
+  /** Learners past a whole-course deadline. A course this teacher does not mentor has no progress loaded, so it is skipped. */
+  const countOverdueCourses = (cls: (typeof classes)[number]): number => {
+    let count = 0;
+    for (const { courseId, dueAt } of cls.courses) {
+      if (!dueAt || dueAt.getTime() >= nowMs || !courseById.has(courseId)) continue;
+      for (const { userId } of cls.members) {
+        const key = `${userId}:${courseId}`;
+        if (finishedCourses.has(key)) continue;
+        count += 1;
+        overdueLearnersSet.add(userId);
+        overdueByUserCourse.set(key, (overdueByUserCourse.get(key) ?? 0) + 1);
+      }
+    }
+    return count;
+  };
   const classSnapshots: TeachDashboardClassSnapshot[] = classes.slice(0, CLASS_LIMIT).map((cls) => {
-    let classOverdue = 0;
+    let classOverdue = countOverdueCourses(cls);
     let nextDueAt: Date | null = null;
+    for (const { dueAt } of cls.courses) {
+      if (dueAt && dueAt.getTime() >= nowMs && (!nextDueAt || dueAt < nextDueAt)) nextDueAt = dueAt;
+    }
     for (const due of cls.dueDates) {
       if (due.dueAt.getTime() >= nowMs) {
         if (!nextDueAt || due.dueAt.getTime() < nextDueAt.getTime()) nextDueAt = due.dueAt;
@@ -263,6 +284,7 @@ export async function loadTeachDashboard(user: SessionUser, now = new Date()): P
 
   // Also count overdue learners in any remaining classes beyond CLASS_LIMIT for accurate KPIs.
   for (const cls of classes.slice(CLASS_LIMIT)) {
+    countOverdueCourses(cls);
     for (const due of cls.dueDates) {
       if (!pastDueModuleIds.has(due.moduleId)) continue;
       const requiredChapters = due.module.chapters.map((ch) => ch.id);

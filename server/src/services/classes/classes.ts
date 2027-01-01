@@ -250,10 +250,15 @@ export async function rotateClassCode(user: SessionUser, classId: string): Promi
   return toSummary(row);
 }
 
+export type ClassDueDatesInput = {
+  items: Array<{ moduleId: string; dueAt: string | null }>;
+  courses: Array<{ courseId: string; dueAt: string | null }>;
+};
+
 export async function setClassDueDates(
   user: SessionUser,
   classId: string,
-  items: Array<{ moduleId: string; dueAt: string | null }>
+  { items, courses }: ClassDueDatesInput
 ): Promise<TeachClassDetail> {
   await requireOwnClass(user, classId);
   const moduleIds = [...new Set(items.map((item) => item.moduleId))];
@@ -263,8 +268,15 @@ export async function setClassDueDates(
   if (inClass !== moduleIds.length) {
     throw new UnprocessableError("One of these modules is not part of this class's courses.", CLASS_ERROR_CODES.MODULE_NOT_IN_CLASS);
   }
-  await prisma.$transaction(
-    items.map((item) =>
+  const courseIds = [...new Set(courses.map((item) => item.courseId))];
+  if ((await prisma.teachingClassCourse.count({ where: { classId, courseId: { in: courseIds } } })) !== courseIds.length) {
+    throw new UnprocessableError("One of these courses is not part of this class.", CLASS_ERROR_CODES.COURSE_NOT_AVAILABLE);
+  }
+  await prisma.$transaction([
+    ...courses.map((item) =>
+      prisma.teachingClassCourse.updateMany({ where: { classId, courseId: item.courseId }, data: { dueAt: toDate(item.dueAt) } })
+    ),
+    ...items.map((item) =>
       item.dueAt === null
         ? prisma.teachingClassDueDate.deleteMany({ where: { classId, moduleId: item.moduleId } })
         : prisma.teachingClassDueDate.upsert({
@@ -272,8 +284,8 @@ export async function setClassDueDates(
             create: { classId, moduleId: item.moduleId, dueAt: new Date(item.dueAt) },
             update: { dueAt: new Date(item.dueAt) },
           })
-    )
-  );
+    ),
+  ]);
   return loadTeacherClass(user, classId);
 }
 
@@ -317,6 +329,7 @@ export async function loadTeacherClass(user: SessionUser, classId: string): Prom
       courses: {
         orderBy: { order: "asc" },
         select: {
+          dueAt: true,
           course: {
             select: {
               ...courseRefSelect,
@@ -342,9 +355,10 @@ export async function loadTeacherClass(user: SessionUser, classId: string): Prom
 
   return {
     ...toSummary({ ...row, courses: row.courses.map((item) => ({ course: { id: item.course.id, slug: item.course.slug, title: item.course.title } })) }),
-    courses: row.courses.map(({ course }) => ({
+    courses: row.courses.map(({ course, dueAt }) => ({
       id: course.id, organizationId: course.organizationId, slug: course.slug, title: course.title,
       pricingType: course.pricingType, priceCents: course.priceCents, currency: course.currency,
+      dueAt: iso(dueAt),
       modules: course.modules.map((module) => ({ ...module, dueAt: iso(dueByModule.get(module.id) ?? null) })),
     })),
     members: row.members.map((member) => ({
@@ -491,6 +505,7 @@ export async function listMyClasses(user: SessionUser): Promise<MyClassesView> {
           courses: {
             orderBy: { order: "asc" },
             select: {
+              dueAt: true,
               course: {
                 select: {
                   ...courseRefSelect,
@@ -558,7 +573,7 @@ export async function listMyClasses(user: SessionUser): Promise<MyClassesView> {
       startsAt: iso(row.startsAt),
       endsAt: iso(row.endsAt),
       joinedAt: joinedAt.toISOString(),
-      courses: row.courses.flatMap(({ course }) => {
+      courses: row.courses.flatMap(({ course, dueAt }) => {
         if (course.status !== "PUBLISHED") return [];
         const standing = describeEnrollment(byCourse.get(course.id));
         return [{
@@ -572,13 +587,16 @@ export async function listMyClasses(user: SessionUser): Promise<MyClassesView> {
           currency: course.currency,
           state: standing.state,
           percentComplete: standing.percentComplete,
-          dueDates: row.dueDates
-            .filter((due) => due.module.courseId === course.id)
-            .flatMap((due) => {
-              const resolved = resolveDueModule(due.module);
-              if (!resolved) return [];
-              return [{ moduleId: due.module.id, title: resolved.title, dueAt: due.dueAt.toISOString(), done: resolved.done }];
-            }),
+          dueDates: [
+            ...row.dueDates
+              .filter((due) => due.module.courseId === course.id)
+              .flatMap((due) => {
+                const resolved = resolveDueModule(due.module);
+                if (!resolved) return [];
+                return [{ moduleId: due.module.id, title: resolved.title, dueAt: due.dueAt.toISOString(), done: resolved.done }];
+              }),
+            ...(dueAt ? [{ moduleId: null, title: "Whole course", dueAt: dueAt.toISOString(), done: standing.state === "completed" }] : []),
+          ].sort((a, b) => a.dueAt.localeCompare(b.dueAt)),
         }];
       }),
     })),

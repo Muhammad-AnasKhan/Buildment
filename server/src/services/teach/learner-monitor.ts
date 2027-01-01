@@ -14,7 +14,7 @@ import { prisma } from "../../db/prisma.js";
 import type { SessionUser } from "../../types/auth.js";
 import { NotFoundError } from "../../utils/errors.js";
 import { applyModuleVersions, readModuleVersionChoices, readReleaseContent, variantForRelease, type ReleaseContent } from "../courses/releases.js";
-import { CONFIRMED_ENROLLMENT_WHERE } from "../enrollment/lifecycle.js";
+import { CONFIRMED_ENROLLMENT_WHERE, isEnrollmentCompleted } from "../enrollment/lifecycle.js";
 import { utcDateOnly } from "../progress/heartbeat.js";
 import { mentoredCoursesWhere } from "./access.js";
 import { average } from "./helpers.js";
@@ -148,7 +148,7 @@ export async function loadLearnerMonitor(
   ] = await Promise.all([
     prisma.enrollment.findMany({
       where: { id: { in: enrollmentIds } },
-      select: { id: true, courseId: true, releaseId: true, variantSlug: true, moduleVersions: true },
+      select: { id: true, courseId: true, releaseId: true, variantSlug: true, moduleVersions: true, lifecycle: true, status: true, completedAt: true },
     }),
     prisma.dailyActivity.findMany({
       where: { enrollmentId: { in: enrollmentIds }, date: { gte: since, lte: today } },
@@ -244,6 +244,7 @@ export async function loadLearnerMonitor(
       select: {
         id: true,
         name: true,
+        courses: { where: { courseId: { in: courseIds }, dueAt: { not: null } }, select: { id: true, courseId: true, dueAt: true } },
         dueDates: {
           where: { module: { courseId: { in: courseIds }, archivedAt: null } },
           orderBy: { dueAt: "asc" },
@@ -413,7 +414,7 @@ export async function loadLearnerMonitor(
   const topFailedCapstones = failedCapstones.slice(0, MAX_FAILED_CAPSTONES);
 
   // 5. Class module deadlines (release-aware, matching classes/gradebook.ts)
-  const hasDueDates = classRows.some((cls) => cls.dueDates.length > 0);
+  const hasDueDates = classRows.some((cls) => cls.dueDates.length > 0 || cls.courses.length > 0);
   const deadlines: LearnerDeadlineItem[] = [];
   if (hasDueDates) {
     const enrollmentByCourseId = new Map(enrollmentMetaRows.map((row) => [row.courseId, row]));
@@ -438,6 +439,7 @@ export async function loadLearnerMonitor(
     }
 
     const moduleShapesByCourseId = new Map<string, Map<string, ModuleShape>>();
+    const chapterIdsByCourseId = new Map<string, string[]>();
     for (const course of courses) {
       const enrollmentMeta = enrollmentByCourseId.get(course.id);
       const live: ModuleShape[] = course.modules.map((mod) => ({
@@ -459,9 +461,32 @@ export async function loadLearnerMonitor(
       for (const mod of live) shapeMap.set(mod.id, mod);
       for (const mod of effective) shapeMap.set(mod.id, mod);
       moduleShapesByCourseId.set(course.id, shapeMap);
+      chapterIdsByCourseId.set(course.id, effective.flatMap((mod) => mod.chapterIds));
     }
 
     for (const cls of classRows) {
+      for (const { id, courseId, dueAt } of cls.courses) {
+        const course = courseById.get(courseId);
+        const enrollmentMeta = enrollmentByCourseId.get(courseId);
+        if (!course || !enrollmentMeta || !dueAt) continue;
+        const chapterIds = chapterIdsByCourseId.get(courseId) ?? [];
+        const finished = isEnrollmentCompleted(enrollmentMeta);
+        deadlines.push({
+          id,
+          classId: cls.id,
+          className: cls.name,
+          courseId,
+          courseSlug: course.slug,
+          courseTitle: course.title,
+          moduleId: null,
+          moduleTitle: `${course.title} (whole course)`,
+          dueAt: dueAt.toISOString(),
+          status: deadlineStatus({ dueAt, finished, finishedAtMs: enrollmentMeta.completedAt?.getTime() ?? null, nowMs }),
+          completedChapters: chapterIds.filter((chapterId) => progressByEnrollmentAndChapter.get(`${enrollmentMeta.id}:${chapterId}`)?.status === "COMPLETED").length,
+          totalChapters: chapterIds.length,
+          completedAt: finished ? (enrollmentMeta.completedAt?.toISOString() ?? null) : null,
+        });
+      }
       for (const due of cls.dueDates) {
         const course = courseById.get(due.module.courseId);
         const enrollmentMeta = enrollmentByCourseId.get(due.module.courseId);

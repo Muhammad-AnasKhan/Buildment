@@ -1,0 +1,7 @@
+<% if (titles.length > 0) { %><p>Your team <strong><%= teamName %></strong> has work due in <strong><%= courseTitle %></strong>:</p>
+<ul>
+<% titles.forEach((title) => { %>  <li><%= title %></li>
+<% }) %></ul>
+<% } else { %><p>Your team <strong><%= teamName %></strong> needs to finish the whole course <strong><%= courseTitle %></strong>.</p>
+<% } %><p>Due <strong><%= due %></strong>.</p>
+<%- include('button', { url, label: 'Open the course' }) %>

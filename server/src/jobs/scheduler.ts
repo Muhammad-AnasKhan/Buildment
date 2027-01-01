@@ -2,6 +2,7 @@ import { env, isProduction, isTest } from "../config/env.js";
 import { logger } from "../utils/logger.js";
 import { pruneAppActivity } from "../services/activity/app-activity.js";
 import { runStudyReminders } from "../services/notifications/reminders.js";
+import { runDeadlineReminders } from "../services/notifications/deadline-reminders.js";
 import { pruneNotifications } from "../services/notifications/cleanup.js";
 import { runWeeklyGoalReminders } from "../services/jobs/weekly-goal-reminders.js";
 import { runIntegrityRetention } from "../services/jobs/integrity-retention.js";
@@ -37,6 +38,7 @@ const CLEANUP_HOUR_UTC = 0;
  * services/notifications/reminders.ts). A few minutes past the hour keeps clear of the cleanup run.
  */
 const STUDY_REMINDER_MINUTE = 5;
+const DEADLINE_REMINDER_MINUTE = 10;
 const REVIEW_DIGEST_MINUTE = 15;
 /**
  * Runs shortly after midnight UTC. Settlement is idempotent per closed week, so running daily
@@ -74,6 +76,7 @@ export function nextJobRunAt(job: Pick<ScheduledJob, "hourUtc" | "minute">, from
 export function defaultJobs(): ScheduledJob[] {
   return [
     { name: "study-reminders", minute: STUDY_REMINDER_MINUTE, run: () => runStudyReminders() },
+    { name: "deadline-reminders", minute: DEADLINE_REMINDER_MINUTE, run: () => runDeadlineReminders() },
     { name: "review-digest", minute: REVIEW_DIGEST_MINUTE, run: () => runReviewDigestJob() },
     {
       name: "daily-cleanup",

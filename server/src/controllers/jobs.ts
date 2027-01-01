@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { ok } from "../utils/responses.js";
 import { pruneAppActivity } from "../services/activity/app-activity.js";
 import { runStudyReminders } from "../services/notifications/reminders.js";
+import { runDeadlineReminders } from "../services/notifications/deadline-reminders.js";
 import { processEmailOutbox } from "../services/notifications/email-outbox.js";
 import { pruneNotifications } from "../services/notifications/cleanup.js";
 import { relayUnpushedNotifications } from "../services/notifications/service.js";
@@ -15,6 +16,11 @@ import { previousLeagueWeek, resetLeaguesForWeek } from "../services/gamificatio
 // scheduler; each user is reminded at their own hour, so a once-a-day call reaches only some.
 export async function studyReminders(_req: Request, res: Response) {
   ok(res, await runStudyReminders());
+}
+
+// POST /api/v1/jobs/deadline-reminders — call hourly; each deadline is reminded 3 days and 1 day before, once each.
+export async function deadlineReminders(_req: Request, res: Response) {
+  ok(res, await runDeadlineReminders());
 }
 
 // POST /api/v1/jobs/notification-emails — sends one batch of due notification email.

@@ -130,7 +130,7 @@ function CourseRow({
                 const dueSoon = !due.done && !overdue && dueMs - nowMs <= DUE_SOON_WINDOW_MS;
                 return (
                   <li
-                    key={due.moduleId}
+                    key={due.moduleId ?? "course"}
                     className={cn(
                       "flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs",
                       due.done

@@ -272,6 +272,7 @@ export async function loadLearnerOrgTraining(userId: string): Promise<LearnerOrg
             courses: {
               orderBy: { order: "asc" },
               select: {
+                dueAt: true,
                 course: {
                   select: {
                     id: true,
@@ -435,25 +436,25 @@ export async function loadLearnerOrgTraining(userId: string): Promise<LearnerOrg
     for (const { class: row } of classMemberships) {
       if (row.organizationId !== orgId) continue;
       const courses: OrgTrainingCourse[] = [];
-      for (const { course } of row.courses) {
+      for (const { course, dueAt } of row.courses) {
         if (course.status !== "PUBLISHED") continue;
         classCourseIds.add(course.id);
         const courseDueDates: OrgTrainingDueDate[] = [];
+        const addDue = (moduleId: string | null, title: string, at: Date, done: boolean) => {
+          const overdue = !done && at.getTime() < nowMs;
+          const dueSoon = !done && !overdue && at.getTime() - nowMs <= DUE_SOON_WINDOW_MS;
+          courseDueDates.push({ moduleId, title, dueAt: at.toISOString(), done, overdue, dueSoon });
+        };
         for (const d of row.dueDates) {
           if (d.module.courseId !== course.id) continue;
           const resolved = resolveDueModule(d.module);
           if (!resolved) continue;
-          const dueAtMs = d.dueAt.getTime();
-          const overdue = !resolved.done && dueAtMs < nowMs;
-          const dueSoon = !resolved.done && !overdue && dueAtMs - nowMs <= DUE_SOON_WINDOW_MS;
-          courseDueDates.push({
-            moduleId: d.module.id,
-            title: resolved.title,
-            dueAt: d.dueAt.toISOString(),
-            done: resolved.done,
-            overdue,
-            dueSoon,
-          });
+          addDue(d.module.id, resolved.title, d.dueAt, resolved.done);
+        }
+        if (dueAt) {
+          const enrollment = enrollmentByCourse.get(course.id);
+          const done = Boolean(enrollment && isConfirmedEnrollment(enrollment) && (enrollment.status === "COMPLETED" || enrollment.lifecycle === "COMPLETED"));
+          addDue(null, course.title, dueAt, done);
         }
         courses.push(buildCourse(course, courseDueDates));
       }

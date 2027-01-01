@@ -78,7 +78,8 @@ export type LearnerDeadlineItem = {
   courseId: string;
   courseSlug: string;
   courseTitle: string;
-  moduleId: string;
+  /** Null for the whole course's deadline. */
+  moduleId: string | null;
   moduleTitle: string;
   dueAt: string;
   status: LearnerDeadlineStatus;
