@@ -14,7 +14,7 @@ import { TopicArt } from "@/components/voice/topic-art";
 import { apiFetch } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import type { LearnerAssignedInterviewView } from "@/shared/api/assigned-interviews";
-import { interviewCatalog, type AttemptView, type InterviewTrackView } from "@/shared/api/interviews";
+import { interviewCatalog, type AttemptView, type InterviewAccessView, type InterviewTrackView } from "@/shared/api/interviews";
 import { scoreTone } from "./score-tone";
 import { VoiceRoom, type InterviewRoomTarget } from "./voice-room";
 
@@ -72,6 +72,7 @@ function TrackPickerInner({ initialTopic }: { initialTopic?: string }) {
 
   const [tracks, setTracks] = useState<InterviewTrackView[]>();
   const [assigned, setAssigned] = useState<LearnerAssignedInterviewView[]>([]);
+  const [access, setAccess] = useState<InterviewAccessView | null>(null);
   const [selected, select] = useState<InterviewRoomTarget>();
   const [resumed, resume] = useState<AttemptView | null>(null);
   const [reportId, setReportId] = useState<string | null>(null);
@@ -89,7 +90,8 @@ function TrackPickerInner({ initialTopic }: { initialTopic?: string }) {
       apiFetch<unknown>("/api/v1/interviews/tracks", options),
       apiFetch<{ attempt: AttemptView | null; latestReportId: string | null }>("/api/v1/interviews/attempts/active", options),
       apiFetch<{ interviews: LearnerAssignedInterviewView[] }>("/api/v1/voice/assigned", options).catch(() => ({ interviews: [] })),
-    ]).then(([data, { attempt, latestReportId }, assignedRes]) => {
+      apiFetch<InterviewAccessView>("/api/v1/interviews/access", options).catch(() => null),
+    ]).then(([data, { attempt, latestReportId }, assignedRes, accessRes]) => {
       if (controller.signal.aborted) return;
       const catalog = interviewCatalog.parse(data);
       const assignedItems = assignedRes.interviews ?? [];
@@ -98,6 +100,7 @@ function TrackPickerInner({ initialTopic }: { initialTopic?: string }) {
 
       setTracks(catalog.tracks);
       setAssigned(assignedItems);
+      setAccess(accessRes);
       resume(attempt);
       setReportId(latestReportId);
 
@@ -230,6 +233,7 @@ function TrackPickerInner({ initialTopic }: { initialTopic?: string }) {
         key={roomKey}
         target={selected}
         resumed={resumed}
+        access={access}
         headingRef={heading}
         leave={() => { resume(null); select(undefined); refresh((value) => value + 1); }}
       />
@@ -240,6 +244,25 @@ function TrackPickerInner({ initialTopic }: { initialTopic?: string }) {
 
   return (
     <div className="space-y-11">
+      {access && !access.canStartTracks && (
+        <div className="flex flex-wrap items-center justify-between gap-4 border border-border bg-card px-5 py-4">
+          <p className="max-w-3xl text-sm leading-6 text-foreground">
+            <strong className="font-bold">How to start a voice interview:</strong>{" "}
+            enrol in a paid course, open an interview assigned to you on Pathment, or add your own Gemini key in settings.
+            {" "}
+            <span className="text-muted-foreground">Using Build Credits for interviews is coming soon.</span>
+          </p>
+          <div className="flex flex-wrap items-center gap-3 text-sm font-bold">
+            <Link href="/catalog" className="text-primary underline underline-offset-4">
+              Browse courses
+            </Link>
+            <Link href="/settings/profile#interview-gemini-key" className="text-primary underline underline-offset-4">
+              Add Gemini key
+            </Link>
+          </div>
+        </div>
+      )}
+
       {reportId && (
         <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-card px-5 py-3.5">
           <div className="flex items-center gap-2.5 text-sm font-medium text-foreground">

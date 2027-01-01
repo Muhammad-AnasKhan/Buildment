@@ -6,13 +6,14 @@ import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import type { LearnerAssignedInterviewView } from "@/shared/api/assigned-interviews";
-import { interviewCatalog, type AttemptView } from "@/shared/api/interviews";
+import { interviewCatalog, type AttemptView, type InterviewAccessView } from "@/shared/api/interviews";
 import { VoiceRoom } from "../../voice-room";
 
 export function AssignedTokenRoom({ token }: { token: string }) {
   const router = useRouter();
   const [assigned, setAssigned] = useState<LearnerAssignedInterviewView | null>(null);
   const [resumed, setResumed] = useState<AttemptView | null>(null);
+  const [access, setAccess] = useState<InterviewAccessView | null>(null);
   const [inactivitySeconds, setInactivitySeconds] = useState(60);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -24,11 +25,13 @@ export function AssignedTokenRoom({ token }: { token: string }) {
       apiFetch<{ interview: LearnerAssignedInterviewView }>(`/api/v1/voice/assigned/${encodeURIComponent(token)}`, options),
       apiFetch<{ attempt: AttemptView | null }>("/api/v1/interviews/attempts/active", options).catch(() => ({ attempt: null })),
       apiFetch<unknown>("/api/v1/interviews/tracks", options).catch(() => null),
+      apiFetch<InterviewAccessView>("/api/v1/interviews/access", options).catch(() => null),
     ])
-      .then(([assignedRes, activeRes, catalogRaw]) => {
+      .then(([assignedRes, activeRes, catalogRaw, accessRes]) => {
         if (controller.signal.aborted) return;
         const item = assignedRes.interview;
         setAssigned(item);
+        setAccess(accessRes);
         const active = activeRes.attempt;
         if (active && active.assignedInterviewId === item.id) {
           setResumed(active);
@@ -83,6 +86,7 @@ export function AssignedTokenRoom({ token }: { token: string }) {
         inactivityTimeoutSeconds: resumed?.inactivitySeconds ?? inactivitySeconds,
       }}
       resumed={resumed}
+      access={access}
       leave={() => router.push("/interviews")}
     />
   );

@@ -58,6 +58,7 @@ export type LearnerAssignedInterviewView = {
   dueAt: string | null;
   assignedByName: string | null;
   organizationName: string | null;
+  isPartnerAssigned?: boolean;
   courseId: string | null;
   chapterId: string | null;
   blockId: string | null;

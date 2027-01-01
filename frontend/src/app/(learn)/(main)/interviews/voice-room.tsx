@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import type { LearnerAssignedInterviewView } from "@/shared/api/assigned-interviews";
-import { pairInterviewAnswers, type AttemptView, type InterviewTrackView, type StartAttempt } from "@/shared/api/interviews";
+import { pairInterviewAnswers, type AttemptView, type InterviewAccessView, type InterviewTrackView, type StartAttempt } from "@/shared/api/interviews";
 import { InterviewAudio } from "./audio";
 
 const path = "/api/v1/interviews/attempts";
@@ -188,13 +188,19 @@ function StageBars({ active, level = 0.65, tone }: { active: boolean; level?: nu
   );
 }
 
-function VoiceRoomInner({ target, resumed, leave, headingRef }: {
+function VoiceRoomInner({ target, resumed, access, leave, headingRef }: {
   target: InterviewRoomTarget;
   resumed: AttemptView | null;
+  access?: InterviewAccessView | null;
   leave: () => void;
   headingRef?: RefObject<HTMLHeadingElement | null>;
 }) {
   const meta = describeTarget(target);
+  const isPartnerAssigned = target.kind === "assigned" && Boolean(target.assigned.isPartnerAssigned);
+  const usesOwnKey = !access || access.hasOwnKey;
+  const usesPlatformKey = !usesOwnKey && Boolean(access?.platformConfigured) && (Boolean(access?.isPaidLearner) || isPartnerAssigned);
+  const canStart = Boolean(resumed) || usesOwnKey || usesPlatformKey;
+  const platformLimitReached = usesPlatformKey && access?.remainingToday === 0 && !resumed;
   const { spring, transition } = useMotionTokens();
   const reducedMotion = useShouldReduceMotion();
   const [attempt, setAttempt] = useState(resumed);
@@ -787,7 +793,7 @@ function VoiceRoomInner({ target, resumed, leave, headingRef }: {
               transition={spring.press}
               className="flex-1"
             >
-              <Button onClick={start} disabled={ending} className="h-12 w-full rounded-full px-6 text-sm font-semibold">
+              <Button onClick={start} disabled={ending || !canStart || platformLimitReached} className="h-12 w-full rounded-full px-6 text-sm font-semibold">
                 <Mic className="size-4" aria-hidden />
                 {attempt ? "Resume interview" : "Start interview"}
               </Button>
@@ -803,12 +809,37 @@ function VoiceRoomInner({ target, resumed, leave, headingRef }: {
             )}
           </div>
 
-          <p className="text-xs leading-5 text-muted-foreground">
-            Your voice audio goes to Gemini and your transcript is saved for scoring. Calls use your Gemini API key and may incur charges on your key.{" "}
-            <Link className="font-medium text-primary underline underline-offset-4" href="/settings/profile#interview-gemini-key">
-              Manage your Gemini interview key
-            </Link>
-          </p>
+          {usesOwnKey ? (
+            <p className="text-xs leading-5 text-muted-foreground">
+              Your voice audio goes to Gemini and your transcript is saved for scoring. Calls use your Gemini API key and may incur charges on your key.{" "}
+              <Link className="font-medium text-primary underline underline-offset-4" href="/settings/profile#interview-gemini-key">
+                Manage your Gemini interview key
+              </Link>
+            </p>
+          ) : usesPlatformKey ? (
+            <p className="text-xs leading-5 text-muted-foreground">
+              Runs on Edorax&apos;s Gemini key (no personal API key needed). Your voice audio goes to Gemini and your transcript is saved for scoring.
+              {typeof access?.remainingToday === "number" && typeof access?.dailyLimit === "number"
+                ? ` ${access.remainingToday} of ${access.dailyLimit} daily sessions left today.`
+                : ""}{" "}
+              {platformLimitReached && (
+                <Link className="font-medium text-primary underline underline-offset-4" href="/settings/profile#interview-gemini-key">
+                  Add your own Gemini key to continue
+                </Link>
+              )}
+            </p>
+          ) : (
+            <p className="rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-xs leading-5 text-foreground">
+              To start this interview, enrol in a paid course, open an interview assigned on Pathment, or add your own Gemini key in settings.{" "}
+              <Link className="font-semibold text-primary underline underline-offset-4" href="/catalog">
+                Browse courses
+              </Link>{" "}
+              ·{" "}
+              <Link className="font-semibold text-primary underline underline-offset-4" href="/settings/profile#interview-gemini-key">
+                Add Gemini key
+              </Link>
+            </p>
+          )}
 
           {attempt && (
             <div className="space-y-2 border-t border-border pt-4">
@@ -835,6 +866,7 @@ function VoiceRoomInner({ target, resumed, leave, headingRef }: {
 export function VoiceRoom(props: {
   target: InterviewRoomTarget;
   resumed: AttemptView | null;
+  access?: InterviewAccessView | null;
   leave: () => void;
   headingRef?: RefObject<HTMLHeadingElement | null>;
 }) {

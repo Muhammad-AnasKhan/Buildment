@@ -85,6 +85,7 @@ export function toLearnerAssignedInterviewView(
     dueAt: row.dueAt?.toISOString() ?? null,
     assignedByName: row.createdBy?.name ?? null,
     organizationName: row.organization?.name ?? null,
+    isPartnerAssigned: Boolean(row.organizationId || row.externalAssignmentId),
     courseId: row.courseId,
     chapterId: row.chapterId,
     blockId: row.blockId,

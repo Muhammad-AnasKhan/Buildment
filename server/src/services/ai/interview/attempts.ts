@@ -1,5 +1,5 @@
+import { authorizeInterviewStart } from "./access.js";
 import { buildAssignedInterviewRubric, buildCustomTopicRubric, readRubric } from "./evaluation.js";
-import { testAiCredential } from "../credentials.js";
 import { loadAssignedInterviewForUser } from "../voice/assigned.js";
 import { prisma } from "../../../db/prisma.js";
 import type { AiInterviewSession, Prisma } from "../../../generated/prisma/index.js";
@@ -103,73 +103,83 @@ export async function startAttempt(actor: string | SessionUser, input: StartAtte
     ? await loadAssignedInterviewForUser(await resolveSessionUser(actor), { id: input.assignedInterviewId })
     : null;
 
-  if (!existing && !retry) await testAiCredential(userId, { purpose: "INTERVIEW" });
+  let releaseReservation: (() => Promise<void>) | null = null;
+  if (!existing && !retry) {
+    const auth = await authorizeInterviewStart(userId, assignedInterview);
+    releaseReservation = auth.releaseReservation;
+  }
 
   // Serialize starts per learner. The unique indexes also guard retries across workers.
-  const row = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
-    const previous = await tx.aiInterviewSession.findUnique({ where: { userId_requestId: { userId, requestId } } });
-    if (previous) {
-      if (!matchesAttemptSource(previous, input)) {
-        throw new ConflictError("This request belongs to a different interview.");
+  let row: AiInterviewSession;
+  try {
+    row = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+      const previous = await tx.aiInterviewSession.findUnique({ where: { userId_requestId: { userId, requestId } } });
+      if (previous) {
+        if (!matchesAttemptSource(previous, input)) {
+          throw new ConflictError("This request belongs to a different interview.");
+        }
+        return previous;
       }
-      return previous;
-    }
-    const current = await tx.aiInterviewSession.findFirst({
-      where: { userId, status: "ACTIVE", requestId: { not: null }, ...standaloneSourceWhere },
-    });
-    if (current) {
-      if (!matchesAttemptSource(current, input)) {
-        throw new ConflictError("Finish your current interview first.");
-      }
-      return current;
-    }
-
-    if ("trackId" in input) {
-      const track = await tx.interviewTrack.findFirst({
-        where: { id: input.trackId, isActive: true },
-        include: { topics: { orderBy: { sortOrder: "asc" } } },
+      const current = await tx.aiInterviewSession.findFirst({
+        where: { userId, status: "ACTIVE", requestId: { not: null }, ...standaloneSourceWhere },
       });
-      if (!track) throw new NotFoundError("Interview track unavailable.");
+      if (current) {
+        if (!matchesAttemptSource(current, input)) {
+          throw new ConflictError("Finish your current interview first.");
+        }
+        return current;
+      }
+
+      if ("trackId" in input) {
+        const track = await tx.interviewTrack.findFirst({
+          where: { id: input.trackId, isActive: true },
+          include: { topics: { orderBy: { sortOrder: "asc" } } },
+        });
+        if (!track) throw new NotFoundError("Interview track unavailable.");
+        return tx.aiInterviewSession.create({
+          data: {
+            userId,
+            trackId: input.trackId,
+            requestId,
+            voiceUntil: new Date(Date.now() + 30000),
+            rubricVersion: track.rubricVersion,
+            rubricSnapshot: readRubric(track),
+          },
+        });
+      }
+
+      if (assignedInterview) {
+        const rubric = buildAssignedInterviewRubric(assignedInterview);
+        return tx.aiInterviewSession.create({
+          data: {
+            userId,
+            assignedInterviewId: assignedInterview.id,
+            requestId,
+            voiceUntil: new Date(Date.now() + 30000),
+            rubricVersion: rubric.rubricVersion,
+            rubricSnapshot: rubric,
+          },
+        });
+      }
+
+      const topic = "customTopic" in input ? input.customTopic.trim() : "";
+      const rubric = buildCustomTopicRubric(topic);
       return tx.aiInterviewSession.create({
         data: {
           userId,
-          trackId: input.trackId,
-          requestId,
-          voiceUntil: new Date(Date.now() + 30000),
-          rubricVersion: track.rubricVersion,
-          rubricSnapshot: readRubric(track),
-        },
-      });
-    }
-
-    if (assignedInterview) {
-      const rubric = buildAssignedInterviewRubric(assignedInterview);
-      return tx.aiInterviewSession.create({
-        data: {
-          userId,
-          assignedInterviewId: assignedInterview.id,
+          customTopic: topic,
           requestId,
           voiceUntil: new Date(Date.now() + 30000),
           rubricVersion: rubric.rubricVersion,
           rubricSnapshot: rubric,
         },
       });
-    }
-
-    const topic = "customTopic" in input ? input.customTopic.trim() : "";
-    const rubric = buildCustomTopicRubric(topic);
-    return tx.aiInterviewSession.create({
-      data: {
-        userId,
-        customTopic: topic,
-        requestId,
-        voiceUntil: new Date(Date.now() + 30000),
-        rubricVersion: rubric.rubricVersion,
-        rubricSnapshot: rubric,
-      },
     });
-  });
+  } catch (error) {
+    if (releaseReservation) await releaseReservation();
+    throw error;
+  }
   return attemptView(row);
 }
 

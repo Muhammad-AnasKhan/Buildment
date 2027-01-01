@@ -4,7 +4,7 @@ import { prisma } from "../../../db/prisma.js";
 import type { AiInterviewSession } from "../../../generated/prisma/index.js";
 import { AppError } from "../../../utils/errors.js";
 import { logger } from "../../../utils/logger.js";
-import { loadInterviewKey } from "../credentials.js";
+import { resolveInterviewGeminiKey } from "./access.js";
 import { liveSocketBase } from "../voice/live.js";
 import { deadline } from "./attempts.js";
 
@@ -29,7 +29,7 @@ export async function connectGemini(row: AiInterviewSession, handle?: string) {
   if (!env.VOICE_AI_ENABLED || !env.VOICE_LIVE_ENABLED) {
     throw new AppError("Live interviews are disabled.", 503, "VOICE_DISABLED");
   }
-  const key = await loadInterviewKey(row.userId);
+  const { apiKey: key } = await resolveInterviewGeminiKey(row.userId, row.assignedInterviewId);
   let instructions: string;
   if (row.trackId) {
     const track = await prisma.interviewTrack.findUniqueOrThrow({

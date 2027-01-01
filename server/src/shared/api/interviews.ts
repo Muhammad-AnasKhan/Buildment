@@ -47,6 +47,17 @@ export type VoiceFrame = {
   attempt: AttemptView;
 };
 
+export type InterviewAccessView = {
+  canStartTracks: boolean;
+  keySource: "byok" | "platform" | "none";
+  hasOwnKey: boolean;
+  isPaidLearner: boolean;
+  hasPathmentAssignment: boolean;
+  platformConfigured: boolean;
+  dailyLimit: number | null;
+  remainingToday: number | null;
+};
+
 export function pairInterviewAnswers(turns: readonly AiInterviewTurn[]) {
   const pairs: { answer: number; question: string; response: string }[] = [];
   let question = "";

@@ -96,7 +96,9 @@ export async function processNextReport() {
     if (row.rubricVersion !== rubric.rubricVersion) {
       throw new ConflictError("This rubric version is unavailable.", "RUBRIC_UNAVAILABLE");
     }
-    const review = await evaluateInterview(row.userId, row.transcript, rubric);
+    const review = await evaluateInterview(row.userId, row.transcript, rubric, {
+      assignedInterviewId: row.assignedInterviewId,
+    });
     const scores = scoreInterview(review, rubric);
     const durationSeconds = row.configuredDurationSeconds!;
     const elapsedSeconds = Math.min(durationSeconds,
