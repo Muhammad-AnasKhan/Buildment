@@ -20,6 +20,19 @@ export const CONFIRMED_ENROLLMENT_WHERE: Prisma.EnrollmentWhereInput = {
   OR: [{ payment: null }, { payment: { status: "SUCCEEDED" } }],
 };
 
+/**
+ * Whether the learner finished the course. Finishing sets `status` and `completedAt`; `lifecycle` can stay
+ * ACTIVE because it tracks access, so it cannot be used alone.
+ */
+export function isEnrollmentCompleted(enrollment: { lifecycle: string; status: string; completedAt: Date | null } | null | undefined): boolean {
+  return Boolean(enrollment && (enrollment.lifecycle === "COMPLETED" || enrollment.status === "COMPLETED" || enrollment.completedAt !== null));
+}
+
+/** The same rule as `isEnrollmentCompleted`, as a Prisma filter. */
+export const COMPLETED_ENROLLMENT_WHERE: Prisma.EnrollmentWhereInput = {
+  OR: [{ lifecycle: "COMPLETED" }, { status: "COMPLETED" }, { completedAt: { not: null } }],
+};
+
 /** Whether the learner may open chapters and submit work. */
 export function enrollmentGrantsContentAccess(lifecycle: EnrollmentLifecycle): boolean {
   return lifecycle === "ACTIVE" || lifecycle === "COMPLETED";

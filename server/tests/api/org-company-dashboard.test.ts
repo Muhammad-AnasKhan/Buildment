@@ -145,7 +145,7 @@ beforeAll(async () => {
   teamBetaId = teamBeta.id;
 
   // Seat pool: 10 seats for fx.course.id.
-  // Assign class seat for Platform Team (2 users) + direct seat for empNotStarted (1 user) + duplicate direct seat for empOnTime -> 3 distinct assigned seats.
+  // Platform Team has the course (its class row holds no seat itself) and both its people have a seat, plus empNotStarted -> 3 assigned seats.
   await prisma.organizationSeatPool.create({
     data: { organizationId: companyOrgId, courseId: fx.course.id, seats: 10 },
   });
@@ -154,6 +154,7 @@ beforeAll(async () => {
       { organizationId: companyOrgId, courseId: fx.course.id, classId: teamAlphaId, assignedById: users.admin.id },
       { organizationId: companyOrgId, courseId: fx.course.id, userId: users.empNotStarted.id, assignedById: users.admin.id },
       { organizationId: companyOrgId, courseId: fx.course.id, userId: users.empOnTime.id, assignedById: users.admin.id },
+      { organizationId: companyOrgId, courseId: fx.course.id, userId: users.empOverdue.id, assignedById: users.admin.id },
     ],
   });
 
@@ -302,7 +303,7 @@ describe("GET /api/v1/organizations/:organizationId/company-dashboard", () => {
       averageAssessmentScorePercent: 80,
     });
 
-    // Seats: 10 total, 3 distinct assigned (empOnTime + empOverdue via class, empNotStarted direct), 7 remaining, 30%
+    // Seats: 10 total, 3 distinct assigned (empOnTime, empOverdue, empNotStarted), 7 remaining, 30%
     expect(data.seats).toMatchObject({
       totalSeats: 10,
       assignedSeats: 3,

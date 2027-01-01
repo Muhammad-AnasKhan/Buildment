@@ -2,6 +2,7 @@ import type { OrganizationReportFilters, OrganizationReportRow, OrganizationRepo
 import type { SessionUser } from "../../types/auth.js";
 import { prisma } from "../../db/prisma.js";
 import { ForbiddenError } from "../../utils/errors.js";
+import { isEnrollmentCompleted } from "../enrollment/lifecycle.js";
 import { requireMembership } from "./members.js";
 import { getOrganizationPolicy } from "./policies.js";
 
@@ -29,26 +30,14 @@ type EnrollmentSnapshot = {
 
 const CSV_FORMULA_PREFIX = /^[=+\-@\t\r]/;
 
-function isEnrollmentCompleted(enrollment: EnrollmentSnapshot | undefined): boolean {
-  return Boolean(
-    enrollment &&
-    (enrollment.lifecycle === "COMPLETED" || enrollment.status === "COMPLETED" || enrollment.completedAt !== null),
-  );
-}
-
 function matchesReportStatus(
   enrollment: EnrollmentSnapshot | undefined,
   overdueModules: number,
   status: OrganizationReportStatus,
 ): boolean {
   const isCompleted = isEnrollmentCompleted(enrollment);
-  const isNotStarted = !enrollment || (
-    enrollment.status === "ASSIGNED" &&
-    enrollment.percentComplete === 0 &&
-    !enrollment.startedAt &&
-    !enrollment.completedAt &&
-    enrollment.lifecycle !== "COMPLETED"
-  );
+  // Enrolling sets startedAt and IN_PROGRESS, so only activity shows that someone has opened the course.
+  const isNotStarted = !isCompleted && (!enrollment || (enrollment.percentComplete === 0 && !enrollment.lastActiveAt));
   switch (status) {
     case "completed":
       return isCompleted;
@@ -142,6 +131,19 @@ export async function organizationReportData(
         }
         pairs.set(key, row);
       }
+    }
+  }
+
+  // Seats given to a person directly, outside any team. Only admins see these: a mentor's report is their own teams.
+  if (!options.teacherId && !options.teamId) {
+    const seats = await prisma.organizationSeatAssignment.findMany({
+      where: { organizationId, userId: { not: null }, ...(options.courseId ? { courseId: options.courseId } : {}) },
+      select: { user: { select: { id: true, name: true, email: true } }, course: { select: { id: true, title: true } } },
+    });
+    for (const { user, course } of seats) {
+      if (!user || (searchQuery && !(user.name ?? "").toLowerCase().includes(searchQuery) && !user.email.toLowerCase().includes(searchQuery))) continue;
+      const key = `${user.id}:${course.id}`;
+      if (!pairs.has(key)) pairs.set(key, { userId: user.id, user, courseId: course.id, course: course.title, teams: new Set(), dueModuleIds: new Set() });
     }
   }
 

@@ -8,6 +8,7 @@ import { requireVerified } from "../../middlewares/require-verified.js";
 import { validate, validateBody, validateParams, validateQuery } from "../../middlewares/validate.js";
 import { aiCredentialModelBody, aiCredentialModelsQuery, aiCredentialSaveBody } from "../../validations/ai.js";
 import {
+  dashboardQuery,
   gamificationPreferencesBody,
   instructorAccessRequestBody,
   leaderboardHubQuery,
@@ -33,7 +34,7 @@ const router = Router();
 router.use(authenticate, requireVerified);
 
 router.get("/workspace", learner.workspace);
-router.get("/dashboard", learner.dashboard);
+router.get("/dashboard", validateQuery(dashboardQuery), learner.dashboard);
 router.get("/org-training", learner.orgTraining);
 router.get("/habit", learner.habit);
 router.get("/progress", learner.progress);

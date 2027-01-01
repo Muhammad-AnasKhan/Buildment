@@ -24,7 +24,7 @@ export default async function MenteeDashboardPage() {
   }
 
   const [model, kudos] = await Promise.all([
-    serverApiFetch<MenteeDashboardViewModel>("/api/v1/learner/dashboard"),
+    serverApiFetch<MenteeDashboardViewModel>("/api/v1/learner/dashboard?scope=personal"),
     // Kudos are extra: an older API or a failure just hides the card.
     serverApiFetch<LearnerKudosView>("/api/v1/learner/kudos").catch(() => null),
   ]);

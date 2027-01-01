@@ -15,7 +15,7 @@ import { hashIntegrationSecret } from "../integrations/credential-hash.js";
 import { CONFIRMED_ENROLLMENT_WHERE } from "../enrollment/lifecycle.js";
 import { ADMIN_AUDIT_ACTIONS, recordAdminAction, type AdminActor } from "./audit.js";
 import { pageInfo, resolvePaging } from "./paging.js";
-import { endOrganizationAccess, lockOrganizationMemberships } from "../organizations/membership-state.js";
+import { clearPendingMembershipRequests, endOrganizationAccess, lockOrganizationMemberships } from "../organizations/membership-state.js";
 
 // Tenants that call /integrations/v1: their API credentials and which published
 // courses they may enrol learners into (caps and expiry are enforced there).
@@ -199,6 +199,7 @@ export async function removeOrganizationMember(actor: AdminActor, orgId: string,
       update: { removedById: actor.id, removedAt: new Date() },
     });
     await endOrganizationAccess(tx, orgId, userId);
+    await clearPendingMembershipRequests(tx, orgId, userId, actor.id);
     await tx.organizationMember.delete({ where: { id: member.id } });
     await recordAdminAction(tx, { actor, action: ADMIN_AUDIT_ACTIONS.ORGANIZATION_ADMIN_ASSIGN, targetType: "Organization", targetId: orgId, summary: `Removed ${member.user.email} from ${member.organization.name}` });
     await tx.organizationAuditEvent.create({ data: { organizationId: orgId, actorId: actor.id, action: "member.removed", summary: `Platform admin removed ${member.user.email} from the organization.`, metadata: { userId } } });

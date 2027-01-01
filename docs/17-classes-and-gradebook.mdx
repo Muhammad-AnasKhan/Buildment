@@ -1,6 +1,6 @@
 ---
 title: Classes and the gradebook
-status: classes, join codes, due dates and the gradebook implemented 2026-11-25; organisations people run themselves added 2026-11-26; email invites and seat billing planned
+status: classes, join codes, due dates and the gradebook implemented 2026-11-25; organisations people run themselves added 2026-11-26; seat billing planned
 ---
 
 # Classes and the gradebook
@@ -104,9 +104,15 @@ account can create one (three at most), and becomes its admin.
   Class routes live at `/teach/classes`, before the instructor-only `/teach` routes, behind
   `requireClassTeacher`.
 - **Invites** are single-use links that last 14 days, made by an admin. One bound to an email can
-  only be accepted by that address; one without an email is used by whoever opens it first.
+  only be accepted by that address, and is emailed to it; one without an email is used by whoever
+  opens it first. Accepting an invite can raise a member's role, never lower it.
 - **Leaving.** A removed teacher loses their organisation classes at once. The classes stay with
-  the organisation, where its admins can still open them. An organisation always keeps one admin.
+  the organisation, where its admins can still open them, or hand them to another teacher or admin
+  in the class settings. An organisation always keeps one admin.
+- **Seats.** One seat opens one bought course for one person. Giving seats to a class seats everyone
+  in it, then each person who joins, until the pool is empty. After that, joining is refused or the
+  person joins without the course, as the organisation's policy says. An admin can take a seat back
+  on the Courses tab, which ends that person's access to the course and keeps their progress.
 - **Not given to self-made organisations:** API credentials, credits and free course access. Those
   stay with platform admins under `/admin/organizations`, on the same `Organization` table
   (`createdById` is null for organisations a platform admin made).
@@ -123,7 +129,5 @@ API, under `/api/v1/organizations`: `GET /`, `POST /`, `GET /:organizationId`, `
 
 1. **Seats and billing for organisations**, so an academy pays per learner without a platform
    admin adding credits by hand.
-2. **Invite by email or spreadsheet**, so a teacher can paste a list instead of sharing a link.
-3. **Hand a class to another teacher** when its teacher leaves.
-4. **Large classes.** The gradebook loads every member's chapter progress in one request. Page it
+2. **Large classes.** The gradebook loads every member's chapter progress in one request. Page it
    before a class passes a few hundred learners on a long course.

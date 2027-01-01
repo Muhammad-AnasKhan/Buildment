@@ -9,12 +9,17 @@ import { Label } from "@/components/ui/label";
 import { apiFetch } from "@/lib/api-client";
 import { errorText, fromLocalInput, toLocalInput } from "@/lib/classes";
 import { CoursePicker } from "@/components/classes/course-picker";
+import { selectClass } from "@/components/organizations/organization-ui";
 import type { ClassCourseRef, ClassSummary, TeachClassDetail } from "@/shared/api/classes";
 
-export function SettingsPanel({ detail, options }: { detail: TeachClassDetail; options: ClassCourseRef[] }) {
+/** Who leads the class now and who could, for organization admins. */
+export type ClassLead = { current: { id: string; name: string }; choices: Array<{ id: string; name: string }> };
+
+export function SettingsPanel({ detail, options, lead }: { detail: TeachClassDetail; options: ClassCourseRef[]; lead?: ClassLead }) {
   const router = useRouter();
   const [name, setName] = useState(detail.name);
   const [courseIds, setCourseIds] = useState(detail.courses.map((c) => c.id));
+  const [teacherId, setTeacherId] = useState(lead?.current.id ?? "");
   const [startsAt, setStartsAt] = useState(toLocalInput(detail.startsAt));
   const [endsAt, setEndsAt] = useState(toLocalInput(detail.endsAt));
   const [busy, setBusy] = useState<"save" | "code" | "archive" | null>(null);
@@ -52,7 +57,7 @@ export function SettingsPanel({ detail, options }: { detail: TeachClassDetail; o
     const end = fromLocalInput(endsAt);
     if (start && end && end <= start) return setError("The end date must be after the start date.");
     void run("save", async () => {
-      await apiFetch<ClassSummary>(base, { method: "PATCH", json: { name: name.trim(), courseIds, startsAt: start, endsAt: end } });
+      await apiFetch<ClassSummary>(base, { method: "PATCH", json: { name: name.trim(), courseIds, startsAt: start, endsAt: end, ...(lead && teacherId !== lead.current.id ? { teacherId } : {}) } });
       return "Saved.";
     });
   };
@@ -64,6 +69,15 @@ export function SettingsPanel({ detail, options }: { detail: TeachClassDetail; o
           <Label htmlFor="settings-name">Class name</Label>
           <Input id="settings-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={120} />
         </div>
+        {lead ? (
+          <div className="space-y-2">
+            <Label htmlFor="settings-lead">Led by</Label>
+            <select id="settings-lead" className={`${selectClass} w-full`} value={teacherId} onChange={(event) => setTeacherId(event.target.value)}>
+              {lead.choices.some((choice) => choice.id === lead.current.id) ? null : <option value={lead.current.id}>{lead.current.name} (no longer leads here)</option>}
+              {lead.choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.name}</option>)}
+            </select>
+          </div>
+        ) : null}
         <div className="space-y-2">
           <Label>Courses</Label>
           <CoursePicker options={allOptions} selected={courseIds} onChange={setCourseIds} idPrefix="settings" />

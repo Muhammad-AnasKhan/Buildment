@@ -24,6 +24,7 @@ import {
   organizationSeatCheckoutBody,
   organizationMemberSeatBody,
   organizationClassSeatBody,
+  organizationSeatReleaseQuery,
   bulkOrganizationInvitesBody,
   organizationDomainBody,
   organizationPolicyUpdateBody,
@@ -73,6 +74,7 @@ router.post("/:organizationId/billing/seats/checkout", validate({ params: organi
 router.get("/:organizationId/seats", validateParams(organizationIdParams), organizations.listSeatInventory);
 router.post("/:organizationId/credentials/rotate", validateParams(organizationIdParams), organizations.rotateCredential);
 router.post("/:organizationId/seats/members", validate({ params: organizationIdParams, body: organizationMemberSeatBody }), organizations.assignMemberCourseSeat);
+router.delete("/:organizationId/seats/members/:userId", validate({ params: organizationMemberParams, query: organizationSeatReleaseQuery }), organizations.releaseMemberCourseSeat);
 router.post("/:organizationId/seats/classes", validate({ params: organizationIdParams, body: organizationClassSeatBody }), organizations.assignClassCourseSeat);
 router.get("/:organizationId/reports.csv", validate({ params: organizationIdParams, query: organizationReportQuery }), organizations.reportCsv);
 router.get("/:organizationId/reports", validate({ params: organizationIdParams, query: organizationReportQuery }), organizations.report);

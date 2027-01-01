@@ -167,7 +167,7 @@ check("access", "a removed employee cannot read private training", !removedRead.
 check("access", "a removed employee loses the paid seat course", (await call(ali, "get", `/courses/${external.slug}/chapters/m1c1`)).status === 403, null);
 check("access", "a removed employee cannot come back with the team code", (await call(ali, "post", `/classes/join/${team.joinCode}`)).status === 403, null);
 
-const personal = await must(sara, "get", "/learner/dashboard");
+const personal = await must(sara, "get", "/learner/dashboard?scope=personal");
 check("access", "company training stays off the personal dashboard", !JSON.stringify(personal.courses).includes(training.id), "the company course is in dashboard.courses");
 
 // ─── Roles and approvals ─────────────────────────────────────────────────────

@@ -66,6 +66,7 @@ export const NOTIFICATION_TYPES = [
   "admin.granted",
   "organization.course_request",
   "organization.course_approved",
+  "organization.invite",
   "data.export_ready",
   "data.export_failed",
   "account.deletion_requested",

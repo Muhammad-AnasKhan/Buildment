@@ -44,6 +44,7 @@ describe("EJS emails", () => {
       learnerName: "Learner", courseTitle: "TypeScript & Node", lesson: "Introduction", preview: "A question",
       verdict: "approved your answer", applicant: "Alex", email: "alex@example.com", organizationName: "School",
       organizationSlug: "school", role: "Course creator", expiryDays: 14,
+      inviter: "Sam", roleLabel: "an employee", expires: "January 11, 2027",
       progress: 1, target: 3, unit: "sessions", remaining: 2, note: null,
       paragraphs: ["We wrote the module again."], steps: ["Open the module."], images: [], ctaLabel: "Open the course",
       items: [
