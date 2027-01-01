@@ -147,6 +147,7 @@ describe("self-enrolment and checkout", () => {
 
 describe("catalog after a course is republished", () => {
   let rx: Awaited<ReturnType<typeof createCourseFixture>>;
+  let releasedAt: string;
 
   beforeAll(async () => {
     rx = await createCourseFixture();
@@ -163,6 +164,7 @@ describe("catalog after a course is republished", () => {
     content.variants.default[0].chapters = content.variants.default[0].chapters.map((chapter) =>
       chapter.id === rx.chapterA.id ? { ...chapter, id: replacement.id } : chapter);
     const release = await prisma.courseRelease.create({ data: { courseId: rx.course.id, number: first.number + 1, content: content as unknown as object } });
+    releasedAt = release.createdAt.toISOString();
     await prisma.course.update({ where: { id: rx.course.id }, data: { activeReleaseId: release.id } });
   });
   afterAll(async () => {
@@ -178,9 +180,9 @@ describe("catalog after a course is republished", () => {
   it("counts and lists each chapter once, from the active release", async () => {
     const list = await request(app).get("/api/v1/catalog");
     const summary = list.body.data.courses.find((c: { slug: string }) => c.slug === rx.course.slug);
-    expect(summary).toMatchObject({ moduleCount: 1, chapterCount: 2 });
+    expect(summary).toMatchObject({ moduleCount: 1, chapterCount: 2, releasedAt });
     const detail = await request(app).get(`/api/v1/catalog/${rx.course.slug}`);
-    expect(detail.body.data).toMatchObject({ moduleCount: 1, chapterCount: 2 });
+    expect(detail.body.data).toMatchObject({ moduleCount: 1, chapterCount: 2, releasedAt });
     expect(detail.body.data.modules[0].chapters.map((c: { title: string }) => c.title)).toEqual(["Chapter A", "Chapter B"]);
     expect(detail.body.data.modules[0].chapters.map((c: { id: string }) => c.id)).not.toContain(rx.chapterA.id);
   });

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { CatalogCourseSummary } from "@/shared/api/catalog";
-import { getHomeCatalogResult } from "@/lib/home-catalog";
+import { getHomeCatalogResult, type HomeCatalogResult } from "@/lib/home-catalog";
 import { HOME_SKILLS, skillsForCourse, sortHomeCourses } from "@/lib/home-course-skills";
 import { courseAuthor, coursePrice as cardPrice, isFreeCourse as isFree, shortPrice as formatMoney } from "@/lib/course-facts";
 import type { ShellLabTotals } from "@/lib/shell-labs-server";
@@ -49,8 +49,13 @@ function SectionHead({ eyebrow, title, line }: { eyebrow: string; title: string;
   );
 }
 
-export async function CatalogSections({ shellLabs }: { shellLabs: ShellLabTotals | null }) {
-  const { courses: catalog, failed } = await getHomeCatalogResult();
+export async function CatalogSections({ shellLabs, featuredCatalog }: {
+  shellLabs: ShellLabTotals | null;
+  /** Landing2 displays the same catalog's statistics separately, above the tour. */
+  featuredCatalog?: HomeCatalogResult;
+}) {
+  const coursesFirst = Boolean(featuredCatalog);
+  const { courses: catalog, failed } = featuredCatalog ?? await getHomeCatalogResult();
   if (catalog.length === 0) {
     // No courses to show, or the API did not answer. Keep the section and say so, instead of
     // leaving a hole in the page.
@@ -63,8 +68,6 @@ export async function CatalogSections({ shellLabs }: { shellLabs: ShellLabTotals
     );
   }
   const bySlug = new Map(catalog.map((c) => [c.slug, c]));
-  const hours = catalog.reduce((sum, c) => sum + (c.estimatedHours ?? 0), 0);
-  const chapters = catalog.reduce((sum, c) => sum + (c.chapterCount ?? 0), 0);
 
   const tracks: TrackView[] = TRACKS.map((t) => {
     const courses = t.slugs.map((slug) => bySlug.get(slug)).filter((c): c is CatalogCourseSummary => Boolean(c));
@@ -104,6 +107,8 @@ export async function CatalogSections({ shellLabs }: { shellLabs: ShellLabTotals
       skills: chips,
       difficulty: c.difficulty,
       instructorName: courseAuthor(c),
+      showLevel: coursesFirst,
+      releasedAt: coursesFirst ? c.releasedAt : undefined,
       hours: c.estimatedHours ?? 0,
       chapters: c.chapterCount ?? 0,
       free: isFree(c),
@@ -116,8 +121,21 @@ export async function CatalogSections({ shellLabs }: { shellLabs: ShellLabTotals
   });
   const skills = HOME_SKILLS.map((skill) => skill.label).filter((label) => cards.some((c) => c.skills.includes(label)));
 
+  const grid = <TopCourses courses={cards} skills={skills} />;
   return (
     <>
+      {coursesFirst ? grid : <CatalogNumbers catalog={catalog} shellLabs={shellLabs} />}
+      {tracks.length > 0 ? <CareerTracks tracks={tracks} /> : null}
+      {!coursesFirst && grid}
+    </>
+  );
+}
+
+export function CatalogNumbers({ catalog, shellLabs }: { catalog: CatalogCourseSummary[]; shellLabs: ShellLabTotals | null }) {
+  if (!catalog.length) return null;
+  const hours = catalog.reduce((sum, c) => sum + (c.estimatedHours ?? 0), 0);
+  const chapters = catalog.reduce((sum, c) => sum + (c.chapterCount ?? 0), 0);
+  return (
       <section className={s.numbers} aria-label="Edorax in numbers">
         <div className={s.numbersRow}>
           <div>
@@ -140,11 +158,6 @@ export async function CatalogSections({ shellLabs }: { shellLabs: ShellLabTotals
           </div>
         </div>
       </section>
-
-      {tracks.length > 0 ? <CareerTracks tracks={tracks} /> : null}
-
-      <TopCourses courses={cards} skills={skills} />
-    </>
   );
 }
 

@@ -42,7 +42,7 @@
   width: 100%;
   background: #ffffff;
   border: 1px solid #DCE0F2;
-  border-radius: 14px;
+  border-radius: var(--marketing-radius, 14px);
   overflow: hidden;
   box-shadow: 0 24px 60px rgba(10, 15, 44, 0.12);
   text-align: left;
@@ -230,7 +230,7 @@
   font-size: 14px;
   font-weight: 700;
   padding: 6px 12px;
-  border-radius: 6px;
+  border-radius: var(--marketing-radius, 6px);
 }
 
 .miniTabOn {
@@ -304,7 +304,7 @@
 .option {
   min-height: 48px;
   border: 1px solid #DCE0F2;
-  border-radius: 10px;
+  border-radius: var(--marketing-radius, 10px);
   background: #ffffff;
   color: #0A0F2C;
   font-size: 16px;
@@ -413,7 +413,7 @@
   color: #ffffff;
   padding: 6px 12px;
   background: #1A2150;
-  border-radius: 6px;
+  border-radius: var(--marketing-radius, 6px);
 }
 
 .termReset {
@@ -703,7 +703,7 @@
 
 @media (max-width: 520px) {
   .window {
-    border-radius: 10px;
+    border-radius: var(--marketing-radius, 10px);
   }
 
   .tab,
