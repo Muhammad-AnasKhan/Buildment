@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { LabMachinesFull, labMachinesFull } from "./lab-machines-full";
 import { machineNotes } from "./machine-note";
 import { Rich } from "./rich";
+import { StartProgress } from "./start-progress";
 
 // A shell lab that runs in the browser: the steps on the left, a real Linux terminal on the right.
 // The machine lives in this tab only. Passed steps are saved on the account, like in the desktop app.
@@ -727,6 +728,7 @@ export function BrowserShellLab({ lab, initialDone, hosted = false, downloads = 
                         </li>
                       ))}
                     </ol>
+                    <StartProgress stage={Math.max(stageIndex, 0)} />
                     {hosted && <RunsOnMeshly />}
                   </>
                 ) : phase === "error" && full ? (
