@@ -17,7 +17,7 @@ export const shell = (command) => adb("shell", command);
 export const key = (code) => shell(`input keyevent ${code}`);
 
 const plain = (text) => text.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#10;/g, " ").replace(/&amp;/g, "&");
-/** Everything on screen that has words: `{ words, x, y, top, bottom, left, right, on, enabled }`. Null while the screen keeps moving. */
+/** Everything on screen that has words: `{ words, text, x, y, top, bottom, left, right, on, enabled }`. Null while the screen keeps moving. */
 export function look() {
   shell("rm -f /sdcard/ui.xml");
   shell("uiautomator dump /sdcard/ui.xml");
@@ -30,7 +30,7 @@ export function look() {
     if (!(right > left && bottom > top)) continue;
     const words = [value("text"), value("content-desc"), value("hint")].filter(Boolean).join(" | ");
     const field = value("class").endsWith("EditText");
-    if (words || field) found.push({ words, left, top, right, bottom, x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), on: value("checked") === "true" || value("selected") === "true", enabled: value("enabled") !== "false", focused: value("focused") === "true", field });
+    if (words || field) found.push({ words, text: value("text"), left, top, right, bottom, x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), on: value("checked") === "true" || value("selected") === "true", enabled: value("enabled") !== "false", focused: value("focused") === "true", field });
   }
   return found;
 }

@@ -330,9 +330,17 @@ await step("without internet: the course, its text and its sound", async () => {
   key(127);
 });
 online();
+/** Fails when words run off the right side. The phone cuts what it lists at the edge of the screen, so they end exactly there. */
+function inside(where) {
+  const { width } = size();
+  const off = (look() ?? []).filter((node) => node.text && node.left > 0 && node.right >= width);
+  must(off.length === 0, `Off the right side of ${where}: ${off.map((node) => node.text).join(" / ")}`);
+}
 for (const scale of ["1.3", "2.0"]) {
   await step(`letters at ${scale} times the size`, async () => {
     shell(`settings put system font_scale ${scale}`);
+    // The largest letters are looked at on a narrow phone, 360 wide, where they have the least room.
+    if (scale === "2.0") shell(`wm density ${Math.round((size().width / 360) * 160)}`);
     await home();
     await sleep(1000);
     picture(`letters-${scale}-learn`);
@@ -343,16 +351,30 @@ for (const scale of ["1.3", "2.0"]) {
       await tab(name);
       await sleep(1500);
       picture(`letters-${scale}-${name.toLowerCase()}`);
+      // The interviews in Practice are a shelf that is meant to go on past the edge.
+      if (name !== "Practice") inside(name);
     }
+    await tab("Ranks");
+    await find("Career step", { scroll: true, seconds: 40 });
+    picture(`letters-${scale}-ranks-lower`);
+    inside("the lower half of Ranks");
+    await tab("Listen");
+    await tap("Communication", { scroll: true });
+    await sleep(2500);
+    picture(`letters-${scale}-course-audio`);
+    inside("a course's audio");
+    await home();
     await tab("Learn");
     swipe(-0.5);
     swipe(-0.5);
     await tap("Open Networking");
     await find("How a page reaches you", { scroll: true });
     picture(`letters-${scale}-course`);
+    inside("a course");
   });
 }
 shell("settings put system font_scale 1.0");
+shell("wm density reset");
 await step("signing out takes the downloads off the phone", async () => {
   await home();
   await tab("You");
