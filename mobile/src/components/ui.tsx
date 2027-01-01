@@ -8,22 +8,35 @@ import { color, font, gutter, pageWidth, radius, touch } from "./theme";
 
 type Tone = "display" | "heading" | "section" | "title" | "body" | "label" | "small";
 
-type Words = TextProps & { tone?: Tone; /** For a heading: the width that something next to it takes, its gap included. */ beside?: number };
+type Words = TextProps & { tone?: Tone; /** The width that something next to these words takes, its gap included. Their longest word then stays in one piece. */ beside?: number };
 
-export function T({ tone = "body", beside, ...props }: Words) {
-  if (tone === "display" || tone === "heading" || tone === "section") return <Heading {...props} tone={tone} beside={beside} />;
+/** The size of a page's second heading, for a page that has to know whether one fits. */
+export const headingSize = 21;
+
+export function T({ tone = "body", ...props }: Words) {
+  const heading = tone === "display" || tone === "heading" || tone === "section";
+  if (heading || props.beside !== undefined || props.maxFontSizeMultiplier) return <Held {...props} tone={tone} font={heading ? "heading" : "body"} />;
   return <Text {...props} style={[styles[tone], props.style]} />;
 }
 
-/** Words in the wide heading font. They grow with the phone's text size until the longest word fills the line. */
-function Heading({ tone, beside = 0, style, ...props }: Words & { tone: "display" | "heading" | "section" }) {
-  const { width } = useWindowDimensions();
+/** Words that grow with the phone's text size up to a point. Without a limit of their own, that is when the longest word fills the line. */
+function Held({ tone, font, beside = 0, style, ...props }: Words & { tone: Tone; font: "heading" | "body" }) {
+  const { width, fontScale } = useWindowDimensions();
   const look = [styles[tone], style];
   const words = Children.toArray(props.children)
     .filter((part) => typeof part === "string" || typeof part === "number")
     .join("");
   const room = Math.min(width - 2 * gutter, pageWidth) - beside;
-  return <Text maxFontSizeMultiplier={largestScale(words, StyleSheet.flatten(look)?.fontSize ?? 16, room)} {...props} role={props.role ?? (tone === "section" ? undefined : "heading")} style={look} />;
+  const most = props.maxFontSizeMultiplier ?? largestScale(words, StyleSheet.flatten(look)?.fontSize ?? 16, room, font);
+  return (
+    <Text
+      {...props}
+      maxFontSizeMultiplier={most}
+      role={props.role ?? (tone === "display" || tone === "heading" ? "heading" : undefined)}
+      // Android holds back the letters but not the space between the lines, so that is left to the font.
+      style={most && fontScale > most ? [look, styles.ownLines] : look}
+    />
+  );
 }
 
 export function Button({
@@ -40,7 +53,7 @@ export function Button({
     <Press {...props} role="button" aria-busy={busy} disabled={disabled || busy} outer={style} style={[styles.button, buttonLook[kind], disabled && !busy && styles.disabled]}>
       {busy ? <ActivityIndicator color={buttonText[kind].color} /> : null}
       {icon ? <Icon name={icon} size={20} color={buttonText[kind].color} /> : null}
-      <Text numberOfLines={lines} style={[styles.buttonText, buttonText[kind]]}>
+      <Text numberOfLines={lines} style={[styles.buttonText, lines === 1 && styles.oneLine, buttonText[kind]]}>
         {label}
       </Text>
     </Press>
@@ -112,13 +125,17 @@ export function Rows({ children }: { children: ReactNode }) {
   return <View style={styles.rows}>{children}</View>;
 }
 
-/** One tappable row: something at the front, words, something at the end. */
-export function Row({ front, title, text, end, last, ...props }: Omit<PressableProps, "children" | "style"> & { front?: ReactNode; title: string; text?: ReactNode; end?: ReactNode; last?: boolean }) {
+const ROW_GAP = 14;
+
+/** One tappable row: something at the front, words, something at the end. With `frontWidth`, no word of its title breaks. */
+export function Row({ front, frontWidth, title, text, end, last, ...props }: Omit<PressableProps, "children" | "style"> & { front?: ReactNode; frontWidth?: number; title: string; text?: ReactNode; end?: ReactNode; last?: boolean }) {
   return (
     <Pressable role="link" {...props} style={({ pressed }) => [styles.row, !last && styles.rowLine, pressed && { backgroundColor: color.cobaltSoft }]}>
       {front}
       <View style={styles.rowWords}>
-        <T tone="label">{title}</T>
+        <T tone="label" beside={frontWidth === undefined ? undefined : frontWidth + ROW_GAP + (end ? 18 + ROW_GAP : 0)}>
+          {title}
+        </T>
         {typeof text === "string" ? <T tone="small">{text}</T> : text}
       </View>
       {end}
@@ -148,8 +165,9 @@ const buttonLook = StyleSheet.create({
 const buttonText = { primary: { color: "#FFFFFF" }, quiet: { color: color.cobalt }, danger: { color: color.danger } };
 
 const styles = StyleSheet.create({
+  ownLines: { lineHeight: undefined },
   display: { fontFamily: font.heading, fontSize: 27, lineHeight: 35, letterSpacing: -0.6, color: color.ink },
-  heading: { fontFamily: font.heading, fontSize: 21, lineHeight: 29, letterSpacing: -0.4, color: color.ink },
+  heading: { fontFamily: font.heading, fontSize: headingSize, lineHeight: 29, letterSpacing: -0.4, color: color.ink },
   section: { fontFamily: font.heading, fontSize: 16, lineHeight: 23, letterSpacing: -0.2, color: color.ink },
   title: { fontFamily: font.bold, fontSize: 18, lineHeight: 25, color: color.ink },
   body: { fontFamily: font.body, fontSize: 16, lineHeight: 24, color: color.ink },
@@ -157,6 +175,8 @@ const styles = StyleSheet.create({
   small: { fontFamily: font.body, fontSize: 14, lineHeight: 20, color: color.muted },
   button: { minHeight: touch, borderRadius: radius, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 11, flexDirection: "row", gap: 10, alignItems: "center", justifyContent: "center" },
   buttonText: { fontFamily: font.bold, fontSize: 16, lineHeight: 22, textAlign: "center", flexShrink: 1 },
+  // The button centres it. Centred once more, Android cuts the start off words that are too long for the line.
+  oneLine: { textAlign: "left" },
   disabled: { opacity: 0.5 },
   stale: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 },
   staleWords: { flex: 1 },
@@ -168,7 +188,7 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", columnGap: 16, rowGap: 2 },
   shrink: { flexShrink: 1 },
   rows: { marginHorizontal: -gutter, backgroundColor: color.card, borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line },
-  row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 64, paddingHorizontal: gutter, paddingVertical: 12 },
+  row: { flexDirection: "row", alignItems: "center", gap: ROW_GAP, minHeight: 64, paddingHorizontal: gutter, paddingVertical: 12 },
   rowLine: { borderBottomWidth: 1, borderBottomColor: color.line },
   rowWords: { flex: 1, gap: 2 },
 });
