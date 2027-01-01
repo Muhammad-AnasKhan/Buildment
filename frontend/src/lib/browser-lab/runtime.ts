@@ -33,7 +33,7 @@ export type BrowserLabStage = "support" | "download" | "boot" | "setup" | "ready
 
 export class BrowserLabUnsupportedError extends Error {
   constructor(readonly problems: string[]) {
-    super("This browser cannot run shell labs.");
+    super("This browser cannot run terminal labs.");
     this.name = "BrowserLabUnsupportedError";
   }
 }

@@ -46,7 +46,7 @@ const PRINCIPLES = [
   },
   {
     title: "Real tools, not fill-in-the-blanks",
-    body: "System design boards run live traffic, latency, and failure checks. Shell labs give you a fresh Linux machine in your browser, or in Docker through the free Edorax desktop app.",
+    body: "System design boards run live traffic, latency, and failure checks. Terminal labs give you a fresh Linux machine in your browser, or in Docker through the free Edorax desktop app.",
   },
   {
     title: "Built for phones and slower connections",
@@ -74,11 +74,11 @@ const PRODUCT_AREAS = [
     cta: "Open visual labs",
   },
   {
-    tag: "Shell labs",
+    tag: "Terminal labs",
     title: "Real Linux challenges",
     body: "Run real commands across Linux, Docker, Ansible, and Kubernetes scenarios in your browser or in the free desktop app, with checks on the machine itself.",
     href: "/labs/shell",
-    cta: "See shell labs",
+    cta: "See terminal labs",
   },
   {
     tag: "Audiobooks",
@@ -120,11 +120,11 @@ export function AboutPageView({
           { value: formatCount(stats.courseCount), label: "courses, tech and career skills" },
           { value: formatCount(stats.totalHours), label: "hours of hands-on learning" },
           { value: formatCount(stats.visualLabCount), label: "visual labs right in your browser" },
-          ...(stats.shellLabCount === null ? [] : [{ value: formatCount(stats.shellLabCount), label: "shell labs on real Linux machines" }]),
+          ...(stats.shellLabCount === null ? [] : [{ value: formatCount(stats.shellLabCount), label: "terminal labs on real Linux machines" }]),
         ]
       : [
           { value: formatCount(stats.visualLabCount), label: "visual labs right in your browser" },
-          ...(stats.shellLabCount === null ? [] : [{ value: formatCount(stats.shellLabCount), label: "shell labs on real Linux machines" }]),
+          ...(stats.shellLabCount === null ? [] : [{ value: formatCount(stats.shellLabCount), label: "terminal labs on real Linux machines" }]),
           { value: "~4 min", label: "chapter audio per megabyte" },
           { value: "$10", label: "per paid course, no subscription" },
         ];
@@ -252,7 +252,7 @@ export function AboutPageView({
                   <span className={s.priceNote}>per paid course · free starter courses included</span>
                 </div>
                 <p className={s.body}>
-                  Browser previews, visual system design boards, desktop shell labs, and foundational courses are free. Paid courses are priced individually with one-time access, with no subscription.
+                  Browser previews, visual system design boards, desktop terminal labs, and foundational courses are free. Paid courses are priced individually with one-time access, with no subscription.
                 </p>
                 <div className={s.inlineLinks}>
                   <Link href="/catalog" className={s.inlineLink}>See courses and prices →</Link>

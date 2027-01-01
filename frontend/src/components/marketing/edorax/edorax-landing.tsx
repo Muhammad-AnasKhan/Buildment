@@ -29,7 +29,7 @@ export function EdoraxLanding({ dashboardHref = null, shellLabs = null }: { dash
             <h1 className={s.h1} style={{ margin: "0", fontFamily: "var(--font-unbounded), sans-serif", fontWeight: "700", fontSize: "68px", lineHeight: "1.04", letterSpacing: "-0.04em" }}>
               Run it. Break it. <span style={{ boxShadow: "inset 0 -0.3em 0 #FFC933" }}>Learn it.</span>
             </h1>
-            <p className={s.heroLead} style={{ margin: "22px auto 0", fontSize: "20px", color: "#46507A", maxWidth: "700px", textWrap: "balance" }}>Real shell labs, a system design board you can break, and lessons you can read or hear. Try one right here before you pay a thing.</p>
+            <p className={s.heroLead} style={{ margin: "22px auto 0", fontSize: "20px", color: "#46507A", maxWidth: "700px", textWrap: "balance" }}>Real terminal labs, a system design board you can break, and lessons you can read or hear. Try one right here before you pay a thing.</p>
             <div className={s.heroCtas} style={{ marginTop: "32px", display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "14px" }}>
               <StartFreeMenu />
               <a href="#tracks" style={{ color: "#0A0F2C", textDecoration: "none", fontWeight: "700", padding: "13px 28px", border: "2px solid #0A0F2C" }}>Find your path</a>

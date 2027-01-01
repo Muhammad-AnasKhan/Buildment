@@ -447,7 +447,7 @@ function rowGroup(row: TimelineRow): { key: string; label: string } {
   }
   const s = row.item;
   if (s.kind === "shell_lab" || !s.chapterId || !s.chapterTitle) {
-    return { key: "__labs__", label: s.courseTitle || "Shell Labs" };
+    return { key: "__labs__", label: s.courseTitle || "Terminal Labs" };
   }
   return {
     key: `${s.courseSlug ?? "__other__"}::${s.chapterId}`,

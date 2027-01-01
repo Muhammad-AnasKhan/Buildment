@@ -41,7 +41,7 @@ export default async function GuidedLabsPage() {
         />
       </AreaSection>
 
-      <ComingSoonPanel title="Shell labs are still to come" action={{ href: "/labs/shell", label: "See shell labs" }}>
+      <ComingSoonPanel title="Terminal labs are still to come" action={{ href: "/labs/shell", label: "See terminal labs" }}>
         Labs where the terminal and the machine are ours, with checks that look at the machine itself, arrive with the Edorax desktop app. Guided labs run on your own computer today.
       </ComingSoonPanel>
     </AreaPage>

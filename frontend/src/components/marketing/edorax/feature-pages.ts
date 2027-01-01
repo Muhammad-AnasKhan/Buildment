@@ -184,7 +184,7 @@ export const FEATURE_PAGES: FeaturePageContent[] = [
     teaser: "Build a system on a board, break it and watch every check pass or fail.",
     seo: {
       title: "Hands-on labs: visual, guided and shell",
-      description: "Learn by doing on Edorax: visual system design labs in your browser, guided projects checked step by step, and shell labs on real Linux machines.",
+      description: "Learn by doing on Edorax: visual system design labs in your browser, guided projects checked step by step, and terminal labs on real Linux machines.",
     },
     eyebrow: "Hands-on labs",
     headline: "Build it, break it,",
@@ -196,7 +196,7 @@ export const FEATURE_PAGES: FeaturePageContent[] = [
     points: [
       `${LAB_SLUGS.length} visual labs that run in your browser, with no code and no account to try`,
       "Guided labs: a real project in small steps, with tests on every step",
-      "Shell labs on real Linux machines, in your browser or in the free desktop app",
+      "Terminal labs on real Linux machines, in your browser or in the free desktop app",
     ],
     cta: {
       label: "Open the labs",
@@ -220,17 +220,17 @@ export const FEATURE_PAGES: FeaturePageContent[] = [
       items: [
         { title: "Visual labs", body: "Design a system on a board and run it. System design, cloud and DevOps, and networking labs are open today.", links: [{ label: "See the visual labs", href: "/labs" }] },
         { title: "Guided labs", body: "One real project, split into small labs. You write the code on your own computer or in a GitHub Codespace, tests check each lab, and a quiz follows it.", links: [{ label: "See the guided labs", href: "/labs/guided" }] },
-        { title: "Shell labs", body: "A fresh Linux machine, in your browser or in Docker on your own computer. You type real commands, and the Check button looks at the machine itself.", links: [{ label: "See the shell labs", href: "/labs/shell" }] },
+        { title: "Terminal labs", body: "A fresh Linux machine, in your browser or in Docker on your own computer. You type real commands, and the Check button looks at the machine itself.", links: [{ label: "See the terminal labs", href: "/labs/shell" }] },
         { title: "Checks that explain", body: "A failed check says what it measured and what is still missing, so you know what to change before you run again." },
-        { title: "Help when you are stuck", body: "Shell labs have hints and the visual labs can show a solution. You choose how much help you take." },
+        { title: "Help when you are stuck", body: "Terminal labs have hints and the visual labs can show a solution. You choose how much help you take." },
         { title: "Labs inside the courses", body: "Chapters embed the same labs next to the lesson that explains them, so you read, then try it." },
       ],
     },
     questions: [
-      ["Do I need to install anything?", "No. Visual labs and shell labs start in your browser. If you prefer your own computer, the free Edorax desktop app runs the shell labs in Docker."],
-      ["Do I need an account?", "You can open and run a visual lab without one. The shell labs need a free account, and an account also keeps your progress."],
-      ["What do the labs cost?", "The visual labs on the labs page and the shell labs are free. The guided labs are part of courses you enroll in."],
-      ["Can I break things?", "Yes, that is the point. A visual lab resets when you want, and every shell lab starts from a clean machine."],
+      ["Do I need to install anything?", "No. Visual labs and terminal labs start in your browser. If you prefer your own computer, the free Edorax desktop app runs the terminal labs in Docker."],
+      ["Do I need an account?", "You can open and run a visual lab without one. The terminal labs need a free account, and an account also keeps your progress."],
+      ["What do the labs cost?", "The visual labs on the labs page and the terminal labs are free. The guided labs are part of courses you enroll in."],
+      ["Can I break things?", "Yes, that is the point. A visual lab resets when you want, and every terminal lab starts from a clean machine."],
       ["Which computers does the desktop app run on?", "Windows, macOS on Apple silicon, and Linux. It is an early release."],
     ],
     closing: {

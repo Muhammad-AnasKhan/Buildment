@@ -22,7 +22,7 @@ export function createFileTree(): DirNode {
     tmp: dir(),
     home: dir({
       learner: dir({
-        "welcome.txt": file("Welcome to your first Edorax lab.\nIn the real shell labs, a test checks the machine after every task."),
+        "welcome.txt": file("Welcome to your first Edorax lab.\nIn the real terminal labs, a test checks the machine after every task."),
         notes: dir({ "todo.txt": file("1. Learn pwd, ls and cat\n2. Run a real lab in the desktop app") }),
       }),
     }),

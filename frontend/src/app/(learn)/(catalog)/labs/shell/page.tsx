@@ -14,10 +14,10 @@ import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 
 export const metadata: Metadata = {
-  title: "Shell labs",
-  description: "Hands-on shell labs on real Linux machines, containers and networks. Start in your browser, or use the free Edorax desktop app.",
+  title: "Terminal labs",
+  description: "Hands-on terminal labs on real Linux machines, containers and networks. Start in your browser, or use the free Edorax desktop app.",
   alternates: { canonical: "/labs/shell" },
-  openGraph: { title: "Shell labs on Edorax", url: "/labs/shell", images: [SITE_SHARE_IMAGE] },
+  openGraph: { title: "Terminal labs on Edorax", url: "/labs/shell", images: [SITE_SHARE_IMAGE] },
 };
 
 export default async function ShellLabsPage() {
@@ -30,7 +30,7 @@ export default async function ShellLabsPage() {
     <AreaPage>
       <AreaHero
         eyebrow="Labs"
-        title="Shell labs"
+        title="Terminal labs"
         status="live"
         mood="determined"
         intro={`Real shell work: Linux machines, containers and small networks you can break and fix from a terminal.${labs.length > 0 ? ` There are ${labs.length} labs, from your first Linux commands to Kubernetes.` : ""} Start one in your browser. The desktop app is there if you prefer your own computer.`}
@@ -61,7 +61,7 @@ export default async function ShellLabsPage() {
             ))}
           </ul>
         ) : (
-          <p className="rounded-xl border border-dashed border-border bg-card p-5 text-base text-muted-foreground">The shell labs could not be loaded right now. Try again in a minute.</p>
+          <p className="rounded-xl border border-dashed border-border bg-card p-5 text-base text-muted-foreground">The terminal labs could not be loaded right now. Try again in a minute.</p>
         )}
         {inTab.length > 0 ? (
           <div className="mt-8">
@@ -87,7 +87,7 @@ export default async function ShellLabsPage() {
         <div className="grid gap-5 lg:grid-cols-2">
           <DocBlock icon={<MonitorDown className="size-5" />} title="What it does today">
             <ul className="list-disc space-y-1.5 pl-5">
-              <li>Run the shell labs: each gives you a task, hints and a Check button that looks at the machine.</li>
+              <li>Run the terminal labs: each gives you a task, hints and a Check button that looks at the machine.</li>
               <li>Browse the courses, and read lessons in a native reader, with the same diagrams, labs and quizzes as the web.</li>
               <li>Open a course IDE beside a lesson: edit files, run a terminal, and check exercises.</li>
               <li>Run the terminal on your own machine, or in an isolated Docker Linux workspace.</li>

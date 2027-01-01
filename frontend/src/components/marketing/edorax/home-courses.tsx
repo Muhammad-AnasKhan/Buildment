@@ -314,7 +314,7 @@ export function TopCourses({ courses, skills, notice }: { courses: CourseCard[];
                 method="get"
                 onSubmit={(event) => event.preventDefault()}
                 toolname="search_edorax_catalog"
-                tooldescription="Search Edorax interactive courses, skills, shell labs, and topics by keyword."
+                tooldescription="Search Edorax interactive courses, skills, terminal labs, and topics by keyword."
                 className={s.search}
               >
                 <Search size={20} aria-hidden="true" />

@@ -162,12 +162,12 @@ export function ShellLab({ onSolved }: { onSolved: () => void }) {
           <div className={s.taskBody}>
             <p className={s.taskTitle}>Lab complete. {right} of {STEPS.length} right.</p>
             <p className={s.taskNote}>
-              That was a practice terminal. The real shell labs run on a real Linux machine in the{" "}
+              That was a practice terminal. The real terminal labs run on a real Linux machine in the{" "}
               <Link href="/labs/shell#download">Edorax desktop app</Link>, with a test that checks the machine after every task.
             </p>
             <div className={s.rowButtons}>
               <Link href="/labs/shell" className={s.btnSolid}>
-                See the shell labs
+                See the terminal labs
               </Link>
               <button type="button" className={s.btnGhost} onClick={reset}>
                 Start again

@@ -56,7 +56,7 @@ export const AUTHORITATIVE_REFERENCES: readonly AuthoritativeReference[] = [
     category: "Official documentation",
     title: "Docker Documentation & Engine Isolation",
     source: "docs.docker.com",
-    summary: "Container runtime reference behind Edorax desktop shell labs where learners run commands inside clean isolated containers.",
+    summary: "Container runtime reference behind Edorax desktop terminal labs where learners run commands inside clean isolated containers.",
     url: "https://docs.docker.com/",
   },
   {
@@ -98,7 +98,7 @@ export const HOME_FAQS: ReadonlyArray<readonly [question: string, answer: string
   ],
   [
     "Do I need to install anything?",
-    "No. Lessons, quizzes, interactive system diagrams, and chapter audio all run in your browser. The shell labs start in your browser too. A free desktop app is there if you want to run them on your own computer.",
+    "No. Lessons, quizzes, interactive system diagrams, and chapter audio all run in your browser. The terminal labs start in your browser too. A free desktop app is there if you want to run them on your own computer.",
   ],
   [
     "What does a course cost?",
