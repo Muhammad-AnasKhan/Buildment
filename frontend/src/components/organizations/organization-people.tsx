@@ -32,6 +32,7 @@ import { apiFetch } from "@/lib/api-client";
 import { APPROVAL_SENT_MESSAGE, isHeldForApproval, organizationErrorText, organizationRoleLabel } from "@/lib/organizations";
 import { cn } from "@/lib/utils";
 import { LocalDate } from "@/components/classes/local-date";
+import { ClassOnlyStudents, filterClassOnlyStudents } from "@/components/organizations/class-only-students";
 import type { OrganizationDetail, OrganizationMemberRow, OrganizationRole } from "@/shared/api/organizations";
 
 type Pending = { kind: "remove" | "role" | "leave"; userId: string; role?: OrganizationRole };
@@ -93,16 +94,18 @@ export function OrganizationPeople({ detail, viewerId }: { detail: OrganizationD
     [detail.classes],
   );
 
+  // Class students who are not members are counted with students and listed under the members table.
+  const classOnly = useMemo(() => detail.classOnlyStudents ?? [], [detail.classOnlyStudents]);
   const roleCounts = useMemo(() => {
     const counts: Record<OrganizationRole | "ALL", number> = {
-      ALL: detail.members.length,
-      LEARNER: 0,
+      ALL: detail.members.length + classOnly.length,
+      LEARNER: classOnly.length,
       MENTOR: 0,
       ADMIN: 0,
     };
     for (const m of detail.members) counts[m.role] += 1;
     return counts;
-  }, [detail.members]);
+  }, [detail.members, classOnly.length]);
 
   const roleTabs: Array<{ key: OrganizationRole | "ALL"; label: string }> = [
     { key: "LEARNER", label: detail.type === "COMPANY" ? "Employees" : "Students" },
@@ -140,6 +143,10 @@ export function OrganizationPeople({ detail, viewerId }: { detail: OrganizationD
   }, [visibleMembers, safePage, pageSize]);
 
   const hasActiveFilters = search.trim().length > 0 || classFilter !== "ALL";
+  const visibleClassOnly = useMemo(
+    () => (roleFilter === "LEARNER" || roleFilter === "ALL" ? filterClassOnlyStudents(classOnly, search, classFilter) : []),
+    [classOnly, roleFilter, search, classFilter],
+  );
 
   const run = async (work: () => Promise<void>, after?: () => void) => {
     setBusy(true);
@@ -211,7 +218,8 @@ export function OrganizationPeople({ detail, viewerId }: { detail: OrganizationD
               {detail.type === "COMPANY" ? "Employees & staff" : "Students & staff"}
             </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {detail.members.length} total · filter by group, {groupSingular}, or search by name and email.
+              {detail.members.length} {detail.members.length === 1 ? "member" : "members"}
+              {classOnly.length > 0 ? ` · ${classOnly.length} in a ${groupSingular} only` : ""} · filter by group, {groupSingular}, or search by name and email.
             </p>
           </div>
 
@@ -415,7 +423,7 @@ export function OrganizationPeople({ detail, viewerId }: { detail: OrganizationD
         </p>
       ) : null}
 
-      {visibleMembers.length === 0 ? (
+      {visibleMembers.length === 0 && visibleClassOnly.length > 0 ? null : visibleMembers.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
           <p className="text-sm font-medium text-foreground">No members match those filters</p>
           <p className="mt-1 text-xs text-muted-foreground">Try clearing your search or switching the class filter.</p>
@@ -669,6 +677,8 @@ export function OrganizationPeople({ detail, viewerId }: { detail: OrganizationD
           </div>
         </div>
       )}
+
+      <ClassOnlyStudents detail={detail} rows={visibleClassOnly} />
     </section>
   );
 }

@@ -46,6 +46,21 @@ export type OrganizationMemberRow = {
   classIds?: string[];
 };
 
+/**
+ * Someone in one of the organisation's classes who is not a member of the organisation: they joined with the
+ * class code. Joining a class gives no membership, so members-only courses and member pricing don't apply.
+ */
+export type OrganizationClassOnlyStudentRow = {
+  userId: string;
+  name: string;
+  email: string | null;
+  image?: string | null;
+  /** The classes they are in that the viewer can see. */
+  classIds: string[];
+  /** When they first joined one of those classes. */
+  joinedAt: string;
+};
+
 export type OrganizationInviteRow = {
   id: string;
   role: OrganizationRole;
@@ -93,6 +108,8 @@ export type OrganizationDetail = {
   createdAt: string;
   stats: OrganizationStats;
   members: OrganizationMemberRow[];
+  /** Class students who are not members. Admins see every class's; mentors see their own classes'; learners none. */
+  classOnlyStudents: OrganizationClassOnlyStudentRow[];
   /** Open invites. Empty unless the viewer is an admin. */
   invites: OrganizationInviteRow[];
   pendingJoinRequests: Array<{ id: string; userId: string; name: string; email: string; createdAt: string }>;
