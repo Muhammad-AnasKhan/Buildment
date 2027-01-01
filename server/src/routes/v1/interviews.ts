@@ -1,3 +1,4 @@
+import { readInterviewSettings, updateInterviewTiming } from "../../services/ai/interview/timing.js";
 import { z } from "zod";
 import { trackProgress } from "../../services/ai/interview/progress.js";
 import { historyPage } from "../../services/ai/interview/history.js";
@@ -102,6 +103,14 @@ router.get("/history", validateQuery(historyQuery), async (req, res) => {
 
 router.get("/tracks/:id/progress", validateParams(attemptParams), async (req, res) => {
   ok(res, { progress: await trackProgress(req.user!.id, String(req.params.id)) });
+});
+
+router.get("/settings", async (req, res) => {
+  ok(res, await readInterviewSettings(req.user));
+});
+router.patch("/settings", async (req, res) => {
+  await updateInterviewTiming(req.user, req.body);
+  ok(res, await readInterviewSettings(req.user));
 });
 
 export default router;

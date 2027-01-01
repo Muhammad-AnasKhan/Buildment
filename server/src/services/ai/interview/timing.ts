@@ -12,6 +12,20 @@ export async function getInterviewTiming(trackId: string, db: Database = prisma)
   return interviewTiming.parse(row);
 }
 
+export async function readInterviewSettings(actor: Pick<SessionUser, "role"> | undefined, db: Database = prisma) {
+  if (!actor) throw new UnauthorizedError();
+  if (!canAccessTeachSurface(actor)) throw new ForbiddenError();
+  const defaults = await db.interviewSettings.findUniqueOrThrow({
+    where: { id: "default" },
+    select: { defaultDurationSeconds: true, inactivityTimeoutSeconds: true },
+  });
+  const tracks = await db.interviewTrack.findMany({
+    where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { slug: "asc" }],
+    select: { id: true, name: true, durationSeconds: true },
+  });
+  return { ...defaults, tracks };
+}
+
 export async function updateInterviewTiming(
   actor: Pick<SessionUser, "role"> | undefined,
   input: unknown,
