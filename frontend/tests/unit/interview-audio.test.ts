@@ -42,14 +42,19 @@ it("keeps the mic closed during the opening, sends PCM during the answer and rel
   const audio = new InterviewAudio();
   await audio.prepare();
   const request = vi.mocked(apiFetch);
+  request.mockReset();
   const frame = { audio: [], attempt: { status: "ACTIVE" } };
   request.mockResolvedValueOnce({ ...frame, listening: false })
     .mockResolvedValueOnce({ ...frame, listening: true })
+    .mockRejectedValueOnce(Object.assign(new ApiError("Offline", 503, "API_UNAVAILABLE"), { code: "API_UNAVAILABLE" }))
     .mockResolvedValueOnce({ ...frame, listening: false, attempt: { status: "ABANDONED" } });
-  const loop = audio.run("abc", capture, vi.fn());
-  await vi.advanceTimersByTimeAsync(1000);
+  const reconnect = vi.fn();
+  const loop = audio.run("abc", capture, reconnect);
+  await vi.advanceTimersByTimeAsync(2000);
   await loop;
-  expect(request.mock.calls.map(([, args]) => (args?.json as { pcm?: string }).pcm)).toEqual([undefined, undefined, "AQIDBA=="]);
+  expect(request.mock.calls.map(([, args]) => (args?.json as { pcm?: string }).pcm)).toEqual([undefined, undefined, "AQIDBA==", "AQIDBA=="]);
+  expect(reconnect).toHaveBeenCalledOnce();
+  expect(request.mock.calls[2][1]?.json).toEqual(request.mock.calls[3][1]?.json);
   audio.stop();
   expect(stop).toHaveBeenCalledOnce();
   expect(close).toHaveBeenCalledOnce();
