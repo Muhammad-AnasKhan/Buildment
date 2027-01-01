@@ -5,7 +5,7 @@ import { SKIP_BACK_SECONDS, SKIP_FORWARD_SECONDS, trackLabel } from "@/lib/audio
 import { cn } from "@/lib/utils";
 import { useAudiobookPlayer } from "./audiobook-player";
 import { BookCover } from "./book-cover";
-import { PlayPauseIcon, SkipIcon, focusRing, playLabel } from "./player-controls";
+import { PlayPauseIcon, SkipIcon, SpeedSelect, focusRing, playLabel } from "./player-controls";
 
 /**
  * The bar at the bottom of every page while a book is loaded. It sits above the phone tab bar and to
@@ -14,7 +14,7 @@ import { PlayPauseIcon, SkipIcon, focusRing, playLabel } from "./player-controls
  */
 export function MiniPlayer() {
   const player = useAudiobookPlayer();
-  const { book, index, status, time, duration } = player;
+  const { book, index, status, time, duration, speed } = player;
   const track = book?.tracks[index];
   if (!book || !track) return null;
   const fraction = duration > 0 ? Math.min(1, time / duration) : 0;
@@ -44,6 +44,7 @@ export function MiniPlayer() {
             </span>
           </span>
         </button>
+        <SpeedSelect compact speed={speed} onChange={player.setSpeed} className="w-14 shrink-0" />
         <button
           type="button"
           onClick={() => player.skip(-SKIP_BACK_SECONDS)}

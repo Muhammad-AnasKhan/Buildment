@@ -1,6 +1,7 @@
 "use client";
 
 import { Pause, Play } from "lucide-react";
+import { speedChoices } from "@/lib/audiobooks";
 import { cn } from "@/lib/utils";
 import type { PlayerStatus } from "./audiobook-player";
 
@@ -27,6 +28,24 @@ export function PlayPauseIcon({ status, className }: { status: PlayerStatus; cla
     return <span aria-hidden className={cn("block size-6 animate-spin rounded-full border-[3px] border-current border-r-transparent", className)} />;
   }
   return status === "playing" ? <Pause aria-hidden className={cn("size-6 fill-current", className)} /> : <Play aria-hidden className={cn("size-6 translate-x-px fill-current", className)} />;
+}
+
+/** Playback speed. The bar shows "1.5x", the full player has room for "1.5x speed". */
+export function SpeedSelect({ speed, onChange, compact = false, className }: { speed: number; onChange: (speed: number) => void; compact?: boolean; className?: string }) {
+  return (
+    <select
+      aria-label="Playback speed"
+      value={speed}
+      onChange={(event) => onChange(Number(event.target.value))}
+      className={cn("min-h-11 cursor-pointer appearance-none rounded-md border-2 border-input bg-card text-center text-[15px] font-bold tabular-nums hover:border-primary", focusRing, className)}
+    >
+      {speedChoices(speed).map((option) => (
+        <option key={option} value={option}>
+          {compact ? `${option}x` : `${option}x speed`}
+        </option>
+      ))}
+    </select>
+  );
 }
 
 export function playLabel(status: PlayerStatus): string {
