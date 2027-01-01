@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { trackProgress } from "../../services/ai/interview/progress.js";
 import { historyPage } from "../../services/ai/interview/history.js";
 import { practiceAreas } from "../../services/ai/interview/practice.js";
 import { listCatalog } from "../../services/catalog/catalog.js";
@@ -97,6 +98,10 @@ router.get("/attempts/:id/practice", validateParams(attemptParams), async (req, 
 const historyQuery = z.strictObject({ page: z.coerce.number().int().min(1).max(1000000).default(1) });
 router.get("/history", validateQuery(historyQuery), async (req, res) => {
   ok(res, await historyPage(req.user!.id, Number(req.query.page)));
+});
+
+router.get("/tracks/:id/progress", validateParams(attemptParams), async (req, res) => {
+  ok(res, { progress: await trackProgress(req.user!.id, String(req.params.id)) });
 });
 
 export default router;
