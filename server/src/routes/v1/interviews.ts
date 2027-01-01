@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { historyPage } from "../../services/ai/interview/history.js";
 import { practiceAreas } from "../../services/ai/interview/practice.js";
 import { listCatalog } from "../../services/catalog/catalog.js";
 import { getReport, latestReportAttemptId, requestReport } from "../../services/ai/interview/reports.js";
@@ -7,7 +9,7 @@ import { requireVerified } from "../../middlewares/require-verified.js";
 import { listInterviewTracks } from "../../services/ai/interview/catalog.js";
 import { ok } from "../../utils/responses.js";
 
-import { validateBody, validateParams } from "../../middlewares/validate.js";
+import { validateBody, validateParams, validateQuery } from "../../middlewares/validate.js";
 import { userRateLimit } from "../../middlewares/rate-limit.js";
 import { attemptParams, audioPacket, startAttemptBody } from "../../shared/api/interviews.js";
 import { activeAttempt, attemptView, endAttempt, ownedAttempt, startAttempt } from "../../services/ai/interview/attempts.js";
@@ -90,6 +92,11 @@ router.get("/attempts/:id/practice", validateParams(attemptParams), async (req, 
     return;
   }
   ok(res, practiceAreas(view.report, await listCatalog(req.user!.id)));
+});
+
+const historyQuery = z.strictObject({ page: z.coerce.number().int().min(1).max(1000000).default(1) });
+router.get("/history", validateQuery(historyQuery), async (req, res) => {
+  ok(res, await historyPage(req.user!.id, Number(req.query.page)));
 });
 
 export default router;

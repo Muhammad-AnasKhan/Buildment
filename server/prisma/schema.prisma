@@ -568,6 +568,7 @@ model AiInterviewSession {
   @@unique([userId, requestId])
   @@index([userId, blockId, status])
   @@index([userId, trackId, status, createdAt])
+  @@index([userId, createdAt, id])
   @@index([trackId])
   @@index([blockId])
 }

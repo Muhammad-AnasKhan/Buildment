@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { TrackPicker } from "./track-picker";
 
 export const metadata = { title: "Interview tracks" };
@@ -9,6 +10,7 @@ export default function InterviewsPage() {
         <p className="text-sm font-medium text-primary">Mock interviews</p>
         <h1 className="text-3xl font-semibold tracking-tight">Choose your interview track</h1>
         <p className="text-muted-foreground">Practise out loud with Gemini. Edorax is free for this session. Your provider may charge for usage.</p>
+        <Link href="/interviews/history" className="inline-block font-medium text-primary underline">View interview history</Link>
       </header>
       <TrackPicker />
     </main>
