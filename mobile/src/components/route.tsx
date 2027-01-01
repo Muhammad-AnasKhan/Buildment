@@ -130,7 +130,7 @@ export function Route({ course, modules, here, cheer }: { course: string; module
 
 const styles = StyleSheet.create({
   box: { gap: 16 },
-  search: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: touch, paddingHorizontal: 14, borderRadius: radius, borderWidth: 1, borderColor: color.line, backgroundColor: color.card },
+  search: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: touch, paddingHorizontal: 14, borderRadius: radius, borderWidth: 1, borderColor: color.field, backgroundColor: color.card },
   input: { flex: 1, minHeight: touch, fontFamily: font.body, fontSize: 16, color: color.ink, outlineWidth: 0 },
   found: { gap: 2, paddingHorizontal: gutter, paddingVertical: 12, minHeight: touch + 12, justifyContent: "center" },
   stop: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: gutter, minHeight: 52 },

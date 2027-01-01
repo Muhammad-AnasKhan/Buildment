@@ -120,12 +120,12 @@ function LeagueCard({ league, score }: { league: League; score: number }) {
     <View style={styles.league}>
       <View style={styles.leagueTop}>
         <View style={styles.grow}>
-          <T tone="display" style={styles.white}>
+          <T tone="display" beside={170} style={styles.white}>
             {tierName(league.tier)} league
           </T>
           <T style={styles.soft}>{league.groupSize} people this week</T>
         </View>
-        <T style={styles.bigPlace} aria-label={`You are ${place(league.rank)}`}>
+        <T maxFontSizeMultiplier={1.2} style={styles.bigPlace} aria-label={`You are ${place(league.rank)}`}>
           {place(league.rank)}
         </T>
       </View>

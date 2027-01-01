@@ -1,14 +1,29 @@
-import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextProps, type ViewStyle } from "react-native";
+import { Children, type ReactNode } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View, type PressableProps, type StyleProp, type TextProps, type ViewStyle } from "react-native";
+import { largestScale } from "@/lib/large-text";
 import { LiveDot } from "./dot";
 import { Icon, type IconName } from "./icon";
 import { Fill, Press } from "./motion";
-import { color, font, gutter, radius, touch } from "./theme";
+import { color, font, gutter, pageWidth, radius, touch } from "./theme";
 
 type Tone = "display" | "heading" | "section" | "title" | "body" | "label" | "small";
 
-export function T({ tone = "body", style, ...props }: TextProps & { tone?: Tone }) {
-  return <Text {...props} role={props.role ?? (tone === "heading" || tone === "display" ? "heading" : undefined)} style={[styles[tone], style]} />;
+type Words = TextProps & { tone?: Tone; /** For a heading: the width that something next to it takes, its gap included. */ beside?: number };
+
+export function T({ tone = "body", beside, ...props }: Words) {
+  if (tone === "display" || tone === "heading" || tone === "section") return <Heading {...props} tone={tone} beside={beside} />;
+  return <Text {...props} style={[styles[tone], props.style]} />;
+}
+
+/** Words in the wide heading font. They grow with the phone's text size until the longest word fills the line. */
+function Heading({ tone, beside = 0, style, ...props }: Words & { tone: "display" | "heading" | "section" }) {
+  const { width } = useWindowDimensions();
+  const look = [styles[tone], style];
+  const words = Children.toArray(props.children)
+    .filter((part) => typeof part === "string" || typeof part === "number")
+    .join("");
+  const room = Math.min(width - 2 * gutter, pageWidth) - beside;
+  return <Text maxFontSizeMultiplier={largestScale(words, StyleSheet.flatten(look)?.fontSize ?? 16, room)} {...props} role={props.role ?? (tone === "section" ? undefined : "heading")} style={look} />;
 }
 
 export function Button({

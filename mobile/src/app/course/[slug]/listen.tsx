@@ -55,7 +55,9 @@ export default function ListenToCourseScreen() {
       <View style={styles.head}>
         <Cover url={overview.course.coverUrl} slug={slug} ratio={1} style={styles.cover} />
         <View style={styles.words}>
-          <T tone="heading">{splitTitle(book.title).name}</T>
+          <T tone="heading" beside={112 + 16}>
+            {splitTitle(book.title).name}
+          </T>
           <T tone="small">
             {book.tracks.length} chapters, {listenLength(total)}
           </T>

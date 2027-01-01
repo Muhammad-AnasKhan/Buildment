@@ -68,6 +68,8 @@ export default function RootLayout() {
         <Stack.Protected guard={status === "signed-out"}>
           <Stack.Screen name="sign-in" options={{ headerShown: false, title: "Sign in" }} />
         </Stack.Protected>
+        {/* A bad link can be opened signed in or signed out. Last on purpose: the first screen that is allowed is where signing in or out lands. */}
+        <Stack.Screen name="+not-found" options={{ title: "Page not found" }} />
       </Stack>
     </>
   );
