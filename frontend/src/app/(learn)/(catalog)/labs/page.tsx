@@ -87,7 +87,8 @@ export default async function LabsPage({ searchParams }: { searchParams: SearchP
   const counts: Record<LabKindId, number> = { shell: shellLabs.length, visual: visual.reduce((sum, item) => sum + item.count, 0), guided: guided.length };
   const tabs = (["shell", "visual", "guided"] as const).map((id) => ({
     href: id === "shell" ? "/labs" : `/labs?kind=${id}`,
-    label: LAB_KINDS.find((item) => item.id === id)?.name ?? id,
+    // "Terminal", "Visual", "Guided": the heading above says Labs, and all three fit on a phone.
+    label: LAB_KINDS.find((item) => item.id === id)?.name.replace(/ labs$/, "") ?? id,
     count: counts[id] || undefined,
     active: kind === id,
   }));
