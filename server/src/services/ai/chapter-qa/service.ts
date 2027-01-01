@@ -142,7 +142,7 @@ async function prepareQuestion(input: AskInput): Promise<Prepared> {
     courseTitle: chapter.course.title,
     chapterTitle: chapter.title,
     chapterReference: chapter.module
-      ? `Chapter ${chapter.module.order}.${String(chapter.order).padStart(2, "0")} — ${chapter.title}`
+      ? `Chapter ${chapter.module.order}.${String(chapter.order).padStart(2, "0")}: ${chapter.title}`
       : chapter.title,
     source,
     scope,
