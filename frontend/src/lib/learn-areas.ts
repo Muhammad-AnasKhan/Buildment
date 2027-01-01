@@ -54,7 +54,7 @@ export const LEARN_AREAS: readonly LearnArea[] = [
     status: "live",
     tagline: "Build it, break it, and see the result.",
     summary:
-      "Hands-on practice in three kinds, all open today. Visual labs: move parts and watch every check pass or fail. Shell labs: a real Linux machine that starts in your browser. Guided labs: a real project, step by step, checked for you.",
+      "Hands-on practice in three kinds, all open today. Visual labs: move parts and watch every check pass or fail. Terminal labs: a real Linux machine that starts in your browser. Guided labs: a real project, step by step, checked for you.",
     matches: ["/labs"],
   },
   {
@@ -136,11 +136,16 @@ export interface LabKind {
   summary: string;
 }
 
+/** The tab of the Labs page for `?kind=`. The terminal labs are the first tab. */
+export function labKindFromParam(param: string | undefined): LabKindId {
+  return LAB_KINDS.find((kind) => kind.id === param)?.id ?? "shell";
+}
+
 export const LAB_KINDS: readonly LabKind[] = [
   {
     id: "visual",
     name: "Visual labs",
-    href: "/labs#visual",
+    href: "/labs?kind=visual",
     status: "live",
     tagline: "No code. Move parts, press Run, watch the checks.",
     summary:
@@ -157,7 +162,7 @@ export const LAB_KINDS: readonly LabKind[] = [
   },
   {
     id: "shell",
-    name: "Shell labs",
+    name: "Terminal labs",
     href: "/labs/shell",
     status: "live",
     tagline: "Real machines and a real terminal.",

@@ -82,7 +82,7 @@ export default async function LabCollectionPage({ params, searchParams }: { para
 
   return (
     <AreaPage>
-      <Link href="/labs" className="inline-flex min-h-11 items-center gap-1.5 text-base font-bold text-primary outline-none hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus">
+      <Link href={collection.kind === "visual" ? "/labs?kind=visual" : "/labs"} className="inline-flex min-h-11 items-center gap-1.5 text-base font-bold text-primary outline-none hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus">
         <ArrowLeft className="size-4" aria-hidden />
         All labs
       </Link>
@@ -90,7 +90,7 @@ export default async function LabCollectionPage({ params, searchParams }: { para
       <header className="mt-2 flex items-start gap-4">
         <TopicBadge topic={topic} size="lg" />
         <div className="min-w-0">
-          <p className="text-sm font-bold uppercase tracking-[0.12em] text-primary">{collection.kind === "shell" ? "Shell labs" : "Visual labs"}</p>
+          <p className="text-sm font-bold uppercase tracking-[0.12em] text-primary">{collection.kind === "shell" ? "Terminal labs" : "Visual labs"}</p>
           <h1 className="mt-1 text-[32px] leading-tight tracking-[-0.035em] sm:text-[40px]">{collection.name}</h1>
           <p className="mt-2 max-w-3xl text-lg text-muted-foreground">{collection.intro}</p>
           <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold">
