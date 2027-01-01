@@ -8,6 +8,7 @@ import { configureShellLabs, getShellLab, getShellLabs } from '../src/shell-labs
 import { SHELL_TOPICS, shellLabView, validateShellLab, type ShellLab } from '../src/domain/shell-labs';
 import { SHELL_LAB_CAPABILITIES, ShellLabRuntime, shellContainerOptions, shellLabName, shellNetworkName } from '../src/shell-labs/runtime';
 import { loadShellLabs } from '../src/shell-labs/loader';
+import { isAllowedWebPath } from '../src/domain/remote';
 import { FIXTURE_LABS_DIR, LABS_DIR, realLabsPresent } from './helpers/labs-dir';
 
 // The labs come from tests/helpers/labs-dir.ts: the real ones when synced, else the made-up fixtures.
@@ -246,4 +247,14 @@ test('a quiz step is answered in the main process and its right answer never rea
   assert.match(validateShellLab(broken).join(' '), /answer must be the number/);
   const withChecks = { ...lab, steps: [{ ...quizStep, checks: [{ id: 'x', label: 'x', run: 'true', fail: 'no' }] }] } as unknown as ShellLab;
   assert.match(validateShellLab(withChecks).join(' '), /quiz, so it has no checks/);
+});
+
+test("Continue on the web may open a shell lab's page on the website, and nothing else under labs", () => {
+  assert.equal(isAllowedWebPath('/labs/shell/ansible-first-playbook'), true);
+  assert.equal(isAllowedWebPath('/labs/shell/linux-1'), true);
+  assert.equal(isAllowedWebPath('/labs/shell'), false);
+  assert.equal(isAllowedWebPath('/labs/shell/../admin'), false);
+  assert.equal(isAllowedWebPath('/labs/shell/Not_A_Slug'), false);
+  assert.equal(isAllowedWebPath('/labs/visual/some-lab'), false);
+  assert.equal(isAllowedWebPath('https://example.com/labs/shell/ansible-first-playbook'), false);
 });

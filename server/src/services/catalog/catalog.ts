@@ -41,19 +41,21 @@ type ReleaseSource = { id: string; familySlug: string | null; variantFamily: unk
  * pinned to an earlier release, so counting live rows would list that lesson twice.
  * Returns null for a course with no release yet; callers then fall back to the live rows.
  */
-async function activeReleaseModules(courses: ReleaseSource[]): Promise<Map<string, ReleaseModule[]>> {
+async function activeReleaseModules(courses: ReleaseSource[]) {
   const releaseIds = courses.flatMap((course) => (course.activeReleaseId ? [course.activeReleaseId] : []));
   const releases = releaseIds.length
-    ? await prisma.courseRelease.findMany({ where: { id: { in: releaseIds } }, select: { id: true, content: true } })
+    ? await prisma.courseRelease.findMany({ where: { id: { in: releaseIds } }, select: { id: true, content: true, createdAt: true } })
     : [];
-  const contentById = new Map(releases.map((release) => [release.id, readReleaseContent(release.content)]));
-  const result = new Map<string, ReleaseModule[]>();
+  const contentById = new Map(releases.map((release) => [release.id, release]));
+  const result = new Map<string, { modules: ReleaseModule[]; releasedAt: string }>();
   for (const course of courses) {
-    const content = course.activeReleaseId ? contentById.get(course.activeReleaseId) : undefined;
+    const release = course.activeReleaseId ? contentById.get(course.activeReleaseId) : undefined;
+    if (!release) continue;
+    const content = readReleaseContent(release.content);
     if (!content) continue;
     const variant = variantForRelease(resolveCourseFamily(course.familySlug, course.variantFamily), null);
     const modules = content.variants[variant] ?? content.variants.default;
-    if (modules) result.set(course.id, modules);
+    if (modules) result.set(course.id, { modules, releasedAt: release.createdAt.toISOString() });
   }
   return result;
 }
@@ -76,9 +78,11 @@ export async function listCatalog(userId: string | undefined): Promise<CatalogCo
   const releaseModules = await activeReleaseModules(courses);
 
   return courses.map(({ mentor, mentorId: _mentorId, _count, familySlug: _family, variantFamily: _variants, activeReleaseId: _release, ...course }) => {
-    const modules = releaseModules.get(course.id);
+    const release = releaseModules.get(course.id);
+    const modules = release?.modules;
     return {
       ...course,
+      releasedAt: release?.releasedAt ?? null,
       instructorName: mentor.name,
       moduleCount: modules ? modules.length : _count.modules,
       chapterCount: modules ? modules.reduce((sum, module) => sum + module.chapters.length, 0) : _count.chapters,
@@ -124,7 +128,8 @@ export async function getCatalogCourse(courseSlug: string, userId: string | unde
       })
     : null;
   const { mentor, mentorId, _count, status: _status, visibility: _visibility, organizationId, familySlug: _family, variantFamily: _variants, activeReleaseId: _release, ...rest } = course;
-  const releaseModules = (await activeReleaseModules([course])).get(course.id);
+  const release = (await activeReleaseModules([course])).get(course.id);
+  const releaseModules = release?.modules;
   const modules = releaseModules
     ? releaseModules.map((module) => ({
         id: module.id,
@@ -141,6 +146,7 @@ export async function getCatalogCourse(courseSlug: string, userId: string | unde
 
   return {
     ...rest,
+    releasedAt: release?.releasedAt ?? null,
     modules,
     firstChapter: first ? { id: first.id, slug: first.slug, title: first.title, estimatedMinutes: first.estimatedMinutes } : null,
     instructorName: mentor.name,

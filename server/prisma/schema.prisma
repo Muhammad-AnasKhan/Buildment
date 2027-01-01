@@ -2809,6 +2809,8 @@ model TeachingClassCourse {
   courseId  String
   course    Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
   order     Int           @default(0)
+  /// When the whole course is due for this class. Module due dates (TeachingClassDueDate) are separate.
+  dueAt     DateTime?
   createdAt DateTime      @default(now())
 
   @@unique([classId, courseId])

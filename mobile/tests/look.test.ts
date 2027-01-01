@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { color } from "../src/components/theme";
-import { largestScale } from "../src/lib/large-text";
+import { largestScale, widestWord } from "../src/lib/large-text";
 
 /** WCAG contrast between two #RRGGBB colours. */
 function contrast(a: string, b: string): number {
@@ -39,7 +39,16 @@ describe("headings at a large text size", () => {
   });
 
   it("count the parts of a word that may wrap at a hyphen on their own", () => {
-    expect(largestScale("Event-driven", 27, phone)).toBe(largestScale("driven", 27, phone));
+    expect(largestScale("Event-driven", 27, phone)).toBe(largestScale("Event-", 27, phone));
+  });
+
+  it("leave room for the widest letters, in both fonts", () => {
+    // Measured in the fonts themselves, the body font at its boldest.
+    const measured = { mammoth: [6.62, 5.07], Management: [8.56, 6.47], commitments: [8.97, 6.93], Recommendations: [11.98, 9.26], Communication: [10.11, 7.86] };
+    for (const [word, [heading, body]] of Object.entries(measured) as [string, [number, number]][]) {
+      expect(widestWord(word)).toBeGreaterThanOrEqual(heading);
+      expect(widestWord(word, "body")).toBeGreaterThanOrEqual(body);
+    }
   });
 
   it("have no limit without words", () => {

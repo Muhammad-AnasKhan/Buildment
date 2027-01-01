@@ -21,7 +21,7 @@ export const NOTIFICATION_CATEGORY_INFO: Record<NotificationCategory, Notificati
   },
   course: {
     label: "Courses",
-    description: "Enrollments, new learners, and finished courses.",
+    description: "Enrollments, new learners, team deadlines, and finished courses.",
     optional: { inApp: true, email: true },
   },
   reminder: {
@@ -54,6 +54,7 @@ export const NOTIFICATION_TYPES = [
   "course.learner_completed",
   "course.curriculum_updated",
   "course.announcement",
+  "course.deadline",
   "kudos.received",
   "kudos.milestone",
   "study.reminder",

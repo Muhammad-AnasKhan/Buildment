@@ -49,6 +49,7 @@ product event ──► events.ts builder ──► notify()            ← serv
 | `enrollment.new_learner` | course mentor | in-app + email | any new enrollment |
 | `course.completed` | learner | in-app + email | enrollment reaches 100% (once); links to what's next |
 | `course.learner_completed` | course mentor | in-app | same moment |
+| `course.deadline` | employees in a company team who are not done | in-app + email | 3 days and 1 day before a course or module deadline, once each; moving the deadline reminds again (`deadline-reminders.ts`) |
 | `study.reminder` | learner | in-app + email | hourly reminder job (below) |
 | `course.suggestion` | learner with no course in progress | in-app + email | hourly reminder job (below) |
 | `instructor.request` | admins (+ `ADMIN_NOTIFY_EMAIL` by email) | in-app + email | learner asks to teach |

@@ -45,7 +45,10 @@ export const classLearnerCandidatesQuery = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
-/** `dueAt: null` clears a module's due date. */
-export const classDueDatesBody = z.object({
-  items: z.array(z.object({ moduleId: id, dueAt: when })).min(1).max(500),
-});
+/** Module due dates in `items`, whole-course ones in `courses`. `dueAt: null` clears a due date. */
+export const classDueDatesBody = z
+  .object({
+    items: z.array(z.object({ moduleId: id, dueAt: when })).max(500).default([]),
+    courses: z.array(z.object({ courseId: id, dueAt: when })).max(20).default([]),
+  })
+  .refine((body) => body.items.length + body.courses.length > 0, { message: "Send at least one due date.", path: ["items"] });

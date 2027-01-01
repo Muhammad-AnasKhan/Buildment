@@ -9,6 +9,16 @@ import { apiFetch } from "@/lib/api-client";
 import { errorText, fromLocalInput, toLocalInput } from "@/lib/classes";
 import type { TeachClassDetail } from "@/shared/api/classes";
 
+function DueState({ value, nowMs }: { value: string; nowMs: number }) {
+  if (!value) return <span className="text-xs text-muted-foreground">No deadline set</span>;
+  const isPast = new Date(value).getTime() < nowMs;
+  return (
+    <Badge variant={isPast ? "destructive" : "secondary"} className="mt-1 text-[10px]">
+      {isPast ? "Past due" : "Scheduled"}
+    </Badge>
+  );
+}
+
 export function DueDatesPanel({ detail }: { detail: TeachClassDetail }) {
   const router = useRouter();
   const [values, setValues] = useState<Record<string, string>>(() => {
@@ -16,7 +26,11 @@ export function DueDatesPanel({ detail }: { detail: TeachClassDetail }) {
     for (const course of detail.courses) for (const mod of course.modules) initial[mod.id] = toLocalInput(mod.dueAt);
     return initial;
   });
+  const [courseValues, setCourseValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(detail.courses.map((course) => [course.id, toLocalInput(course.dueAt)])),
+  );
   const [courseFilter, setCourseFilter] = useState<string>("all");
+  const [nowMs] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -30,9 +44,10 @@ export function DueDatesPanel({ detail }: { detail: TeachClassDetail }) {
         moduleId,
         dueAt: fromLocalInput(value),
       }));
+      const courses = Object.entries(courseValues).map(([courseId, value]) => ({ courseId, dueAt: fromLocalInput(value) }));
       await apiFetch(`/api/v1/teach/classes/${encodeURIComponent(detail.id)}/due-dates`, {
         method: "PUT",
-        json: { items },
+        json: { items, courses },
       });
       setSaved(true);
       router.refresh();
@@ -46,6 +61,11 @@ export function DueDatesPanel({ detail }: { detail: TeachClassDetail }) {
   const change = (id: string, value: string) => {
     setSaved(false);
     setValues((current) => ({ ...current, [id]: value }));
+  };
+
+  const changeCourse = (id: string, value: string) => {
+    setSaved(false);
+    setCourseValues((current) => ({ ...current, [id]: value }));
   };
 
   if (detail.courses.length === 0) {
@@ -65,7 +85,7 @@ export function DueDatesPanel({ detail }: { detail: TeachClassDetail }) {
     <section aria-label="Due dates" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
-          Set module deadlines in your local time zone. Clear any box to remove its deadline.
+          Set a deadline for a whole course, for single modules, or both, in your local time zone. Clear any box to remove its deadline.
         </p>
         <div className="flex flex-wrap items-center gap-2.5">
           {detail.courses.length > 1 ? (
@@ -109,14 +129,26 @@ export function DueDatesPanel({ detail }: { detail: TeachClassDetail }) {
               {course.modules.length} {course.modules.length === 1 ? "module" : "modules"}
             </span>
           </div>
+          <div className="flex flex-col gap-3 border-b border-border/70 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <label htmlFor={`due-course-${course.id}`} className="block text-sm font-medium text-foreground">
+                Whole course
+              </label>
+              <DueState value={courseValues[course.id] ?? ""} nowMs={nowMs} />
+            </div>
+            <DateTimePicker
+              id={`due-course-${course.id}`}
+              value={courseValues[course.id] ?? ""}
+              onChange={(next) => changeCourse(course.id, next)}
+              placeholder="Set deadline..."
+            />
+          </div>
           {course.modules.length === 0 ? (
             <p className="px-4 py-4 text-sm text-muted-foreground">This course has no modules yet.</p>
           ) : (
             <ul className="divide-y divide-border/70">
               {course.modules.map((mod, idx) => {
                 const raw = values[mod.id] ?? "";
-                const parsed = raw ? new Date(raw) : null;
-                const isPast = parsed && !Number.isNaN(parsed.getTime()) && parsed.getTime() < Date.now();
                 return (
                   <li
                     key={mod.id}
@@ -130,13 +162,7 @@ export function DueDatesPanel({ detail }: { detail: TeachClassDetail }) {
                         <label htmlFor={`due-${mod.id}`} className="block truncate text-sm font-medium text-foreground">
                           {mod.title}
                         </label>
-                        {raw ? (
-                          <Badge variant={isPast ? "destructive" : "secondary"} className="mt-1 text-[10px]">
-                            {isPast ? "Past due" : "Scheduled"}
-                          </Badge>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">No deadline set</span>
-                        )}
+                        <DueState value={raw} nowMs={nowMs} />
                       </div>
                     </div>
 

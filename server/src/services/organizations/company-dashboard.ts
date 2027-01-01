@@ -59,6 +59,7 @@ export async function loadCompanyOrgDashboard(
         courses: {
           orderBy: { order: "asc" },
           select: {
+            dueAt: true,
             course: {
               select: {
                 id: true,
@@ -260,20 +261,25 @@ export async function loadCompanyOrgDashboard(
       }
     }
 
+    for (const { dueAt } of team.courses) {
+      if (dueAt && dueAt >= now && (nextDueAt === null || dueAt < nextDueAt)) nextDueAt = dueAt;
+    }
+
     for (const member of team.members) {
-      for (const { course } of team.courses) {
+      for (const { course, dueAt } of team.courses) {
         const enrollment = enrollmentByKey.get(`${member.userId}:${course.id}`);
         const percentComplete = enrollment?.percentComplete ?? 0;
         teamProgressSum += percentComplete;
         teamPairCount += 1;
 
-        const pastDueModules = pastDueModulesByCourse.get(course.id);
+        const pastDueModules = pastDueModulesByCourse.get(course.id) ?? [];
+        const courseOverdue = dueAt !== null && dueAt < now;
         // A lesson added after someone finished the course does not make them late.
-        if (!pastDueModules?.length || isEnrollmentCompleted(enrollment)) continue;
+        if ((!pastDueModules.length && !courseOverdue) || isEnrollmentCompleted(enrollment)) continue;
 
         const completedChapters = enrollment ? completedChaptersByEnrollment.get(enrollment.id) : undefined;
         const modMap = moduleChaptersByCourse.get(course.id);
-        let overdueModules = 0;
+        let overdueModules = courseOverdue ? 1 : 0;
 
         for (const moduleId of pastDueModules) {
           const chapterIds = modMap?.get(moduleId) ?? [];

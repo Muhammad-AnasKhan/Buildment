@@ -24,6 +24,7 @@ if (!["localhost", "127.0.0.1"].includes(url.hostname) || !url.pathname.endsWith
 const { createApp } = await import("../src/app.js");
 const { prisma } = await import("../src/db/prisma.js");
 const { createSession } = await import("../src/services/auth/session.js");
+const { runDeadlineReminders } = await import("../src/services/notifications/deadline-reminders.js");
 
 const app = createApp();
 const tag = Date.now().toString(36);
@@ -103,6 +104,7 @@ const team = await must(hr, "post", "/teach/classes", { name: "Engineering", cou
 for (const who of [ali, sara, omar]) await must(who, "post", `/classes/join/${team.joinCode}`);
 await must(hr, "put", `/teach/classes/${team.id}/due-dates`, { items: [{ moduleId: training.modules[0]!.id, dueAt: new Date(Date.now() - DAY).toISOString() }, { moduleId: training.modules[1]!.id, dueAt: new Date(Date.now() + 2 * DAY).toISOString() }] });
 
+await runDeadlineReminders({ organizationIds: [orgId] });
 check("deadlines", "employees are told about a deadline", (await prisma.notification.count({ where: { userId: { in: [ali.id, sara.id, omar.id] } } })) > 0, { notifications: 0 });
 const omarOverdue = (await must(omar, "get", "/learner/org-training")).organizations[0]?.overdueCount;
 check("deadlines", "an employee sees their own overdue module", omarOverdue === 1, { overdueCount: omarOverdue });

@@ -45,6 +45,8 @@ export const askChapterBody = z.object({
   style: z.enum(["direct", "socratic"]).optional(),
   /** Explanation depth preset mapped to server-controlled prompt rules. */
   depth: z.enum(["simple", "standard", "deep"]).optional(),
+  /** Whether the tutor should use only this chapter or search the whole course. */
+  scope: z.enum(["chapter", "course"]).optional(),
   /** A follow-up carries the one turn before it; the service cuts both halves to size. */
   previous: z.object({ question: z.string().trim().min(1).max(500), answer: z.string().trim().min(1).max(6000) }).optional(),
   /** Id of the earlier exchange the follow-up continues; ignored unless it is the learner's own. */

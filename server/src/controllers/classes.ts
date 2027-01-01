@@ -42,8 +42,7 @@ export async function rotateCode(req: Request, res: Response) {
 
 // PUT /api/v1/teach/classes/:classId/due-dates
 export async function setDueDates(req: Request, res: Response) {
-  const { items } = req.body as { items: Array<{ moduleId: string; dueAt: string | null }> };
-  ok(res, await classes.setClassDueDates(req.user!, param(req, "classId"), items));
+  ok(res, await classes.setClassDueDates(req.user!, param(req, "classId"), req.body as classes.ClassDueDatesInput));
 }
 
 // DELETE /api/v1/teach/classes/:classId/members/:userId

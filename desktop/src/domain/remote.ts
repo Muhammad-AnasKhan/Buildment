@@ -20,8 +20,9 @@ export function isAllowedRemoteRequest(path: unknown, method: unknown): boolean 
   return ALLOWED_PREFIXES.some((prefix) => bare === prefix || bare.startsWith(`${prefix}/`));
 }
 
-// Web pages the desktop app may open in the browser: checkout, settings, notifications, questions.
-const WEB_PATH = /^\/(courses\/[a-z0-9-]+\/checkout|settings|notifications|my-questions|help)(\/[A-Za-z0-9_-]+)*\/?$/;
+// Web pages the desktop app may open in the browser: checkout, settings, notifications, questions,
+// and a shell lab's page (the lab needs no Docker there).
+const WEB_PATH = /^\/(courses\/[a-z0-9-]+\/checkout|labs\/shell\/[a-z0-9-]+|settings|notifications|my-questions|help)(\/[A-Za-z0-9_-]+)*\/?$/;
 
 export function isAllowedWebPath(path: unknown): boolean {
   return typeof path === 'string' && WEB_PATH.test(path);

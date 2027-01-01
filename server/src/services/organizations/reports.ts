@@ -88,7 +88,7 @@ export async function organizationReportData(
       members: { select: { userId: true, user: { select: { name: true, email: true } } } },
       courses: {
         ...(options.courseId ? { where: { courseId: options.courseId } } : {}),
-        select: { course: { select: { id: true, title: true } } },
+        select: { dueAt: true, course: { select: { id: true, title: true } } },
       },
       dueDates: {
         where: { dueAt: { lt: now } },
@@ -104,6 +104,8 @@ export async function organizationReportData(
     course: string;
     teams: Set<string>;
     dueModuleIds: Set<string>;
+    /** The whole course is past its deadline in one of the person's teams. */
+    courseOverdue: boolean;
   }>();
 
   for (const team of classes) {
@@ -113,7 +115,7 @@ export async function organizationReportData(
         const emailMatch = member.user.email.toLowerCase().includes(searchQuery);
         if (!nameMatch && !emailMatch) continue;
       }
-      for (const { course } of team.courses) {
+      for (const { course, dueAt } of team.courses) {
         const key = `${member.userId}:${course.id}`;
         const row = pairs.get(key) ?? {
           userId: member.userId,
@@ -122,8 +124,10 @@ export async function organizationReportData(
           course: course.title,
           teams: new Set<string>(),
           dueModuleIds: new Set<string>(),
+          courseOverdue: false,
         };
         row.teams.add(team.name);
+        if (dueAt && dueAt < now) row.courseOverdue = true;
         for (const due of team.dueDates) {
           if (due.module.courseId === course.id) {
             row.dueModuleIds.add(due.moduleId);
@@ -143,7 +147,7 @@ export async function organizationReportData(
     for (const { user, course } of seats) {
       if (!user || (searchQuery && !(user.name ?? "").toLowerCase().includes(searchQuery) && !user.email.toLowerCase().includes(searchQuery))) continue;
       const key = `${user.id}:${course.id}`;
-      if (!pairs.has(key)) pairs.set(key, { userId: user.id, user, courseId: course.id, course: course.title, teams: new Set(), dueModuleIds: new Set() });
+      if (!pairs.has(key)) pairs.set(key, { userId: user.id, user, courseId: course.id, course: course.title, teams: new Set(), dueModuleIds: new Set(), courseOverdue: false });
     }
   }
 
@@ -212,6 +216,7 @@ export async function organizationReportData(
     const completedSet = enrollment ? completedByEnrollment.get(enrollment.id) : undefined;
     let overdueModules = 0;
     if (!completed) {
+      if (pair.courseOverdue) overdueModules += 1;
       for (const moduleId of pair.dueModuleIds) {
         const moduleChapterIds = chaptersByModule.get(moduleId) ?? [];
         if (moduleChapterIds.length > 0 && !moduleChapterIds.every((id) => completedSet?.has(id))) {

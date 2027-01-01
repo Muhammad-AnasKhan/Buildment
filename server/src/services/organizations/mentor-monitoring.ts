@@ -60,6 +60,7 @@ export async function loadOrganizationMentorMonitoring(
       courses: {
         orderBy: { order: "asc" },
         select: {
+          dueAt: true,
           course: {
             select: {
               id: true,
@@ -231,7 +232,11 @@ export async function loadOrganizationMentorMonitoring(
           return enr && (enr.status === "COMPLETED" || enr.percentComplete >= 100);
         });
 
-      let memberOverdue = 0;
+      let memberOverdue = cls.courses.filter(({ dueAt, course }) => {
+        if (!dueAt || dueAt.getTime() >= nowMs) return false;
+        const enr = enrollmentByKey.get(`${member.userId}:${course.id}`);
+        return !enr || (enr.status !== "COMPLETED" && enr.percentComplete < 100);
+      }).length;
       for (const due of pastDueDates) {
         const modInfo = moduleCourseAndChapters.get(due.moduleId);
         if (!modInfo || modInfo.chapterIds.length === 0) continue;
