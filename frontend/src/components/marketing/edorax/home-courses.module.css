@@ -21,7 +21,7 @@
   gap: 8px;
   padding: 8px 14px;
   background: #e8ebff;
-  border-radius: 999px;
+  border-radius: var(--marketing-radius, 999px);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -80,7 +80,7 @@
   align-items: center;
   height: 44px;
   padding: 0 20px;
-  border-radius: 999px;
+  border-radius: var(--marketing-radius, 999px);
   font: inherit;
   font-size: 15px;
   font-weight: 600;
@@ -131,7 +131,7 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 999px;
+  border-radius: var(--marketing-radius, 999px);
   background: #ffffff;
   border: 1px solid #dce0f2;
   color: #2434e0;
@@ -164,7 +164,7 @@
   padding: 0 18px;
   background: #ffffff;
   border: 1px solid #dce0f2;
-  border-radius: 14px;
+  border-radius: var(--marketing-radius, 14px);
   color: #46507a;
 }
 
@@ -203,7 +203,7 @@
   padding: 0 18px;
   background: #ffffff;
   border: 1px solid #dce0f2;
-  border-radius: 14px;
+  border-radius: var(--marketing-radius, 14px);
   font: inherit;
   font-size: 15px;
   font-weight: 600;
@@ -253,7 +253,7 @@
   padding: 6px;
   background: #ffffff;
   border: 1px solid #dce0f2;
-  border-radius: 14px;
+  border-radius: var(--marketing-radius, 14px);
   box-shadow: 0 16px 40px rgba(10, 15, 44, 0.14);
 }
 
@@ -267,7 +267,7 @@
   box-sizing: border-box;
   padding: 12px 14px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--marketing-radius, 10px);
   background: transparent;
   font: inherit;
   font-size: 15px;
@@ -305,7 +305,7 @@
   padding: 16px;
   background: #ffffff;
   border: 1px solid #dce0f2;
-  border-radius: 14px;
+  border-radius: var(--marketing-radius, 14px);
   box-shadow: 0 16px 40px rgba(10, 15, 44, 0.14);
 }
 
@@ -321,7 +321,7 @@
   height: 44px;
   padding: 0 12px;
   border: 1px solid #dce0f2;
-  border-radius: 10px;
+  border-radius: var(--marketing-radius, 10px);
   background: #ffffff;
   font: inherit;
   font-size: 15px;
@@ -440,7 +440,7 @@
   padding: 4px;
   background: #ffffff;
   border: 1px solid #e4e7f2;
-  border-radius: 18px;
+  border-radius: var(--marketing-radius, 18px);
   color: #0a0f2c;
   text-decoration: none;
   transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
@@ -462,7 +462,7 @@
   height: 128px;
   min-height: 0;
   aspect-ratio: auto;
-  border-radius: 14px;
+  border-radius: var(--marketing-radius, 14px);
 }
 
 .pill,
@@ -471,7 +471,7 @@
   position: absolute;
   top: 10px;
   padding: 5px 10px;
-  border-radius: 999px;
+  border-radius: var(--marketing-radius, 999px);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -609,7 +609,7 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 999px;
+  border-radius: var(--marketing-radius, 999px);
   background: #e8ebff;
   color: #2434e0;
   transition: background-color 0.15s, color 0.15s;

@@ -23,6 +23,8 @@ export type CatalogCourseSummary = {
   currency: string;
   projectGoal: string | null;
   instructorName: string | null;
+  /** Creation time of the active content release, absent for legacy courses. */
+  releasedAt?: string | null;
   moduleCount: number;
   chapterCount: number;
   /** Cached course rating; null until the first review lands. */

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowRight, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Flame, Search, SlidersHorizontal, Sparkles } from "lucide-react";
-import { CourseCover } from "@/components/learn/course-cover";
+import { CatalogCover } from "./catalog-cover";
 import type { CourseCategory } from "@/shared/domain/enums";
 import s from "./home-courses.module.css";
 
@@ -21,6 +21,8 @@ export type CourseCard = {
   /** The skill chips this course belongs to. Empty when it only shows under All. */
   skills: string[];
   difficulty: string | null;
+  showLevel?: boolean;
+  releasedAt?: string | null;
   instructorName: string | null;
   hours: number;
   chapters: number;
@@ -83,12 +85,18 @@ function CourseTile({ course: c }: { course: CourseCard }) {
     <li>
       <Link href={`/catalog/${c.slug}`} className={s.card}>
         <span className={s.media}>
-          <CourseCover coverUrl={c.coverUrl} title={c.title} className={s.cover} />
+          <CatalogCover coverUrl={c.coverUrl} title={c.title} className={s.cover} />
           <span className={`${s.pill} ${s[c.tone]}`}>{c.categoryLabel}</span>
           <span className={c.free ? s.badgeFree : s.badgePrice}>{c.priceLabel}</span>
         </span>
         <span className={s.body}>
           <span className={s.cardTitle}>{c.title}</span>
+          {c.showLevel && (c.difficulty || c.releasedAt) && (
+            <span className={s.meta}>
+              {c.difficulty}
+              {c.releasedAt && <time dateTime={c.releasedAt}>Updated {new Date(c.releasedAt).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" })}</time>}
+            </span>
+          )}
           {hours || chapters ? (
             <span className={s.meta}>
               {hours ? (
@@ -176,7 +184,6 @@ export function TopCourses({ courses, skills, notice }: { courses: CourseCard[];
   const browsing = skill === "All" && query.trim() === "" && sort === "popular" && activeFilters === 0;
   const peopleRow = browsing ? shown.filter((c) => c.category === "SOFT_SKILLS").slice(0, HOME_PEOPLE_ROW) : [];
   const visible = peopleRow.length > 0 ? shown.filter((c) => c.category !== "SOFT_SKILLS").slice(0, HOME_COURSE_LIMIT - HOME_PEOPLE_ROW) : shown.slice(0, HOME_COURSE_LIMIT);
-  const dirty = skill !== "All" || query !== "" || sort !== "popular" || activeFilters > 0;
   const clearAll = () => {
     setSkill("All");
     setQuery("");
