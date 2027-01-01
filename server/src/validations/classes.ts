@@ -37,7 +37,11 @@ export const addClassLearnersBody = z
   })
   .refine((value) => value.userIds.length + value.emails.length > 0, { message: "Choose at least one learner.", path: ["userIds"] });
 
-export const classLearnerCandidatesQuery = z.object({ q: z.string().trim().max(100).optional() });
+export const classLearnerCandidatesQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  offset: z.coerce.number().int().min(0).max(10_000).default(0),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
 
 /** `dueAt: null` clears a module's due date. */
 export const classDueDatesBody = z.object({

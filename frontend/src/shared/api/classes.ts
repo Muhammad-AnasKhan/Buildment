@@ -68,11 +68,15 @@ export type TeachClassDetail = Omit<ClassSummary, "courses"> & {
 /** One of the organisation's learners. `email` is null when the organisation hides emails from mentors. */
 export type ClassLearnerCandidate = { userId: string; name: string; email: string | null; image?: string | null };
 
-/** The organisation's learners who are not in the class yet, best matches first (at most 20). */
+/** The organisation's learners who are not in the class yet, best matches first (paginated). */
 export type ClassLearnerCandidatesView = {
   candidates: ClassLearnerCandidate[];
   /** False when the organisation hides learner emails from mentors (so pasting emails is disabled too). */
   canAddByEmail: boolean;
+  /** True when more matching learners remain past this page. */
+  hasMore: boolean;
+  /** Offset to request for the next page, or null when no more rows remain. */
+  nextOffset: number | null;
 };
 
 export type AddClassLearnersResult = {

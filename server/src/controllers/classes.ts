@@ -47,10 +47,10 @@ export async function setDueDates(req: Request, res: Response) {
 }
 
 // DELETE /api/v1/teach/classes/:classId/members/:userId
-// GET /api/v1/teach/classes/:classId/learner-candidates?q=
+// GET /api/v1/teach/classes/:classId/learner-candidates?q=&offset=&limit=
 export async function listLearnerCandidates(req: Request, res: Response) {
-  const { q } = req.query as { q?: string };
-  ok(res, await classes.listClassLearnerCandidates(req.user!, param(req, "classId"), q));
+  const { q, offset, limit } = req.query as { q?: string; offset?: number; limit?: number };
+  ok(res, await classes.listClassLearnerCandidates(req.user!, param(req, "classId"), { q, offset, limit }));
 }
 
 // POST /api/v1/teach/classes/:classId/members

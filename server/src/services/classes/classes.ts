@@ -299,12 +299,18 @@ const toCandidate = (row: LearnerRow, showEmail: boolean): ClassLearnerCandidate
 });
 
 /** The organisation's learners who are not in the class yet. Only LEARNER members are offered. */
-export async function listClassLearnerCandidates(user: SessionUser, classId: string, q?: string): Promise<ClassLearnerCandidatesView> {
+export async function listClassLearnerCandidates(
+  user: SessionUser,
+  classId: string,
+  options: { q?: string; offset?: number; limit?: number } = {},
+): Promise<ClassLearnerCandidatesView> {
   const found = await requireOwnClass(user, classId);
-  if (!found.organizationId) return { candidates: [], canAddByEmail: false };
+  if (!found.organizationId) return { candidates: [], canAddByEmail: false, hasMore: false, nextOffset: null };
   const policy = await getOrganizationPolicy(found.organizationId);
   const showEmail = await emailsVisible(user, found.organizationId, policy.effective.reportsEnabled);
-  const needle = q?.trim();
+  const needle = options.q?.trim();
+  const limit = Math.max(1, Math.min(50, options.limit ?? CANDIDATE_LIMIT));
+  const offset = Math.max(0, options.offset ?? 0);
   const rows = await prisma.organizationMember.findMany({
     where: {
       organizationId: found.organizationId,
@@ -316,11 +322,19 @@ export async function listClassLearnerCandidates(user: SessionUser, classId: str
           : {}),
       },
     },
-    orderBy: { user: { name: "asc" } },
-    take: CANDIDATE_LIMIT,
+    orderBy: [{ user: { name: "asc" } }, { userId: "asc" }],
+    skip: offset,
+    take: limit + 1,
     select: { userId: true, user: { select: { name: true, email: true, image: true } } },
   });
-  return { candidates: rows.map((row) => toCandidate(row, showEmail)), canAddByEmail: showEmail };
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  return {
+    candidates: page.map((row) => toCandidate(row, showEmail)),
+    canAddByEmail: showEmail,
+    hasMore,
+    nextOffset: hasMore ? offset + page.length : null,
+  };
 }
 
 /**

@@ -72,7 +72,10 @@ export function AddLearnersDialog({
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<ClassLearnerCandidate[]>([]);
   const [canAddByEmail, setCanAddByEmail] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [selected, setSelected] = useState<Map<string, ClassLearnerCandidate>>(new Map());
   const [pasted, setPasted] = useState("");
   const [busy, setBusy] = useState(false);
@@ -80,6 +83,8 @@ export function AddLearnersDialog({
   const [result, setResult] = useState<string[] | null>(null);
   // Bumped after an add so the list drops the people just added.
   const [reloadKey, setReloadKey] = useState(0);
+  // Guards against stale "Load more" responses after search/reload changes.
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -92,6 +97,7 @@ export function AddLearnersDialog({
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
+    const reqId = ++requestIdRef.current;
     const timer = window.setTimeout(async () => {
       setLoading(true);
       try {
@@ -99,14 +105,16 @@ export function AddLearnersDialog({
         const view = await apiFetch<ClassLearnerCandidatesView>(
           `/api/v1/teach/classes/${encodeURIComponent(classId)}/learner-candidates${q ? `?q=${encodeURIComponent(q)}` : ""}`,
         );
-        if (!cancelled) {
+        if (!cancelled && requestIdRef.current === reqId) {
           setCandidates(view.candidates);
           setCanAddByEmail(view.canAddByEmail);
+          setHasMore(view.hasMore);
+          setNextOffset(view.nextOffset);
         }
       } catch (err) {
-        if (!cancelled) setError(errorText(err));
+        if (!cancelled && requestIdRef.current === reqId) setError(errorText(err));
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && requestIdRef.current === reqId) setLoading(false);
       }
     }, 250);
     return () => {
@@ -115,8 +123,39 @@ export function AddLearnersDialog({
     };
   }, [open, query, classId, reloadKey]);
 
+  const loadMore = async () => {
+    if (!hasMore || nextOffset === null || loading || loadingMore) return;
+    const reqId = requestIdRef.current;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({ offset: String(nextOffset) });
+      const q = query.trim();
+      if (q) params.set("q", q);
+      const view = await apiFetch<ClassLearnerCandidatesView>(
+        `/api/v1/teach/classes/${encodeURIComponent(classId)}/learner-candidates?${params.toString()}`,
+      );
+      if (requestIdRef.current !== reqId) return;
+      setCandidates((current) => {
+        const seen = new Set(current.map((row) => row.userId));
+        return [...current, ...view.candidates.filter((row) => !seen.has(row.userId))];
+      });
+      setCanAddByEmail(view.canAddByEmail);
+      setHasMore(view.hasMore);
+      setNextOffset(view.nextOffset);
+    } catch (err) {
+      if (requestIdRef.current === reqId) setError(errorText(err));
+    } finally {
+      if (requestIdRef.current === reqId) setLoadingMore(false);
+    }
+  };
+
   const reset = () => {
+    requestIdRef.current++;
     setQuery("");
+    setHasMore(false);
+    setNextOffset(null);
+    setLoadingMore(false);
     setSelected(new Map());
     setPasted("");
     setError(null);
@@ -217,23 +256,39 @@ export function AddLearnersDialog({
                   {loading ? "Searching..." : query.trim() ? "No learner matches that search." : "Every learner in the organisation is already in this class."}
                 </p>
               ) : (
-                <ul className="divide-y divide-border/70">
-                  {candidates.map((row) => (
-                    <li key={row.userId}>
-                      <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-muted/30">
-                        <input type="checkbox" checked={selected.has(row.userId)} onChange={() => toggle(row)} className="size-4 accent-primary" />
-                        <Avatar size="sm">
-                          {row.image ? <AvatarImage src={row.image} alt="" /> : null}
-                          <AvatarFallback className="bg-muted text-[10px] font-medium">{initialsFor(row.name)}</AvatarFallback>
-                        </Avatar>
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-medium">{row.name}</span>
-                          {row.email ? <span className="block truncate text-xs text-muted-foreground">{row.email}</span> : null}
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <ul className="divide-y divide-border/70">
+                    {candidates.map((row) => (
+                      <li key={row.userId}>
+                        <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-muted/30">
+                          <input type="checkbox" checked={selected.has(row.userId)} onChange={() => toggle(row)} className="size-4 accent-primary" />
+                          <Avatar size="sm">
+                            {row.image ? <AvatarImage src={row.image} alt="" /> : null}
+                            <AvatarFallback className="bg-muted text-[10px] font-medium">{initialsFor(row.name)}</AvatarFallback>
+                          </Avatar>
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-medium">{row.name}</span>
+                            {row.email ? <span className="block truncate text-xs text-muted-foreground">{row.email}</span> : null}
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                  {hasMore ? (
+                    <div className="border-t border-border/70 p-2 text-center">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        loading={loadingMore}
+                        disabled={loadingMore || loading}
+                        onClick={() => void loadMore()}
+                      >
+                        Load more learners
+                      </Button>
+                    </div>
+                  ) : null}
+                </>
               )}
             </fieldset>
           </div>

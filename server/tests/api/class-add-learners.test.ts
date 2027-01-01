@@ -85,6 +85,29 @@ describe("learner candidates for a class", () => {
     expect((res.body.data as ClassLearnerCandidatesView).candidates.map((row) => row.userId)).toEqual([users.ada.id]);
   });
 
+  it("paginates matching candidates with limit and offset", async () => {
+    const firstRes = await request(app)
+      .get(`/api/v1/teach/classes/${classId}/learner-candidates?limit=1&offset=0`)
+      .set(as("teacher"));
+    expect(firstRes.status).toBe(200);
+    const first = firstRes.body.data as ClassLearnerCandidatesView;
+    expect(first.candidates).toHaveLength(1);
+    expect(first.hasMore).toBe(true);
+    expect(first.nextOffset).toBe(1);
+
+    const secondRes = await request(app)
+      .get(`/api/v1/teach/classes/${classId}/learner-candidates?limit=1&offset=1`)
+      .set(as("teacher"));
+    expect(secondRes.status).toBe(200);
+    const second = secondRes.body.data as ClassLearnerCandidatesView;
+    expect(second.candidates).toHaveLength(1);
+    expect(second.hasMore).toBe(false);
+    expect(second.nextOffset).toBeNull();
+
+    const combined = [...first.candidates, ...second.candidates].map((row) => row.userId).sort();
+    expect(combined).toEqual([users.ada.id, users.ben.id].sort());
+  });
+
   it("is hidden from a mentor who does not teach the class", async () => {
     expect((await request(app).get(`/api/v1/teach/classes/${classId}/learner-candidates`).set(as("otherMentor"))).status).toBe(404);
   });
