@@ -6,6 +6,7 @@ import { MentorWorkspaceSidebar } from "@/components/teach/mentor-workspace-side
 import { signOutAction } from "@/server/auth/actions";
 import { AppActivityTracker } from "@/components/app-activity-tracker";
 import { NotificationCenter } from "@/components/notifications/notification-center";
+import { AnalyticsUser } from "@/components/posthog-provider";
 import { AccountSetupPrompt } from "@/components/auth/account-setup-prompt";
 
 export default async function TeachLayout({ children }: { children: React.ReactNode }) {
@@ -19,6 +20,7 @@ export default async function TeachLayout({ children }: { children: React.ReactN
   return (
     <div data-surface="operate" className="min-h-dvh bg-background text-foreground">
       <AppActivityTracker />
+      <AnalyticsUser id={user.id} role={user.role} />
       <NotificationCenter />
       <AccountSetupPrompt user={user} />
       <MentorWorkspaceSidebar

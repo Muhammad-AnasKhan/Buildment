@@ -16,6 +16,10 @@ ENV API_URL=${API_URL}
 # the browser code at build time, so they must be set here, not as runtime variables.
 ARG NEXT_PUBLIC_BROWSER_LAB_IMAGES=https://labs.edorax.com/images
 ENV NEXT_PUBLIC_BROWSER_LAB_IMAGES=${NEXT_PUBLIC_BROWSER_LAB_IMAGES}
+# PostHog's project key is public by design. Page views are off without it.
+ARG NEXT_PUBLIC_POSTHOG_KEY=
+ARG NEXT_PUBLIC_POSTHOG_HOST=
+ENV NEXT_PUBLIC_POSTHOG_KEY=${NEXT_PUBLIC_POSTHOG_KEY} NEXT_PUBLIC_POSTHOG_HOST=${NEXT_PUBLIC_POSTHOG_HOST}
 COPY packages/learning-ui /repo/packages/learning-ui
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml frontend/.npmrc ./
 RUN pnpm install --frozen-lockfile --ignore-scripts

@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { forgetAnalyticsUser } from "@/components/posthog-provider";
 import { UserAvatar } from "@/components/user-avatar";
 
 type UserMenuDropdownProps = {
@@ -93,6 +94,7 @@ export function UserMenuDropdown({
           disabled={pending}
           onClick={() => {
             if (user.id) window.sessionStorage.removeItem(`account-setup-prompted:${user.id}`);
+            forgetAnalyticsUser();
             startTransition(async () => { await signOutAction(); });
           }}
         >

@@ -2,6 +2,7 @@ import { isDisposable } from "@isdisposable/js";
 import { env } from "../../config/env.js";
 import { prisma } from "../../db/prisma.js";
 import { safeRedirectTo } from "../../shared/lib/safe-redirect.js";
+import { trackEvent } from "../analytics/posthog.js";
 import { homeRouteForRole } from "./access-rules.js";
 import type { GoogleConfig, GoogleProfile } from "./google-oauth.js";
 import { startSession } from "./login.js";
@@ -62,6 +63,7 @@ export async function signInWithGoogle(profile: GoogleProfile, redirectTo?: stri
           accounts: { create: account },
         },
       });
+      trackEvent(record.id, "user_signed_up", { method: "google" });
     }
   }
 

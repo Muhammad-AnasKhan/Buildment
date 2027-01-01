@@ -8,7 +8,10 @@ static files from `assets/` at the edge, and sends everything else to the contai
 
 ```powershell
 # 1. Build once, with the API address baked into the Next rewrites.
-docker build --platform linux/amd64 -f ../frontend/Dockerfile --build-arg API_URL=https://api.edorax.com --build-arg NEXT_PUBLIC_BROWSER_LAB_IMAGES=https://labs.edorax.com/images -t edorax-web:latest ..
+docker build --platform linux/amd64 -f ../frontend/Dockerfile --build-arg API_URL=https://api.edorax.com --build-arg NEXT_PUBLIC_BROWSER_LAB_IMAGES=https://labs.edorax.com/images --build-arg NEXT_PUBLIC_POSTHOG_KEY=phc_YOUR_PROJECT_KEY -t edorax-web:latest ..
+
+#    Without NEXT_PUBLIC_POSTHOG_KEY the site sends no page views. An EU project also needs
+#    --build-arg NEXT_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com. The API reads POSTHOG_KEY at run time.
 
 # 2. Copy the static files out of that same image (chunk names must match the image).
 #    ADD to assets/, never delete the old files: while the new container rolls out, visitors still

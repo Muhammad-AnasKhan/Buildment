@@ -21,6 +21,7 @@ import {
 } from "./rules.js";
 import { milestoneReflectionBlocked } from "./reflection.js";
 import { notifyCourseCompleted } from "../notifications/events.js";
+import { trackEvent } from "../analytics/posthog.js";
 import { queueMilestoneKudos } from "../kudos/service.js";
 import { kudosForCourseFinished } from "../kudos/milestones.js";
 import { awardChapterCompletionXp, awardXp } from "../gamification/xp.js";
@@ -258,6 +259,7 @@ export async function recomputeEnrollmentRollup(
     // Kudos after this transaction commits (the delay), once per enrollment.
     if (enrollment.userId) queueMilestoneKudos(() => kudosForCourseFinished(enrollmentId, { waitForCommitMs: 5000 }), 300);
     if (enrollment.userId) {
+      trackEvent(enrollment.userId, "course_completed", { courseId: enrollment.courseId });
       await awardXp(tx, {
         userId: enrollment.userId,
         enrollmentId,

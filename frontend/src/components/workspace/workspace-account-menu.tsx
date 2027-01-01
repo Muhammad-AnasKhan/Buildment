@@ -16,6 +16,7 @@ import {
 import type { MyOrganization } from "@/shared/api/organizations";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
+import { forgetAnalyticsUser } from "@/components/posthog-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useHydrated } from "@/lib/use-browser-storage";
 
@@ -105,7 +106,7 @@ export function WorkspaceAccountMenu({
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={pending} className="min-h-9 gap-2 px-2" variant="destructive" onClick={() => runAction(signOutAction)}>
+        <DropdownMenuItem disabled={pending} className="min-h-9 gap-2 px-2" variant="destructive" onClick={() => { forgetAnalyticsUser(); runAction(signOutAction); }}>
           <LogOut className="size-4" /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>

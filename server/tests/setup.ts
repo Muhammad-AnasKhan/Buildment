@@ -9,6 +9,7 @@ if (process.env.TEST_DATABASE_URL) {
 
 // Tests exercise the no-delivery paths and must never contact real providers.
 process.env.AUTH_RESEND_KEY = "";
+process.env.POSTHOG_KEY = "";
 process.env.OPENROUTER_API_KEY = "";
 process.env.GEMINI_API_KEY = "";
 process.env.VOICE_TTS_PROVIDER = "none";
