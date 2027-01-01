@@ -232,8 +232,13 @@ export async function releaseForEnrollment(courseId: string, enrollment: Enrollm
   return { release, variant, modules, allModules: all };
 }
 
-/** Build the existing syllabus shape from a pinned release. Chapter and block rows are immutable once referenced. */
-export async function releaseModulesWithBlocks(modules: ReleaseModule[]) {
+/**
+ * Build the existing syllabus shape from a pinned release. Chapter and block rows are immutable once referenced.
+ * A module with no lessons is left out: an older release can hold one whose lessons all moved to another
+ * module, and a learner who finished on that release stays on it.
+ */
+export async function releaseModulesWithBlocks(releaseModules: ReleaseModule[]) {
+  const modules = releaseModules.filter(module => module.chapters.length > 0);
   const ids = modules.flatMap(module => module.chapters.map(chapter => chapter.id));
   const rows = await prisma.chapter.findMany({ where: { id: { in: ids } }, select: {
     id: true, blocks: { where: { archivedAt: null }, select: { id: true, type: true, required: true, archivedAt: true } },
