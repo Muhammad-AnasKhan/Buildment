@@ -185,7 +185,9 @@ export async function loadIntegrityOverview(
     quizChapters,
     health: {
       mode: settings?.integrityMode ?? "STANDARD",
-      cameraOn: Boolean(settings?.integritySnapshots),
+      cameraOn:
+        settings?.integrityMode === "PROCTORED" ||
+        Boolean(settings?.integritySnapshots),
       cameraAvailable: cameraPhotosAvailable(),
       eventsLastHour,
       lastEventAt: lastEvent?.at.toISOString() ?? null,

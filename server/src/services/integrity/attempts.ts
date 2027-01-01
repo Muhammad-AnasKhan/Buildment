@@ -3,12 +3,15 @@ import { prisma } from "../../db/prisma.js";
 import type { Prisma } from "../../generated/prisma/index.js";
 import {
   INTEGRITY_INFO_EVENTS,
+  INTEGRITY_LEAVE_EVENTS,
   INTEGRITY_LIMITS,
+  PROCTORED_LIMITS,
   type IntegrityAttemptSession,
   type IntegrityCameraStatus,
   type IntegrityEventInput,
   type IntegrityEventsResult,
   type IntegrityEventType,
+  type IntegritySnapshotKind,
 } from "../../shared/api/integrity.js";
 import type { SessionUser } from "../../types/auth.js";
 import {
@@ -105,7 +108,9 @@ export async function openIntegrityAttempt(
 
   const attemptNumber = await currentAttemptNumber(enrollment.id, chapterId);
   const cameraEnabled =
-    chapter.course.integritySnapshots && cameraPhotosAvailable();
+    // Proctored quizzes always need the camera, whatever the photo switch says.
+    chapter.course.integrityMode === "PROCTORED" ||
+    (chapter.course.integritySnapshots && cameraPhotosAvailable());
 
   const attempt = await prisma.integrityAttempt.upsert({
     where: {
@@ -139,10 +144,16 @@ export async function openIntegrityAttempt(
     mode: attempt.mode,
     startedAt: attempt.startedAt.toISOString(),
     flagCount: await countFlags(attempt.id),
+    leaveCount: await prisma.integrityEvent.count({
+      where: { attemptId: attempt.id, type: { in: [...INTEGRITY_LEAVE_EVENTS] } },
+    }),
     camera: {
       enabled: cameraEnabled,
       status: attempt.cameraStatus,
-      intervalSeconds: INTEGRITY_LIMITS.snapshotIntervalSeconds,
+      intervalSeconds:
+        attempt.mode === "PROCTORED"
+          ? PROCTORED_LIMITS.snapshotIntervalSeconds
+          : INTEGRITY_LIMITS.snapshotIntervalSeconds,
       width: INTEGRITY_LIMITS.snapshotWidth,
       height: INTEGRITY_LIMITS.snapshotHeight,
       retentionDays: INTEGRITY_LIMITS.retentionDays,
@@ -307,6 +318,29 @@ export async function recordPresence(
   return { ok: true };
 }
 
+/**
+ * The learner turned the camera on and shared the whole screen. The page reports this itself, so it
+ * proves the setup was shown and passed, not that nothing was faked: the pictures show the rest.
+ */
+export async function startProctoredSitting(
+  user: SessionUser | undefined,
+  attemptId: string,
+): Promise<{ startedAt: string }> {
+  const attempt = await requireOwnAttempt(user, attemptId);
+  if (attempt.mode !== "PROCTORED")
+    throw new BadRequestError(
+      "This quiz does not use proctoring.",
+      "PROCTORING_NOT_REQUIRED",
+    );
+  const now = new Date();
+  await prisma.integrityAttempt.update({
+    where: { id: attemptId },
+    data: { proctoredAt: now, cameraStatus: "ON", lastSeenAt: now },
+  });
+  notifyIntegrity(attemptId);
+  return { startedAt: now.toISOString() };
+}
+
 /** Records the learner's camera choice. Ignored when the course has snapshots off. */
 export async function setIntegrityCamera(
   user: SessionUser | undefined,
@@ -314,7 +348,10 @@ export async function setIntegrityCamera(
   status: Exclude<IntegrityCameraStatus, "NOT_REQUESTED">,
 ): Promise<{ status: IntegrityCameraStatus }> {
   const attempt = await requireOwnAttempt(user, attemptId);
-  if (!attempt.enrollment.course.integritySnapshots)
+  if (
+    attempt.mode !== "PROCTORED" &&
+    !attempt.enrollment.course.integritySnapshots
+  )
     return { status: "NOT_REQUESTED" };
   const updated = await prisma.integrityAttempt.update({
     where: { id: attemptId },
@@ -334,15 +371,22 @@ function isJpeg(bytes: Buffer): boolean {
   );
 }
 
-/** Stores one low-resolution camera still in private storage. */
+/** Stores one camera still, or in proctored mode one picture of the shared screen, in private storage. */
 export async function saveIntegritySnapshot(
   user: SessionUser | undefined,
   attemptId: string,
   bytes: Buffer,
+  kind: IntegritySnapshotKind = "CAMERA",
 ): Promise<{ id: string; takenAt: string }> {
   const attempt = await requireOwnAttempt(user, attemptId);
+  const proctored = attempt.mode === "PROCTORED";
+  if (kind === "SCREEN" && !proctored)
+    throw new ForbiddenError(
+      "Screen pictures are only taken in proctored quizzes.",
+      "SNAPSHOTS_DISABLED",
+    );
   if (
-    !attempt.enrollment.course.integritySnapshots ||
+    (!proctored && !attempt.enrollment.course.integritySnapshots) ||
     !cameraPhotosAvailable()
   ) {
     throw new ForbiddenError(
@@ -350,27 +394,37 @@ export async function saveIntegritySnapshot(
       "SNAPSHOTS_DISABLED",
     );
   }
-  if (attempt.cameraStatus !== "ON")
+  if (kind === "CAMERA" && attempt.cameraStatus !== "ON")
     throw new ForbiddenError("Turn the camera on first.", "CAMERA_NOT_ON");
+  const maxBytes =
+    kind === "SCREEN"
+      ? PROCTORED_LIMITS.screenMaxBytes
+      : INTEGRITY_LIMITS.snapshotMaxBytes;
   if (
     !bytes.length ||
-    bytes.length > INTEGRITY_LIMITS.snapshotMaxBytes ||
+    bytes.length > maxBytes ||
     !isJpeg(bytes)
   ) {
     throw new BadRequestError("Send one small JPEG image.", "INVALID_SNAPSHOT");
   }
 
   const latest = await prisma.integritySnapshot.findFirst({
-    where: { attemptId },
+    where: { attemptId, kind },
     orderBy: { takenAt: "desc" },
     select: { takenAt: true },
   });
   const tooSoon =
     latest &&
     Date.now() - latest.takenAt.getTime() <
-      INTEGRITY_LIMITS.snapshotMinGapSeconds * 1000;
-  const count = await prisma.integritySnapshot.count({ where: { attemptId } });
-  if (tooSoon || count >= INTEGRITY_LIMITS.snapshotsPerAttempt) {
+      (proctored ? PROCTORED_LIMITS : INTEGRITY_LIMITS).snapshotMinGapSeconds *
+        1000;
+  const count = await prisma.integritySnapshot.count({
+    where: { attemptId, kind },
+  });
+  const limit = proctored
+    ? PROCTORED_LIMITS.snapshotsPerKind
+    : INTEGRITY_LIMITS.snapshotsPerAttempt;
+  if (tooSoon || count >= limit) {
     throw new TooManyRequestsError(
       "Snapshot skipped. The next one is due later.",
     );
@@ -381,7 +435,7 @@ export async function saveIntegritySnapshot(
   await snapshotStore().put(key, bytes);
   const [snapshot] = await prisma.$transaction([
     prisma.integritySnapshot.create({
-      data: { attemptId, storageKey: key, bytes: bytes.length, takenAt },
+      data: { attemptId, kind, storageKey: key, bytes: bytes.length, takenAt },
       select: { id: true },
     }),
     prisma.integrityAttempt.update({

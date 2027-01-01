@@ -144,7 +144,7 @@ export type BlockState =
 /** Quiz-mode chapter: every question's last answer, for the wizard's initial state. */
 export type QuizChapterState = {
   /** SECURE means the quiz opens only from a live Edorax desktop sitting. Absent on older servers. */
-  integrityMode?: "STANDARD" | "SECURE";
+  integrityMode?: "STANDARD" | "PROCTORED" | "SECURE";
   /** The course takes optional camera photos during this quiz. */
   integrityCamera?: boolean;
   /** Set when the camera is not offered. Says why, so it can be fixed. */

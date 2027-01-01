@@ -4,6 +4,7 @@ import {
   INTEGRITY_LIMITS,
   INTEGRITY_MODES,
   INTEGRITY_REVIEW_DECISIONS,
+  INTEGRITY_SNAPSHOT_KINDS,
 } from "../shared/api/integrity.js";
 import { id, params } from "./common.js";
 
@@ -41,6 +42,11 @@ export const integrityCameraBody = z.object({
   status: z.enum(["ON", "DECLINED", "UNAVAILABLE"]),
 });
 export type IntegrityCameraBody = z.infer<typeof integrityCameraBody>;
+
+/** The learner page sends `?kind=SCREEN` with a picture of the shared screen. */
+export const snapshotQuery = z.object({
+  kind: z.enum(INTEGRITY_SNAPSHOT_KINDS).default("CAMERA"),
+});
 
 export const courseIntegrityBody = z
   .object({

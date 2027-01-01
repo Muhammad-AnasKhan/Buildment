@@ -13,6 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api-client";
+import { formatAway } from "@/lib/integrity/proctoring";
 import { cn } from "@/lib/utils";
 import { IntegrityReview } from "./integrity-review";
 import {
@@ -20,7 +21,9 @@ import {
   INTEGRITY_EVENT_LABELS,
   INTEGRITY_EVENT_TYPES,
   INTEGRITY_LIMITS,
+  INTEGRITY_LEAVE_EVENTS,
   INTEGRITY_ONLINE_WINDOW_MS,
+  INTEGRITY_SNAPSHOT_KINDS,
   isIntegrityFlag,
   type IntegrityAttemptDetail,
   type IntegrityAttemptSummary,
@@ -63,6 +66,8 @@ function describe(meta: Record<string, unknown> | null): string | null {
       stopped: "camera stopped",
       unsupported: "browser has no camera support",
       error: "camera error",
+      "closed-quiz": "saved and closed the quiz",
+      "no-fullscreen": "continued without full screen",
     };
     parts.push(reasons[meta.reason] ?? meta.reason);
   }
@@ -100,6 +105,63 @@ function FlagChips({ attempt }: { attempt: IntegrityAttemptSummary }) {
   );
 }
 
+type Snapshot = IntegrityAttemptDetail["snapshots"][number];
+
+function SnapshotItem({ snapshot }: { snapshot: Snapshot }) {
+  const time = new Date(snapshot.takenAt).toLocaleTimeString();
+  const size = snapshot.kind === "SCREEN" ? "h-[72px] w-32" : "h-[72px] w-24";
+  return (
+    <li className="shrink-0 text-center">
+      {snapshot.url ? (
+        <a href={snapshot.url} target="_blank" rel="noreferrer" className="block">
+          {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived API link; next/image would cache it */}
+          <img
+            src={snapshot.url}
+            alt={`${snapshot.kind === "SCREEN" ? "Screen picture" : "Camera photo"} at ${time}`}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className={cn(size, "rounded-md border object-cover")}
+          />
+        </a>
+      ) : (
+        <span className={cn(size, "flex flex-col items-center justify-center gap-1 rounded-md border border-dashed text-[10px] text-muted-foreground")}>
+          <ImageOff className="size-4" aria-hidden />
+          Deleted after {INTEGRITY_LIMITS.retentionDays} days
+        </span>
+      )}
+      <span className="mt-1 block font-mono text-[10px] tabular-nums text-muted-foreground">{time}</span>
+    </li>
+  );
+}
+
+/** How close a picture must be to a note to say anything about it. */
+const NEAR_MS = 20_000;
+
+/** The pictures taken nearest to a note, one of each kind. Leaves are stored with the time they began. */
+function picturesNear(snapshots: Snapshot[], at: string): Snapshot[] {
+  const time = Date.parse(at);
+  return INTEGRITY_SNAPSHOT_KINDS.flatMap((kind) => {
+    const nearest = snapshots
+      .filter((snapshot) => snapshot.kind === kind && snapshot.url)
+      .map((snapshot) => ({ snapshot, gap: Math.abs(Date.parse(snapshot.takenAt) - time) }))
+      .filter((item) => item.gap <= NEAR_MS)
+      .sort((a, b) => a.gap - b.gap)[0];
+    return nearest ? [nearest.snapshot] : [];
+  });
+}
+
+function LeaveSummary({ detail }: { detail: IntegrityAttemptDetail }) {
+  const leaves = detail.events.filter((event) => INTEGRITY_LEAVE_EVENTS.includes(event.type));
+  const awayMs = leaves.reduce((total, event) => total + (typeof event.meta?.awayMs === "number" ? event.meta.awayMs : 0), 0);
+  return (
+    <p className="text-sm">
+      {leaves.length === 0
+        ? "Did not leave the quiz."
+        : `Left the quiz ${leaves.length} ${leaves.length === 1 ? "time" : "times"}${awayMs > 0 ? `, away for ${formatAway(awayMs)} in total` : ""}.`}
+    </p>
+  );
+}
+
 function AttemptDetail({
   detail,
   onRefresh,
@@ -111,12 +173,13 @@ function AttemptDetail({
 }) {
   return (
     <div className="mt-3 space-y-4 border-t pt-3">
+      {detail.mode === "PROCTORED" ? <LeaveSummary detail={detail} /> : null}
       {detail.snapshots.length ? (
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Camera photos ({detail.snapshots.length})
+                {detail.mode === "PROCTORED" ? "Pictures" : "Camera photos"} ({detail.snapshots.length})
               </h4>
               <p className="text-[11px] text-muted-foreground">
                 Private links that stop working after 10 minutes. Reload to see
@@ -138,39 +201,22 @@ function AttemptDetail({
               Reload photos
             </Button>
           </div>
-          <ul className="mt-2 flex gap-2 overflow-x-auto pb-1">
-            {detail.snapshots.map((snapshot) => (
-              <li key={snapshot.id} className="shrink-0 text-center">
-                {snapshot.url ? (
-                  <a
-                    href={snapshot.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived API link; next/image would cache it */}
-                    <img
-                      src={snapshot.url}
-                      alt={`Camera photo at ${new Date(snapshot.takenAt).toLocaleTimeString()}`}
-                      width={96}
-                      height={72}
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                      className="h-[72px] w-24 rounded-md border object-cover"
-                    />
-                  </a>
-                ) : (
-                  <span className="flex h-[72px] w-24 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-[10px] text-muted-foreground">
-                    <ImageOff className="size-4" aria-hidden />
-                    Deleted after {INTEGRITY_LIMITS.retentionDays} days
-                  </span>
-                )}
-                <span className="mt-1 block font-mono text-[10px] tabular-nums text-muted-foreground">
-                  {new Date(snapshot.takenAt).toLocaleTimeString()}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {INTEGRITY_SNAPSHOT_KINDS.map((kind) => {
+            const pictures = detail.snapshots.filter((snapshot) => snapshot.kind === kind);
+            if (!pictures.length) return null;
+            return (
+              <div key={kind} className="mt-2">
+                {detail.mode === "PROCTORED" ? (
+                  <p className="text-xs font-medium">{kind === "SCREEN" ? "Screen" : "Camera"} ({pictures.length})</p>
+                ) : null}
+                <ul className="mt-1 flex gap-2 overflow-x-auto pb-1">
+                  {pictures.map((snapshot) => (
+                    <SnapshotItem key={snapshot.id} snapshot={snapshot} />
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
       ) : null}
 
@@ -182,6 +228,10 @@ function AttemptDetail({
           <ol className="mt-2 max-h-72 divide-y overflow-y-auto rounded-lg border bg-background text-sm">
             {detail.events.map((event) => {
               const note = describe(event.meta);
+              const near =
+                detail.mode === "PROCTORED" && isIntegrityFlag(event.type)
+                  ? picturesNear(detail.snapshots, event.at)
+                  : [];
               return (
                 <li
                   key={event.id}
@@ -207,6 +257,17 @@ function AttemptDetail({
                       {note}
                     </span>
                   ) : null}
+                  {near.map((snapshot) => (
+                    <a
+                      key={snapshot.id}
+                      href={snapshot.url!}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs text-primary underline underline-offset-2"
+                    >
+                      {snapshot.kind === "SCREEN" ? "Screen then" : "Camera then"}
+                    </a>
+                  ))}
                 </li>
               );
             })}

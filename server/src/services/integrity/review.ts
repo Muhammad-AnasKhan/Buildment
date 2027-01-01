@@ -14,14 +14,14 @@ import {
   type IntegrityReviewRecord,
 } from "../../shared/api/integrity.js";
 import type { SessionUser } from "../../types/auth.js";
-import { NotFoundError } from "../../utils/errors.js";
+import { BadRequestError, NotFoundError } from "../../utils/errors.js";
 import { requireCourseById } from "../teach/access.js";
 import {
   signedSnapshotUrl,
   snapshotSigningAvailable,
   verifySnapshotSignature,
 } from "./signed-url.js";
-import { snapshotStore } from "./snapshot-store.js";
+import { cameraPhotosAvailable, snapshotStore } from "./snapshot-store.js";
 
 // The mentor's side of quiz integrity. Callers must have checked course access;
 // learners never reach these functions (their API only returns a flag count).
@@ -145,7 +145,7 @@ export async function loadIntegrityAttemptDetail(
       },
       snapshots: {
         orderBy: { takenAt: "asc" },
-        select: { id: true, takenAt: true, deletedAt: true },
+        select: { id: true, kind: true, takenAt: true, deletedAt: true },
       },
     },
   });
@@ -166,6 +166,7 @@ export async function loadIntegrityAttemptDetail(
     if (snapshot.deletedAt || !snapshotSigningAvailable())
       return {
         id: snapshot.id,
+        kind: snapshot.kind,
         takenAt: snapshot.takenAt.toISOString(),
         url: null,
       };
@@ -173,6 +174,7 @@ export async function loadIntegrityAttemptDetail(
     expiresAt = signed.expiresAt;
     return {
       id: snapshot.id,
+      kind: snapshot.kind,
       takenAt: snapshot.takenAt.toISOString(),
       url: signed.url,
     };
@@ -215,6 +217,11 @@ export async function updateCourseIntegritySettings(
   patch: { integritySnapshots?: boolean; integrityMode?: IntegrityMode },
 ) {
   await requireCourseById(user, courseId);
+  if (patch.integrityMode === "PROCTORED" && !cameraPhotosAvailable())
+    throw new BadRequestError(
+      "Proctored quizzes need photo storage, which is not set up on this server.",
+      "PROCTORING_UNAVAILABLE",
+    );
   return prisma.course.update({
     where: { id: courseId },
     data: {

@@ -401,7 +401,29 @@ function CourseReaderBody({
                       <>
                         {lesson.chapter.readerMode === "QUIZ" ? (
                           quiz ? (
-                            quiz.steps.length === 0 ? (
+                            quiz.integrityMode === "PROCTORED" &&
+                            !lesson.content.chapterComplete ? (
+                              // The server takes these answers only from the website, where the
+                              // camera and the whole screen are shared. Say so before any question.
+                              <div className="mt-6 rounded-xl border border-border bg-card p-5">
+                                <p className="font-medium">
+                                  This assessment is proctored. Take it on the
+                                  Edorax website.
+                                </p>
+                                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                                  Open this chapter in Chrome or Edge on this
+                                  computer. You will need your camera and your
+                                  entire screen.
+                                </p>
+                                <button
+                                  type="button"
+                                  className="mt-4 underline"
+                                  onClick={onBack}
+                                >
+                                  Back to the course
+                                </button>
+                              </div>
+                            ) : quiz.steps.length === 0 ? (
                               // Nothing to take, so nothing is locked. The rules, the camera check and the
                               // server name still show, so the setup can be checked before there are questions.
                               <SecureExamGate

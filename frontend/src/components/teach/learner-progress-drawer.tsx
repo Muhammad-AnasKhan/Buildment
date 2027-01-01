@@ -541,7 +541,7 @@ export function LearnerProgressDrawer({
                               {attempt.chapterTitle}
                             </p>
                             <p className="text-[11px] text-muted-foreground">
-                              Attempt {attempt.attempt} · {attempt.mode === "SECURE" ? "Secure app" : "Browser"}
+                              Attempt {attempt.attempt} · {attempt.mode === "SECURE" ? "Secure app" : attempt.mode === "PROCTORED" ? "Proctored" : "Browser"}
                             </p>
                           </div>
                           <div className="flex shrink-0 items-center gap-1.5">

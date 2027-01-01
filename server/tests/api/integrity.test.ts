@@ -5,7 +5,7 @@ import { createApp } from "../../src/app.js";
 import { prisma } from "../../src/db/prisma.js";
 import { createSession } from "../../src/services/auth/session.js";
 import { runIntegrityRetention } from "../../src/services/jobs/integrity-retention.js";
-import { INTEGRITY_LIMITS } from "../../src/shared/api/integrity.js";
+import { INTEGRITY_LIMITS, PROCTORED_LIMITS } from "../../src/shared/api/integrity.js";
 import { completeChapter, createCourseFixture } from "../helpers/fixtures.js";
 
 // Quiz integrity signals: learners append flags and opt-in camera stills to their
@@ -160,7 +160,8 @@ describe("camera snapshots", () => {
     await request(app).put(`/api/v1/integrity/attempts/${attemptId}/camera`).set(learner()).send({ status: "ON" }).expect(200);
 
     expect((await upload(attemptId, Buffer.from("not a jpeg at all"))).status).toBe(400);
-    expect((await upload(attemptId, jpeg(INTEGRITY_LIMITS.snapshotMaxBytes + 10))).status).toBe(413);
+    expect((await upload(attemptId, jpeg(INTEGRITY_LIMITS.snapshotMaxBytes + 10))).status).toBe(400);
+    expect((await upload(attemptId, jpeg(PROCTORED_LIMITS.screenMaxBytes + 10))).status).toBe(413);
     expect((await upload(attemptId, jpeg())).status).toBe(201);
     expect((await upload(attemptId, jpeg())).status).toBe(429);
   });
@@ -268,5 +269,75 @@ describe("mentor view", () => {
     const detail = await request(app).get(`/api/v1/teach/integrity/attempts/${snapshot.attemptId}`).set(mentor());
     expect(detail.body.data.snapshots[0]).toMatchObject({ id: snapshot.id, url: null });
     expect(await prisma.integrityEvent.count({ where: { attempt: { enrollmentId: fx.enrollment.id } } })).toBe(flagsBefore);
+  });
+});
+
+describe("proctored mode", () => {
+  const setMode = (integrityMode: string, headers = mentor()) =>
+    request(app).put(`/api/v1/teach/courses/${fx.course.id}/integrity`).set(headers).send({ integrityMode });
+  const upload = (attemptId: string, kind: string, body: Buffer) =>
+    request(app).post(`/api/v1/integrity/attempts/${attemptId}/snapshots?kind=${kind}`).set(learner()).set("Content-Type", "image/jpeg").send(body);
+  const submit = () =>
+    request(app)
+      .post(`/api/v1/chapters/${fx.chapterB.id}/quiz/submit`)
+      .set(learner())
+      .send({ answers: fx.quizChapterBlocks.map((block) => ({ blockId: block.id, selected: ["a"] })) });
+  const start = (attemptId: string, token = fx.learnerToken) =>
+    request(app).post(`/api/v1/integrity/attempts/${attemptId}/proctored/start`).set({ Authorization: `Bearer ${token}` });
+
+  it("refuses screen pictures and the proctored start while the course is in standard mode", async () => {
+    const { attemptId } = (await openAttempt()).body.data;
+    expect((await upload(attemptId, "SCREEN", jpeg())).status).toBe(403);
+    expect((await start(attemptId)).status).toBe(400);
+  });
+
+  it("only the course team can turn it on", async () => {
+    expect((await setMode("PROCTORED", learner())).status).toBe(403);
+    const res = await setMode("PROCTORED");
+    expect(res.status).toBe(200);
+    expect(res.body.data.integrityMode).toBe("PROCTORED");
+  });
+
+  it("takes answers only after the camera and screen setup", async () => {
+    await prisma.integrityAttempt.updateMany({ where: { enrollmentId: fx.enrollment.id }, data: { proctoredAt: null } });
+    const session = (await openAttempt()).body.data;
+    expect(session).toMatchObject({ mode: "PROCTORED", camera: { enabled: true, intervalSeconds: PROCTORED_LIMITS.snapshotIntervalSeconds } });
+
+    const refused = await submit();
+    expect(refused.status).toBe(403);
+    expect(refused.body.code).toBe("PROCTORING_REQUIRED");
+
+    expect((await start(session.attemptId, otherToken)).status).toBe(404);
+    expect((await start(session.attemptId)).status).toBe(200);
+    // A sitting that went quiet long ago does not open the door again.
+    const stale = new Date(Date.now() - (PROCTORED_LIMITS.submitWindowSeconds + 60) * 1000);
+    await prisma.integrityAttempt.update({ where: { id: session.attemptId }, data: { lastSeenAt: stale } });
+    expect((await submit()).status).toBe(403);
+    await prisma.integrityAttempt.update({ where: { id: session.attemptId }, data: { lastSeenAt: new Date() } });
+    expect((await submit()).status).toBe(200);
+  });
+
+  it("counts leaves on the server, so a reload does not reset them", async () => {
+    const session = (await openAttempt()).body.data;
+    expect(session.leaveCount).toBe(0);
+    await postEvents(session.attemptId, [
+      { id: eventId(), type: "TAB_HIDDEN", at: new Date(Date.now() - 20_000).toISOString(), meta: { awayMs: 4000 } },
+      { id: eventId(), type: "WINDOW_BLUR", at: new Date(Date.now() - 10_000).toISOString(), meta: { awayMs: 2000 } },
+      { id: eventId(), type: "PROCTORING_STARTED", at: new Date().toISOString() },
+    ]).expect(200);
+    expect((await openAttempt()).body.data).toMatchObject({ attemptId: session.attemptId, leaveCount: 2, flagCount: 2 });
+  });
+
+  it("stores camera and screen pictures apart, each with its own limits", async () => {
+    const { attemptId } = (await openAttempt()).body.data;
+    await start(attemptId).expect(200);
+    expect((await upload(attemptId, "WINDOW", jpeg())).status).toBe(400);
+    expect((await upload(attemptId, "SCREEN", jpeg(PROCTORED_LIMITS.screenMaxBytes))).status).toBe(201);
+    expect((await upload(attemptId, "SCREEN", jpeg())).status).toBe(429);
+    expect((await upload(attemptId, "CAMERA", jpeg(INTEGRITY_LIMITS.snapshotMaxBytes + 10))).status).toBe(400);
+    expect((await upload(attemptId, "CAMERA", jpeg())).status).toBe(201);
+
+    const detail = await request(app).get(`/api/v1/teach/integrity/attempts/${attemptId}`).set(mentor());
+    expect(detail.body.data.snapshots.map((snapshot: { kind: string }) => snapshot.kind).sort()).toEqual(["CAMERA", "SCREEN"]);
   });
 });

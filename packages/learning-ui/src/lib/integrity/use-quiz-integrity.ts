@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  INTEGRITY_LEAVE_EVENTS,
   INTEGRITY_LIMITS,
   type IntegrityAttemptSession,
   type IntegrityCameraStatus,
@@ -12,7 +13,7 @@ import { IntegrityQueue, countWords, fullscreenPromptAllowed, isFastAnswer, scre
 import { CameraSession } from "./camera-session";
 
 // Quiz integrity signals in the browser. Everything here is best effort and
-// never blocks the quiz: a failed request, a missing camera or an unsupported
+// never blocks the quiz (the proctored gate in the web app does that on top): a failed request, a missing camera or an unsupported
 // API just means fewer notes for the mentor. Events wait in localStorage until
 // the server confirms them, so a power cut or a dropped connection loses nothing.
 
@@ -96,6 +97,8 @@ export function useQuizIntegrity({
   rootRef,
   currentBlockId,
   transport,
+  proctored = false,
+  watching = true,
 }: {
   chapterId: string;
   /** False once the quiz is complete: nothing is watched or recorded then. */
@@ -103,6 +106,10 @@ export function useQuizIntegrity({
   rootRef: React.RefObject<HTMLElement | null>;
   currentBlockId: string | null;
   transport: IntegrityTransport;
+  /** The page has its own setup screen and picture schedule: no intro dialog, no fixed camera stills. */
+  proctored?: boolean;
+  /** False while leaving the page is expected, such as during setup or a permission prompt. */
+  watching?: boolean;
 }) {
   const { apiFetch, fetch } = transport;
   const [session, setSession] = useState<IntegrityAttemptSession | null>(null);
@@ -111,6 +118,10 @@ export function useQuizIntegrity({
   const [notice, setNotice] = useState<IntegrityNotice | null>(null);
   const [fullscreenPrompt, setFullscreenPrompt] = useState(false);
   const [cameraStatus, setCameraStatus] = useState<IntegrityCameraStatus>("NOT_REQUESTED");
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  const [leaveCount, setLeaveCount] = useState(0);
+  /** The latest time the learner came back. `awayMs` is null when the page was closed. */
+  const [lastLeave, setLastLeave] = useState<{ id: number; awayMs: number | null } | null>(null);
   const [cameraStarting, setCameraStarting] = useState(false);
   /** Why the camera is off, so the notice can say what to do. */
   const [cameraIssue, setCameraIssue] = useState<string | null>(null);
@@ -212,6 +223,10 @@ export function useQuizIntegrity({
       lastByType.current.set(type, now);
       queue.add(attemptId, type, { blockId: blockRef.current, ...(meta ? { meta } : {}) }, options.at ?? new Date(now));
       refreshPending();
+      if (INTEGRITY_LEAVE_EVENTS.includes(type) && attemptId === attemptIdRef.current) {
+        setLeaveCount((count) => count + 1);
+        setLastLeave((current) => ({ id: (current?.id ?? 0) + 1, awayMs: typeof meta?.awayMs === "number" ? meta.awayMs : null }));
+      }
       const text = NOTICE_TEXT[type];
       if (text && !options.quiet) showNotice(text);
     },
@@ -232,6 +247,7 @@ export function useQuizIntegrity({
     paceStart.current = Math.min(Date.parse(next.startedAt) || Date.now(), Date.now());
     setSession(next);
     setServerFlags(next.flagCount);
+    setLeaveCount(next.leaveCount + (queueRef.current?.pendingLeaves(next.attemptId) ?? 0));
     refreshPending();
   }, [refreshPending]);
 
@@ -273,7 +289,7 @@ export function useQuizIntegrity({
       }
       cameraStatusRef.current = next.camera.status;
       setCameraStatus(next.camera.status);
-      if (!started) setDialog("intro");
+      if (!started && !proctored) setDialog("intro");
       void flush();
     };
     void open();
@@ -318,6 +334,7 @@ export function useQuizIntegrity({
     snapshotTimer.current = null;
     snapshotInterval.current = null;
     cameraSessionRef.current?.stop();
+    setCameraStream(null);
     if (videoRef.current) videoRef.current.srcObject = null;
   }, []);
 
@@ -343,8 +360,8 @@ export function useQuizIntegrity({
     setCamera("UNAVAILABLE");
     void putCamera("UNAVAILABLE");
     record("CAMERA_OFF", { reason }, { quiet: true });
-    showNotice("Your camera is off. You can keep going with the quiz.");
-  }, [putCamera, record, setCamera, showNotice, stopStream]);
+    if (!proctored) showNotice("Your camera is off. You can keep going with the quiz.");
+  }, [proctored, putCamera, record, setCamera, showNotice, stopStream]);
 
   const uploadSnapshot = useCallback(async () => {
     if (finishedRef.current) return;
@@ -383,6 +400,7 @@ export function useQuizIntegrity({
   }, []);
 
   const scheduleSnapshots = useCallback(() => {
+    if (proctored) return; // The proctored gate takes pictures at random moments instead.
     if (snapshotTimer.current) window.clearTimeout(snapshotTimer.current);
     if (snapshotInterval.current) window.clearInterval(snapshotInterval.current);
     const intervalMs = (session?.camera.intervalSeconds ?? INTEGRITY_LIMITS.snapshotIntervalSeconds) * 1000;
@@ -390,7 +408,7 @@ export function useQuizIntegrity({
       void uploadSnapshot();
       snapshotInterval.current = window.setInterval(() => void uploadSnapshot(), intervalMs);
     }, FIRST_SNAPSHOT_MS);
-  }, [session?.camera.intervalSeconds, uploadSnapshot]);
+  }, [proctored, session?.camera.intervalSeconds, uploadSnapshot]);
 
   const startCamera = useCallback(async () => {
     if (!session?.camera.enabled || finishedRef.current) return;
@@ -404,6 +422,7 @@ export function useQuizIntegrity({
       return;
     }
     setCameraIssue(null);
+    setCameraStream(result.stream);
     if (videoRef.current) {
       videoRef.current.srcObject = result.stream;
       void videoRef.current.play().catch(() => undefined);
@@ -458,7 +477,7 @@ export function useQuizIntegrity({
   // --- Browser signals ----------------------------------------------------------------------
 
   useEffect(() => {
-    if (!enabled || !session) return;
+    if (!enabled || !session || !watching) return;
     const root = rootRef.current;
 
     const flagHiddenReturn = () => {
@@ -621,7 +640,7 @@ export function useQuizIntegrity({
       void flush(true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, session?.attemptId]);
+  }, [enabled, session?.attemptId, watching]);
 
   // --- Calls from the quiz ------------------------------------------------------------------
 
@@ -709,10 +728,15 @@ export function useQuizIntegrity({
         status: cameraStatus,
         starting: cameraStarting,
         issue: cameraIssue,
+        stream: cameraStream,
+        takePicture: uploadSnapshot,
         turnOff: () => declineCamera("learner"),
         attachVideo,
         start: startCamera,
       },
+      leaveCount,
+      lastLeave,
+      record,
       dialog,
       openInfo: () => setDialog("info"),
       closeInfo: () => setDialog((current) => (current === "info" ? null : current)),
@@ -722,7 +746,7 @@ export function useQuizIntegrity({
       nextAttempt,
       finish,
     }),
-    [attachVideo, begin, cameraIssue, cameraStarting, cameraStatus, checkPace, declineCamera, dismissFullscreenPrompt, enabled, finish, fullscreenPrompt, dialog, nextAttempt, notice, pendingFlags, returnToFullscreen, serverFlags, session, startCamera, withoutFlags],
+    [attachVideo, begin, cameraIssue, cameraStarting, cameraStatus, cameraStream, lastLeave, leaveCount, record, uploadSnapshot, checkPace, declineCamera, dismissFullscreenPrompt, enabled, finish, fullscreenPrompt, dialog, nextAttempt, notice, pendingFlags, returnToFullscreen, serverFlags, session, startCamera, withoutFlags],
   );
 }
 

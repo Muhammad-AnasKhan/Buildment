@@ -1,7 +1,8 @@
 // GENERATED from server/src/shared — do not edit here. Run `pnpm sync-shared` in server/.
 // Quiz integrity signals: what the browser may report, what mentors see, and the
 // limits both apps agree on. Signals are flags for a mentor to judge. Nothing here
-// fails, locks or submits a quiz on its own.
+// fails or submits a quiz on its own. In PROCTORED mode the questions are hidden while
+// the camera, the shared screen or full screen is missing, and come back with it.
 
 export const INTEGRITY_EVENT_TYPES = [
   "TAB_HIDDEN",
@@ -23,6 +24,15 @@ export const INTEGRITY_EVENT_TYPES = [
   "TYPING_BURST",
   "FACE_MISSING",
   "FACE_MULTIPLE",
+  // Proctored mode (browser) signals.
+  "PROCTORING_STARTED",
+  "SCREEN_SHARE_STOPPED",
+  "SCREEN_WRONG_SURFACE",
+  "CAMERA_BLANK",
+  "CAMERA_FROZEN",
+  "VIRTUAL_CAMERA",
+  "DEVTOOLS",
+  "SHORTCUT_BLOCKED",
 ] as const;
 export type IntegrityEventType = (typeof INTEGRITY_EVENT_TYPES)[number];
 
@@ -32,11 +42,18 @@ export type IntegrityCameraStatus =
   | "DECLINED"
   | "UNAVAILABLE";
 
-/** Camera events describe the device, not the learner, so they never add to the flag count. */
+/** These describe the device or the sitting, not the learner, so they never add to the flag count. */
 export const INTEGRITY_INFO_EVENTS: ReadonlySet<IntegrityEventType> = new Set([
   "CAMERA_OFF",
   "CAMERA_ON",
+  "PROCTORING_STARTED",
 ]);
+
+/** Each one is a time the learner left the quiz. */
+export const INTEGRITY_LEAVE_EVENTS: readonly IntegrityEventType[] = [
+  "TAB_HIDDEN",
+  "WINDOW_BLUR",
+];
 
 export function isIntegrityFlag(type: IntegrityEventType): boolean {
   return !INTEGRITY_INFO_EVENTS.has(type);
@@ -56,6 +73,21 @@ export const INTEGRITY_LIMITS = {
   snapshotMaxBytes: 48 * 1024,
   retentionDays: 30,
 } as const;
+
+/** Proctored mode takes camera and screen pictures at random moments around this interval. */
+export const PROCTORED_LIMITS = {
+  /** Pictures stored per attempt, for the camera and the screen each: about 3 hours. */
+  snapshotsPerKind: 450,
+  snapshotIntervalSeconds: 25,
+  snapshotMinGapSeconds: 5,
+  screenMaxWidth: 1280,
+  screenMaxBytes: 300 * 1024,
+  /** Answers are accepted while the sitting reported in this recently. Long enough for a dropped connection. */
+  submitWindowSeconds: 15 * 60,
+} as const;
+
+export const INTEGRITY_SNAPSHOT_KINDS = ["CAMERA", "SCREEN"] as const;
+export type IntegritySnapshotKind = (typeof INTEGRITY_SNAPSHOT_KINDS)[number];
 
 /** Mentor-facing names. Short, plain English for ESL readers. */
 export const INTEGRITY_EVENT_LABELS: Record<IntegrityEventType, string> = {
@@ -77,6 +109,14 @@ export const INTEGRITY_EVENT_LABELS: Record<IntegrityEventType, string> = {
   TYPING_BURST: "Text appeared at once",
   FACE_MISSING: "No face in camera",
   FACE_MULTIPLE: "More than one face",
+  PROCTORING_STARTED: "Started with camera and screen",
+  SCREEN_SHARE_STOPPED: "Stopped sharing the screen",
+  SCREEN_WRONG_SURFACE: "Shared a tab or window, not the screen",
+  CAMERA_BLANK: "Camera picture was black",
+  CAMERA_FROZEN: "Camera picture was frozen",
+  VIRTUAL_CAMERA: "Virtual camera",
+  DEVTOOLS: "Tried to open developer tools",
+  SHORTCUT_BLOCKED: "Blocked shortcut",
 };
 
 export const INTEGRITY_CAMERA_LABELS: Record<IntegrityCameraStatus, string> = {
@@ -100,11 +140,13 @@ export type IntegrityEventInput = {
 export type IntegrityAttemptSession = {
   attemptId: string;
   attempt: number;
-  /** STANDARD runs in the browser. SECURE needs the Edorax desktop app. */
+  /** STANDARD and PROCTORED run in the browser. SECURE needs the Edorax desktop app. */
   mode: IntegrityMode;
   startedAt: string;
   /** Flags already stored for this attempt, so the badge survives a reload. */
   flagCount: number;
+  /** Times the learner already left this attempt, so a reload or another device does not reset it. */
+  leaveCount: number;
   camera: {
     /** The course has camera snapshots turned on. */
     enabled: boolean;
@@ -148,7 +190,12 @@ export type IntegrityAttemptDetail = IntegrityAttemptSummary & {
     meta: Record<string, unknown> | null;
   }>;
   /** `url` is a short-lived signed link, or null once the image was deleted. */
-  snapshots: Array<{ id: string; takenAt: string; url: string | null }>;
+  snapshots: Array<{
+    id: string;
+    kind: IntegritySnapshotKind;
+    takenAt: string;
+    url: string | null;
+  }>;
   snapshotUrlExpiresAt: string | null;
 };
 
@@ -161,11 +208,12 @@ export type CourseIntegritySettings = {
 // Modes and secure-mode limits
 // ---------------------------------------------------------------------------
 
-export const INTEGRITY_MODES = ["STANDARD", "SECURE"] as const;
+export const INTEGRITY_MODES = ["STANDARD", "PROCTORED", "SECURE"] as const;
 export type IntegrityMode = (typeof INTEGRITY_MODES)[number];
 
 export const INTEGRITY_MODE_LABELS: Record<IntegrityMode, string> = {
   STANDARD: "Standard (browser)",
+  PROCTORED: "Proctored (browser, camera and screen)",
   SECURE: "Secure (desktop app)",
 };
 
@@ -507,6 +555,14 @@ export const INTEGRITY_RISK_WEIGHTS: Record<
   TYPING_BURST: { points: 8, cap: 24 },
   FACE_MISSING: { points: 3, cap: 15 },
   FACE_MULTIPLE: { points: 12, cap: 24 },
+  PROCTORING_STARTED: { points: 0, cap: 0 },
+  SCREEN_SHARE_STOPPED: { points: 10, cap: 30 },
+  SCREEN_WRONG_SURFACE: { points: 2, cap: 6 },
+  CAMERA_BLANK: { points: 6, cap: 18 },
+  CAMERA_FROZEN: { points: 5, cap: 10 },
+  VIRTUAL_CAMERA: { points: 25, cap: 25 },
+  DEVTOOLS: { points: 10, cap: 20 },
+  SHORTCUT_BLOCKED: { points: 1, cap: 4 },
 };
 
 export function scoreIntegrityRisk(
@@ -619,6 +675,13 @@ export const INTEGRITY_QUIZ_RULES: readonly string[] = [
   "Do not use other people, other devices or AI tools to help you.",
   "Your mentor sees these notes as they happen: leaving the quiz, copy or paste attempts, screenshot keys, a second screen and unusually fast answers.",
   "If your power or connection drops, open the quiz again and tell your mentor.",
+];
+
+/** Extra rules for quizzes that need the camera and the whole screen. */
+export const INTEGRITY_PROCTORED_RULES: readonly string[] = [
+  "Keep your camera on and uncovered, and keep sharing your entire screen. Pictures of both are taken at random moments.",
+  "Use one screen only. Disconnect any other monitor.",
+  "If the camera, the screen share or full screen stops, your questions are hidden until it is back.",
 ];
 
 /** Extra rules for exams that run in the desktop app. */

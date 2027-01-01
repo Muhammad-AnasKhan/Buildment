@@ -17,6 +17,7 @@ import { QuizIntegrityPanel } from "@/components/learn/quiz-integrity-panel";
 import { requestQuizFullscreen, useQuizIntegrity } from "@/lib/integrity/use-quiz-integrity";
 import { useMascot } from "@/lib/engagement/use-mascot";
 import { QuizGuardNotice } from "@/components/learn/quiz-guard-notice";
+import { ProctoredGate } from "@/components/learn/proctored-gate";
 import { useQuizGuard } from "@/lib/integrity/quiz-guard";
 
 type QuizResultSummary = { score: number; maxScore: number; questions: number };
@@ -75,6 +76,8 @@ export function QuizChapterSessionClient({
   nextLocked,
   canMarkComplete,
   chapterComplete,
+  proctored = false,
+  learnerName = "",
 }: {
   children: React.ReactNode;
   chapterId: string;
@@ -91,6 +94,10 @@ export function QuizChapterSessionClient({
   nextLocked: boolean;
   canMarkComplete: boolean;
   chapterComplete: boolean;
+  /** The course asks for a live camera and the whole screen during its assessments. */
+  proctored?: boolean;
+  /** Written faintly across a proctored quiz. */
+  learnerName?: string;
 }) {
   const router = useRouter();
   const { track } = useMascot();
@@ -143,15 +150,27 @@ export function QuizChapterSessionClient({
 
   // Integrity signals run while the quiz is still open; a finished quiz is not watched.
   const sectionRef = useRef<HTMLElement>(null);
+  // A proctored sitting also covers activities that are still open after the score passed,
+  // because the server takes those answers only from a proctored sitting too.
+  const sittingOpen =
+    total > 0 &&
+    !chapterComplete &&
+    !(assessmentPassed && (!proctored || individualActivityCount === 0 || canMarkComplete));
+  const gated = proctored && launched && sittingOpen;
+  const [gate, setGate] = useState({ covered: true, watching: false });
+  const covered = gated && gate.covered;
   const integrity = useQuizIntegrity({
     chapterId,
-    enabled: launched && total > 0 && !chapterComplete && !assessmentPassed,
+    enabled: launched && sittingOpen,
+    proctored,
+    watching: !proctored || gate.watching,
     rootRef: sectionRef,
     currentBlockId: stepIds[activeIndex] ?? null,
   });
 
   const guard = useQuizGuard({
-    enabled: integrity.active,
+    enabled: integrity.active && (!proctored || gate.watching),
+    reportLeaving: !proctored,
     attemptId: integrity.session?.attemptId ?? null,
     blockId: stepIds[activeIndex] ?? null,
   });
@@ -310,8 +329,15 @@ export function QuizChapterSessionClient({
   // Full keyboard flow for the assessment: Enter starts it; 1-N selects an option (handled in
   // QuizClient); ArrowLeft / ArrowRight / Enter move between questions; at the last question (or on
   // the submit screen) Enter submits the assessment. Guards match the reader's shortcut guard.
+  const launch = () => {
+    setLaunched(true);
+    // A proctored quiz goes full screen after its setup: the screen picker has to come first.
+    if (!proctored || !sittingOpen) requestQuizFullscreen();
+  };
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (covered) return;
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, select, [contenteditable=''], [contenteditable='true'], dialog[open]")) return;
@@ -319,8 +345,7 @@ export function QuizChapterSessionClient({
       if (!launched) {
         if (event.key === "Enter") {
           event.preventDefault();
-          setLaunched(true);
-          requestQuizFullscreen();
+          launch();
         }
         return;
       }
@@ -343,7 +368,7 @@ export function QuizChapterSessionClient({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [launched, submitting, movingNext, submissionComplete, position, visibleIndices.length, quizBlockIds.length, perfectScore, go, submitQuiz]);
+  }, [covered, launch, launched, submitting, movingNext, submissionComplete, position, visibleIndices.length, quizBlockIds.length, perfectScore, go, submitQuiz]);
 
   const moveToNextChapter = async () => {
     if (!nextHref || movingNext) return;
@@ -388,6 +413,8 @@ export function QuizChapterSessionClient({
 
   const exitQuiz = () => {
     integrity.dismissFullscreenPrompt();
+    // Closing a proctored quiz part way is leaving it: the questions have been seen.
+    if (gated && gate.watching) integrity.record("TAB_HIDDEN", { reason: "closed-quiz" }, { quiet: true });
     setLaunched(false);
     window.dispatchEvent(new Event("buildment:quiz-exit"));
     if (document.fullscreenElement) {
@@ -422,10 +449,7 @@ export function QuizChapterSessionClient({
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Button
             type="button"
-            onClick={() => {
-              setLaunched(true);
-              requestQuizFullscreen();
-            }}
+            onClick={launch}
             className="gap-2"
             variant={submissionComplete ? "outline" : "default"}
           >
@@ -460,6 +484,15 @@ export function QuizChapterSessionClient({
 
   return (
     <QuizSessionContext.Provider value={sessionValue}>
+      {gated ? (
+        <ProctoredGate
+          integrity={integrity}
+          learnerName={learnerName}
+          questionCount={total}
+          onChange={setGate}
+          onExit={exitQuiz}
+        />
+      ) : null}
       <div className="fixed inset-0 z-[70] overflow-y-auto bg-background text-foreground">
         <section
           ref={sectionRef}
@@ -497,6 +530,7 @@ export function QuizChapterSessionClient({
               integrity={integrity}
               questionCount={total}
               onExitQuiz={exitQuiz}
+              proctored={proctored}
             />
             <QuizGuardNotice text={guard.notice} />
             {individualActivityCount > 0 ? (
@@ -780,7 +814,8 @@ export function QuizChapterSessionClient({
             </div>
           ) : null}
 
-          <div className="relative min-h-[12rem]">
+          {/* Hidden, not removed, so a typed answer is still there when the cover goes away. */}
+          <div className="relative min-h-[12rem]" hidden={covered} inert={covered}>
             {steps.map((step, stepIndex) => (
               <div
                 key={stepIds[stepIndex] ?? stepIndex}
