@@ -120,67 +120,25 @@ export function LabGrid({ children }: { children: ReactNode }) {
 }
 
 /**
- * The one big thing at the top of the catalogue: the lab to continue, or the lab to start with.
- * It is the only filled panel on the page, so the eye lands on it first.
+ * The lab to continue, or the lab to start with: one slim strip above the collections. It is
+ * the only filled panel on the page, so the eye lands on it first.
  */
-export function FeaturedLab({
-  eyebrow,
-  title,
-  body,
-  href,
-  cta,
-  facts,
-  progress,
-  art,
-}: {
-  eyebrow: string;
-  title: string;
-  body: string;
-  href: string;
-  cta: string;
-  facts: string[];
-  progress?: { done: number; total: number };
-  art?: ReactNode;
-}) {
+export function FeaturedLab({ eyebrow, title, href, cta, facts, progress }: { eyebrow: string; title: string; href: string; cta: string; facts: string[]; progress?: { done: number; total: number } }) {
   return (
-    <section aria-label={eyebrow} className="relative overflow-hidden rounded-2xl bg-primary p-6 text-primary-foreground sm:p-8">
-      <div className="flex items-center gap-6">
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold uppercase tracking-[0.12em] text-primary-foreground/80">{eyebrow}</p>
-          <h2 className="mt-2 text-2xl leading-tight tracking-[-0.02em] text-primary-foreground sm:text-3xl">{title}</h2>
-          <p className="mt-2 max-w-2xl text-base text-primary-foreground/85 sm:text-lg">{body}</p>
-          <p className="mt-3 flex flex-wrap gap-x-2 gap-y-1 text-sm font-bold text-primary-foreground/85">
-            {facts.map((fact, index) => (
-              <span key={fact} className="inline-flex items-center gap-2">
-                {index > 0 && <span aria-hidden>·</span>}
-                {fact}
-              </span>
-            ))}
-          </p>
-          {progress && progress.done > 0 ? (
-            <div className="mt-4 flex max-w-sm items-center gap-3 text-sm font-bold">
-              <span className="h-2 flex-1 overflow-hidden rounded-full bg-primary-foreground/25" aria-hidden>
-                <span className="block h-full rounded-full bg-brand-yellow" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
-              </span>
-              <span>
-                {progress.done} of {progress.total} steps
-              </span>
-            </div>
-          ) : null}
-          <Link
-            href={href}
-            className={cn(
-              "mt-5 inline-flex min-h-12 items-center gap-2 rounded-lg bg-primary-foreground px-5 text-base font-bold text-primary transition-transform hover:translate-x-0.5",
-              // Yellow, because this button sits on a cobalt panel.
-              "outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow",
-            )}
-          >
-            {cta}
-            <ArrowRight className="size-4" aria-hidden />
-          </Link>
-        </div>
-        {art ? <div className="hidden shrink-0 md:block">{art}</div> : null}
+    <section aria-label={eyebrow} className="flex flex-col gap-4 rounded-xl bg-primary p-4 text-primary-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="min-w-0">
+        <p className="text-sm font-bold text-primary-foreground/80">{eyebrow}</p>
+        <h2 className="mt-0.5 font-sans text-xl font-bold leading-snug tracking-normal text-primary-foreground">{title}</h2>
+        <p className="mt-1 text-sm font-bold text-primary-foreground/85">{[...facts, ...(progress && progress.done > 0 ? [`${progress.done} of ${progress.total} steps done`] : [])].join(" · ")}</p>
       </div>
+      <Link
+        href={href}
+        // Yellow focus ring, because this button sits on a cobalt panel.
+        className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary-foreground px-5 text-base font-bold text-primary outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow"
+      >
+        {cta}
+        <ArrowRight className="size-4" aria-hidden />
+      </Link>
     </section>
   );
 }

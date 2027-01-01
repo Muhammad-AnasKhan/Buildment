@@ -93,7 +93,7 @@ export default async function Landing2Page() {
             ))}
           </ol>
           <p>Try these demos and <Link href="/labs/visual">visual labs</Link> without signing in.
-            {" "}Full <Link href="/labs/shell">shell labs</Link> require a free account.</p>
+            {" "}Full <Link href="/labs/shell">terminal labs</Link> require a free account.</p>
           <HeroLab />
           <p className={s.beginner}>
             New to coding? Start with <Link href="/catalog/dw-level-0">Your First Website</Link> for free.

@@ -25,7 +25,7 @@ export function HeroFloaters() {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m5 8 4 4-4 4M12 16h7" />
             </svg>
-            Shell lab
+            Terminal lab
           </p>
           <p className={s.mono}>
             <span className={s.prompt}>~ $</span> pwd

@@ -16,7 +16,7 @@ const VisualLab = dynamic(() => import("./visual-lab").then((m) => m.VisualLab),
 
 // Dot sits on the window and says one short thing about each tab.
 const TABS = [
-  { id: "shell", label: "Shell labs", mood: "think" },
+  { id: "shell", label: "Terminal labs", mood: "think" },
   { id: "visual", label: "Visual labs", mood: "wave" },
   { id: "lesson", label: "Lesson + quiz", mood: "happy" },
   { id: "blocks", label: "Drag blocks", mood: "wink" },

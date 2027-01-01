@@ -185,17 +185,17 @@ type Feature = {
 const FEATURES: Feature[] = [
   {
     id: "shell",
-    tab: "Shell labs",
+    tab: "Terminal labs",
     title: "A real Linux machine, in your browser",
     line: "Press Start. You get a fresh machine, you type real commands, and the checks tick themselves because they look at the machine itself. There is a desktop app too.",
     // The counts come from the lab list, see withLabCounts.
     listTitle: "Free labs",
     items: ["Linux labs", "Kubernetes labs", "Ansible labs", "Docker labs"],
-    cta: { label: "See the shell labs", href: "/labs/shell" },
+    cta: { label: "See the terminal labs", href: "/labs/shell" },
     note: "Free account needed",
-    window: "Shell lab",
+    window: "Terminal lab",
     file: "edorax-desktop-labs",
-    label: "Demo filmed in the Edorax desktop app: starting a shell lab and passing its checks",
+    label: "Demo filmed in the Edorax desktop app: starting a terminal lab and passing its checks",
   },
   {
     id: "interview",

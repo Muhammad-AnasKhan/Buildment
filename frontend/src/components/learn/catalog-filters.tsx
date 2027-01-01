@@ -31,8 +31,8 @@ function Choice({ name, label, value, options }: { name: string; label: string; 
  * The search and filters of the catalog. A plain GET form, so every result has its own address.
  * Courses are also searched while typing, after a short pause. That replaces the address instead
  * of adding to it, so Back leaves the search and does not step through half-typed words.
- * On a phone only the search shows, and the filters fold behind one button, so the first course
- * is close to the top of the screen.
+ * Only the search shows at first. The filters fold behind one button, so the first course is
+ * close to the top of the screen. They stay open while one is in use.
  */
 export function CatalogFilterForm({
   category,
@@ -48,7 +48,7 @@ export function CatalogFilterForm({
   clearHref: string;
 }) {
   const used = [filters.price, filters.level, filters.topic, filters.sort !== "recommended"].filter(Boolean).length;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(used > 0);
   const router = useRouter();
   const [searching, startSearch] = useTransition();
   const box = useRef<HTMLInputElement>(null);
@@ -94,7 +94,7 @@ export function CatalogFilterForm({
         event.preventDefault();
         go("push", [...new FormData(event.currentTarget)].map(([name, value]) => [name, String(value)] as const));
       }}
-      className="mt-5 rounded-xl border bg-card p-3 sm:p-4"
+      className="mt-4"
     >
       {category ? <input type="hidden" name="category" value={category} /> : null}
       <div className="flex gap-2">
@@ -120,24 +120,20 @@ export function CatalogFilterForm({
             className={cn(field, "pl-10")}
           />
         </div>
-        <button type="submit" className="h-11 shrink-0 rounded-md bg-primary px-4 text-base font-bold text-primary-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus">
-          Search
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="catalog-filters"
+          onClick={() => setOpen((value) => !value)}
+          className="inline-flex h-11 shrink-0 items-center gap-2 rounded-md border border-input bg-card px-4 text-base font-bold outline-none hover:border-foreground focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          <SlidersHorizontal aria-hidden className="size-4" />
+          Filters{used > 0 ? ` (${used})` : ""}
+          <ChevronDown aria-hidden className={cn("size-4 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
         </button>
       </div>
 
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls="catalog-filters"
-        onClick={() => setOpen((value) => !value)}
-        className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-input text-base font-bold outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus md:hidden"
-      >
-        <SlidersHorizontal aria-hidden className="size-4" />
-        Filters{used > 0 ? ` (${used} on)` : ""}
-        <ChevronDown aria-hidden className={cn("size-4 transition-transform motion-reduce:transition-none", open && "rotate-180")} />
-      </button>
-
-      <div id="catalog-filters" className={cn("mt-3 gap-3 md:grid md:grid-cols-[repeat(4,minmax(0,1fr))_auto] md:items-end", open ? "grid" : "hidden")}>
+      <div id="catalog-filters" className={cn("mt-3 gap-3 rounded-xl border bg-card p-4 md:grid-cols-[repeat(4,minmax(0,1fr))_auto] md:items-end", open ? "grid" : "hidden")}>
         <Choice name="price" label="Price" value={filters.price ?? ""} options={[{ value: "", label: "Any price" }, { value: "free", label: "Free" }, { value: "paid", label: "Paid" }]} />
         <Choice name="level" label="Level" value={filters.level ?? ""} options={[{ value: "", label: "Any level" }, ...levels.map((level) => ({ value: level.toLowerCase(), label: level }))]} />
         <Choice name="topic" label="Topic" value={filters.topic ?? ""} options={[{ value: "", label: "All topics" }, ...topics.map((topic) => ({ value: topic.id, label: topic.label }))]} />

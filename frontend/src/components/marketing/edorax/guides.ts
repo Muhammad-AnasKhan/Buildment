@@ -62,7 +62,7 @@ export type GuideContent = {
 // Infrastructure stage, in the order a learner should take it: Linux, then containers, then
 // Kubernetes, then the tools that set up and configure environments.
 const INFRA_COURSES: GuideCourse[] = [
-  { slug: "shell-labs", href: "/labs/shell", title: "Shell labs", why: "Real Linux machines and containers to break and fix: Linux, Docker, Ansible and Kubernetes tasks." },
+  { slug: "shell-labs", href: "/labs/shell", title: "Terminal labs", why: "Real Linux machines and containers to break and fix: Linux, Docker, Ansible and Kubernetes tasks." },
   { slug: "linux-in-practice", title: "Linux in Practice", why: "Find your way on a customer's server and fix what is wrong." },
   { slug: "docker-in-practice", title: "Docker in Practice", why: "Package, run and debug what you built, anywhere." },
   { slug: "kubernetes-in-practice", title: "Kubernetes in Practice", why: "Run, roll out and fix services in the cluster many customers use." },

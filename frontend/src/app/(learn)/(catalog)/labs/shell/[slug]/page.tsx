@@ -17,10 +17,10 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const lab = await loadShellLab((await params).slug);
-  if (!lab) return { title: "Shell lab" };
+  if (!lab) return { title: "Terminal lab" };
   const path = `/labs/shell/${lab.slug}`;
   return {
-    title: `${lab.title} (shell lab)`,
+    title: `${lab.title} (terminal lab)`,
     description: lab.summary,
     alternates: { canonical: path },
     openGraph: { title: `${lab.title} on Edorax`, description: lab.summary, url: path, images: [SITE_SHARE_IMAGE] },

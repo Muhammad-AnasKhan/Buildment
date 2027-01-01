@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
 import { SITE_SHARE_IMAGE } from "@/lib/site";
-import { LAB_KINDS, type LabKindId } from "@/lib/learn-areas";
+import { LAB_KINDS, labKindFromParam, type LabKindId } from "@/lib/learn-areas";
 import { shellCollections, visualCollections, type LabCollection } from "@/lib/lab-collections";
 import { labTopicStyle } from "@/lib/lab-topics";
 import { visualLabGroups } from "@/lib/visual-labs";
@@ -11,8 +12,9 @@ import { loadShellLabProgress, loadShellLabs } from "@/lib/shell-labs-server";
 import { shellLevelLabel, shellTopicLabel, type PublicShellLab } from "@/lib/shell-labs";
 import { getSessionUser } from "@/server/auth/guards";
 import { AreaPage } from "@/components/areas/area-page";
-import { CollectionTile, FeaturedLab, LabCard, LabGrid, LabSection, LabTag } from "@/components/areas/lab-card";
-import { Dot } from "@/components/brand/dot";
+import { CollectionTile, FeaturedLab, LabCard, LabGrid, LabTag } from "@/components/areas/lab-card";
+import { LinkTabs } from "@/components/areas/link-tabs";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Labs",
@@ -21,12 +23,10 @@ export const metadata: Metadata = {
   openGraph: { title: "Labs on Edorax", url: "/labs", images: [SITE_SHARE_IMAGE] },
 };
 
-// The Labs overview. Labs live in collections, one page per topic (/labs/linux, /labs/docker,
-// /labs/networking and so on, see labs/[topic]/page.tsx). This page only helps the learner pick:
-//   1. one lab to continue or to start with (the only filled panel)
-//   2. the shell collections
-//   3. the visual collections
-//   4. the guided tracks
+// The Labs overview: one tab per kind of lab (?kind=shell, visual or guided), so a learner sees
+// one short list at a time. Labs live in collections, one page per topic (/labs/linux,
+// /labs/networking and so on, see labs/[topic]/page.tsx). The terminal tab opens first and
+// starts with one lab to continue or to begin with.
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -34,9 +34,13 @@ function stepsDone(lab: PublicShellLab, done: string[] | undefined) {
   return lab.steps.filter((step) => done?.includes(step.id)).length;
 }
 
+function Intro({ children }: { children: ReactNode }) {
+  return <p className="my-5 max-w-3xl text-base text-muted-foreground">{children}</p>;
+}
+
 function Collections({ items, finished }: { items: LabCollection[]; finished?: Record<string, number> }) {
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((item) => (
         <CollectionTile key={item.id} topic={labTopicStyle(item.id)} name={item.name} intro={item.intro} count={item.count} done={finished?.[item.id]} href={item.href} />
       ))}
@@ -45,18 +49,18 @@ function Collections({ items, finished }: { items: LabCollection[]; finished?: R
 }
 
 export default async function LabsPage({ searchParams }: { searchParams: SearchParams }) {
-  // Old addresses from before the collections: /labs?kind=shell&topic=linux and the like.
   const query = await searchParams;
   const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
-  const oldKind = one(query.kind) as LabKindId | undefined;
+  const kind = labKindFromParam(one(query.kind));
+  // Old addresses from before the collections: /labs?kind=shell&topic=linux and the like.
   const oldTopic = one(query.topic);
-  if (oldKind && LAB_KINDS.some((item) => item.id === oldKind)) redirect(oldTopic && /^[a-z0-9-]+$/.test(oldTopic) ? `/labs/${oldTopic}` : `/labs#${oldKind}`);
+  if (oldTopic && /^[a-z0-9-]+$/.test(oldTopic)) redirect(`/labs/${oldTopic}`);
 
   const [guided, shellLabs, shellProgress, visualProgress, user] = await Promise.all([
     loadGuidedTracks(),
     loadShellLabs(),
-    loadShellLabProgress(),
-    loadVisualLabProgress(),
+    kind === "shell" ? loadShellLabProgress() : ({} as Awaited<ReturnType<typeof loadShellLabProgress>>),
+    kind === "visual" ? loadVisualLabProgress() : ({} as Awaited<ReturnType<typeof loadVisualLabProgress>>),
     getSessionUser(),
   ]);
   const shell = shellCollections(shellLabs);
@@ -80,62 +84,57 @@ export default async function LabsPage({ searchParams }: { searchParams: SearchP
   const account = user ? "" : " You need a free account.";
   const hasProgress = Object.keys(shellProgress).length > 0;
 
+  const counts: Record<LabKindId, number> = { shell: shellLabs.length, visual: visual.reduce((sum, item) => sum + item.count, 0), guided: guided.length };
+  const tabs = (["shell", "visual", "guided"] as const).map((id) => ({
+    href: id === "shell" ? "/labs" : `/labs?kind=${id}`,
+    // "Terminal", "Visual", "Guided": the heading above says Labs, and all three fit on a phone.
+    label: LAB_KINDS.find((item) => item.id === id)?.name.replace(/ labs$/, "") ?? id,
+    count: counts[id] || undefined,
+    active: kind === id,
+  }));
+
   return (
     <AreaPage>
-      <header className="max-w-3xl">
-        <h1 className="text-[32px] leading-tight tracking-[-0.035em] sm:text-[40px]">Labs</h1>
-        <p className="mt-2 text-lg text-muted-foreground">Reading tells you how a system should behave. A lab lets you find out: build it, break it, and see the result.</p>
-      </header>
+      <h1 className="text-[32px] leading-tight tracking-[-0.035em] sm:text-[40px]">Labs</h1>
+      <LinkTabs label="Kinds of labs" tabs={tabs} className="mt-4" />
 
-      <div className="mt-7">
-        {featured ? (
-          <FeaturedLab
-            eyebrow={inProgress ? "Continue where you stopped" : hasProgress ? "Your next lab" : "Start here"}
-            title={featured.title}
-            body={featured.summary}
-            href={`/labs/shell/${featured.slug}`}
-            cta={inProgress ? "Continue the lab" : featured.browser ? "Start in your browser" : "Open the lab"}
-            facts={[
-              shellTopicLabel(featured.topic),
-              shellLevelLabel(featured.level),
-              ...(featured.minutes > 0 ? [`${featured.minutes} min`] : []),
-              ...(featured.steps.length > 0 ? [`${featured.steps.length} steps`] : []),
-              ...(featured.browser ? ["Nothing to install"] : []),
-              ...(user ? [] : ["Free account needed"]),
-            ]}
-            progress={{ done: stepsDone(featured, shellProgress[featured.slug]), total: featured.steps.length }}
-            art={<Dot mood={inProgress ? "determined" : "wave"} size={132} />}
-          />
-        ) : null}
-
-        <LabSection
-          id="shell"
-          title="Shell labs"
-          count={shellLabs.length}
-          intro={
-            shellInBrowser > 0
-              ? `A real machine and a real terminal. Every step is checked on the machine itself. ${shellInBrowser} labs start in your browser.${account}`
-              : `A real machine and a real terminal. Every step is checked on the machine itself.${account}`
-          }
-        >
+      {kind === "shell" ? (
+        <section aria-label="Terminal labs">
+          <Intro>
+            Type real commands on a real machine, and every step is checked. {shellInBrowser > 0 ? `${shellInBrowser} labs start in your browser.` : ""}
+            {account}
+          </Intro>
+          {featured ? (
+            <div className="mb-5">
+              <FeaturedLab
+                eyebrow={inProgress ? "Continue where you stopped" : hasProgress ? "Your next lab" : "Start here"}
+                title={featured.title}
+                href={`/labs/shell/${featured.slug}`}
+                cta={inProgress ? "Continue the lab" : featured.browser ? "Start in your browser" : "Open the lab"}
+                facts={[shellTopicLabel(featured.topic), shellLevelLabel(featured.level), ...(featured.minutes > 0 ? [`${featured.minutes} min`] : [])]}
+                progress={{ done: stepsDone(featured, shellProgress[featured.slug]), total: featured.steps.length }}
+              />
+            </div>
+          ) : null}
           {shell.length > 0 ? (
             <Collections items={shell} finished={finished} />
           ) : (
-            <p className="rounded-xl border border-dashed border-border bg-card p-5 text-base text-muted-foreground">The shell labs could not be loaded right now. Try again in a minute.</p>
+            <p className="rounded-xl border border-dashed border-border bg-card p-5 text-base text-muted-foreground">The terminal labs could not be loaded right now. Try again in a minute.</p>
           )}
-        </LabSection>
-
-        <LabSection id="visual" title="Visual labs" count={visual.reduce((sum, item) => sum + item.count, 0)} intro="Design a system on a board, choose what to break, and press Run. No code, and it runs in your browser. No account needed.">
+        </section>
+      ) : kind === "visual" ? (
+        <section aria-label="Visual labs">
+          <Intro>Design a system on a board, choose what to break, and press Run. No code, and no account needed.</Intro>
           <Collections items={visual} finished={visualFinished} />
-        </LabSection>
-
-        <LabSection
-          id="guided"
-          title="Guided labs"
-          count={guided.length}
-          intro="A real project built step by step, with tests, a quiz after each lab and a capstone that is checked for you."
-          action={{ href: "/labs/guided", label: "How guided labs work" }}
-        >
+        </section>
+      ) : (
+        <section aria-label="Guided labs">
+          <Intro>
+            A real project built step by step, with tests, quizzes and a final project that is checked for you.{" "}
+            <Link href="/labs/guided" className="font-bold text-primary underline-offset-4 hover:underline">
+              How guided labs work
+            </Link>
+          </Intro>
           <LabGrid>
             {guided.map(({ track, open, title, length, price, href }) => (
               <LabCard
@@ -148,8 +147,8 @@ export default async function LabsPage({ searchParams }: { searchParams: SearchP
               />
             ))}
           </LabGrid>
-        </LabSection>
-      </div>
+        </section>
+      )}
     </AreaPage>
   );
 }

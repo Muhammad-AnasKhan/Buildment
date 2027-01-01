@@ -149,7 +149,7 @@ export function CatalogNumbers({ catalog, shellLabs }: { catalog: CatalogCourseS
           {shellLabs ? (
             <div>
               <span className={s.bigNum}>{shellLabs.total}</span>
-              <span className={s.numLabel}>shell labs on real Linux machines</span>
+              <span className={s.numLabel}>terminal labs on real Linux machines</span>
             </div>
           ) : null}
           <div>
@@ -232,11 +232,11 @@ export function Pricing({ shellLabs }: { shellLabs: ShellLabTotals | null }) {
             </a>
           </div>
           <div className={s.plan}>
-            <span className={s.planName}>Shell labs</span>
+            <span className={s.planName}>Terminal labs</span>
             <span className={s.planPrice}>Free</span>
             <span className={s.planBody}>{shellLabs ? `${shellLabs.total} hands-on` : "Hands-on"} labs on real Linux machines, in your browser or in the desktop app. You need a free account.</span>
             <Link href="/labs/shell" className={s.btnGhost}>
-              See the shell labs
+              See the terminal labs
             </Link>
           </div>
         </div>

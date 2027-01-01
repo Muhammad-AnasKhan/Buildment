@@ -8,7 +8,7 @@ const clips = [
   { name: "Course player", file: "demo-courses", Icon: BookOpen, text: "Follow a lesson from the opening question through the reading, exercise and progress check." },
   { name: "Visual labs", file: "demo-visual-labs", Icon: Network, text: "Connect the parts of a system and run the checks to find where it fails under load." },
   { name: "AI tutor", file: "demo-ai", Icon: Bot, text: "Ask a question about a chapter and see how the tutor uses the lesson to explain the answer." },
-  { name: "Shell labs", file: "edorax-desktop-labs", Icon: Terminal, text: "Run commands in a Linux workspace and watch the checks respond." },
+  { name: "Terminal labs", file: "edorax-desktop-labs", Icon: Terminal, text: "Run commands in a Linux workspace and watch the checks respond." },
   { name: "Mock interviews", file: "feature-ai-interview", Icon: MessagesSquare, text: "Work through a mock interview and review written feedback on your answers." },
   { name: "Instructor tools", file: "feature-instructors", Icon: GraduationCap, text: "See how instructors review draft feedback before sharing it with learners." },
 ];
