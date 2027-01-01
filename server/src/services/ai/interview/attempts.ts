@@ -1,7 +1,8 @@
+import { readRubric } from "./evaluation.js";
 import { testAiCredential } from "../credentials.js";
 import { prisma } from "../../../db/prisma.js";
 import type { AiInterviewSession } from "../../../generated/prisma/index.js";
-import type { AttemptView, StartAttempt } from "../../../shared/api/interviews.js";
+import { pairInterviewAnswers, type AttemptView, type StartAttempt } from "../../../shared/api/interviews.js";
 import { AiInterviewTranscriptSchema } from "../../../shared/blocks/ai-interview/schema.js";
 import { ConflictError, NotFoundError } from "../../../utils/errors.js";
 
@@ -29,10 +30,16 @@ export async function ownedAttempt(userId: string, id: string) {
 
 export async function closeAttempt(row: AiInterviewSession, reason: string, abandoned: boolean) {
   const now = new Date();
-  return prisma.aiInterviewSession.updateMany({
-    where: { id: row.id, userId: row.userId, trackId: { not: null }, status: "ACTIVE" },
-    data: { status: abandoned ? "ABANDONED" : "FINISHED", finishedAt: now,
-      cancelledAt: abandoned ? now : null, endReason: reason },
+  return prisma.$transaction(async (tx) => {
+    const changed = await tx.aiInterviewSession.updateMany({
+      where: { id: row.id, userId: row.userId, trackId: { not: null }, status: "ACTIVE" },
+      data: { status: abandoned ? "ABANDONED" : "FINISHED", finishedAt: now,
+        cancelledAt: abandoned ? now : null, endReason: reason },
+    });
+    if (changed.count && !abandoned && row.turnCount > 0) {
+      await tx.interviewReport.create({ data: { sessionId: row.id } });
+    }
+    return changed;
   });
 }
 
@@ -66,9 +73,14 @@ export async function startAttempt(userId: string, input: StartAttempt) {
       if (current.trackId !== trackId) throw new ConflictError("Finish your current interview first.");
       return current;
     }
-    const track = await tx.interviewTrack.findFirst({ where: { id: trackId, isActive: true } });
+    const track = await tx.interviewTrack.findFirst({
+      where: { id: trackId, isActive: true }, include: { topics: { orderBy: { sortOrder: "asc" } } },
+    });
     if (!track) throw new NotFoundError("Interview track unavailable.");
-    return tx.aiInterviewSession.create({ data: { userId, trackId, requestId, voiceUntil: new Date(Date.now() + 30000), rubricVersion: track.rubricVersion } });
+    return tx.aiInterviewSession.create({ data: {
+      userId, trackId, requestId, voiceUntil: new Date(Date.now() + 30000),
+      rubricVersion: track.rubricVersion, rubricSnapshot: readRubric(track),
+    } });
   });
   return attemptView(row);
 }
@@ -77,7 +89,9 @@ export async function endAttempt(userId: string, id: string, action: "submit" | 
   const row = await ownedAttempt(userId, id);
   const reason = action === "cancel" ? "Cancelled by learner" : "Submitted";
   if (row.status === "ACTIVE") {
-    if (action === "submit" && !row.turnCount) throw new ConflictError("Answer a question before submitting.");
+    if (action === "submit" && (!row.turnCount || !pairInterviewAnswers(attemptView(row).transcript).length)) {
+      throw new ConflictError("Answer a question before submitting.");
+    }
     await closeAttempt(row, reason, action === "cancel");
   }
   const saved = await ownedAttempt(userId, id);

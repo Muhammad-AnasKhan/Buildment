@@ -1,3 +1,4 @@
+import { getReport, requestReport } from "../../services/ai/interview/reports.js";
 import { Router } from "express";
 import { authenticate } from "../../middlewares/authenticate.js";
 import { requireVerified } from "../../middlewares/require-verified.js";
@@ -68,5 +69,15 @@ router.delete("/credential", async (req, res) => {
 router.post("/attempts/:id/audio", validateParams(attemptParams), validateBody(audioPacket),
   userRateLimit({ scope: "interview-audio", max: 240, message: "Too many audio packets." }),
   async (req, res) => { ok(res, await exchangeAudio(req.user!.id, String(req.params.id), req.body)); });
+
+router.get("/attempts/:id/report", validateParams(attemptParams), async (req, res) => {
+  ok(res, await getReport(req.user!.id, String(req.params.id)));
+});
+router.post("/attempts/:id/report", validateParams(attemptParams),
+  userRateLimit({ scope: "interview-report", max: 6, message: "Please wait before requesting another report." }),
+  async (req, res) => {
+    const view = await requestReport(req.user!.id, String(req.params.id));
+    ok(res, view, { status: view.status === "READY" ? 200 : 202 });
+  });
 
 export default router;
