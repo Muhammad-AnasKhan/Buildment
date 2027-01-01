@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api-client";
 import { BrowserLabRuntime, BrowserLabUnsupportedError, type BrowserLabStage } from "@/lib/browser-lab/runtime";
 import type { BrowserLab, BrowserLabStep, BrowserLabStepResult } from "@/lib/browser-lab/types";
-import { hostedLabRuntime } from "@/lib/hosted-lab/runtime";
+import { hostedLabRuntime, type HostedLabProgress } from "@/lib/hosted-lab/runtime";
 import { firePartyPopper } from "@/lib/party-popper";
 import { isSoundEnabled, playFeedback, setSoundEnabled } from "@/lib/sound-feedback";
 import { cn } from "@/lib/utils";
@@ -83,7 +83,8 @@ interface LabPty {
 }
 interface LabRuntime {
   readonly running: boolean;
-  start(onStage: (stage: BrowserLabStage) => void): Promise<void>;
+  /** A hosted runtime also passes on the lab server's progress reports; the browser's own does not. */
+  start(onStage: (stage: BrowserLabStage) => void, onProgress?: (progress: HostedLabProgress) => void): Promise<void>;
   openTerminal(cols: number, rows: number): Promise<LabPty>;
   check(steps: BrowserLabStep[], options?: { mistakes?: boolean }): Promise<BrowserLabStepResult[]>;
   stop(): Promise<void>;
@@ -237,6 +238,8 @@ export function BrowserShellLab({ lab, initialDone, hosted = false, downloads = 
   const [error, setError] = useState("");
   /** The last start failed because no lab machine had room. */
   const [full, setFull] = useState(false);
+  /** The lab server's last progress report during this start (hosted labs only). */
+  const [report, setReport] = useState<HostedLabProgress | null>(null);
   const [done, setDone] = useState<string[]>(initialDone);
   const [active, setActive] = useState(() => Math.max(0, lab.steps.findIndex((step) => !initialDone.includes(step.id))));
   const [results, setResults] = useState<Record<string, BrowserLabStepResult>>({});
@@ -301,8 +304,9 @@ export function BrowserShellLab({ lab, initialDone, hosted = false, downloads = 
   const start = useCallback(async () => {
     setError("");
     setFull(false);
+    setReport(null);
     try {
-      await runtime.start(setPhase);
+      await runtime.start(setPhase, setReport);
       setSession((value) => value + 1);
       setPassedAtStart(doneRef.current.length);
       playFeedback("notification");
@@ -325,6 +329,7 @@ export function BrowserShellLab({ lab, initialDone, hosted = false, downloads = 
   const restart = useCallback(async () => {
     setResults({});
     setAsked({});
+    setReport(null); // the last start's report says 100: the new start's bar starts low again
     setPhase("boot");
     await runtime.stop();
     if (!mounted.current) return;
@@ -728,7 +733,7 @@ export function BrowserShellLab({ lab, initialDone, hosted = false, downloads = 
                         </li>
                       ))}
                     </ol>
-                    <StartProgress stage={Math.max(stageIndex, 0)} />
+                    <StartProgress stage={Math.max(stageIndex, 0)} reported={report?.percent} detail={report?.detail} />
                     {hosted && <RunsOnMeshly />}
                   </>
                 ) : phase === "error" && full ? (

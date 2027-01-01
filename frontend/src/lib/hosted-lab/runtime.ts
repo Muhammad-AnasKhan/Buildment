@@ -3,9 +3,13 @@
 // (/api/v1/shell-labs/hosted), which holds the service key and runs the checks; only the
 // terminal connects to the lab machines directly, with a single-use address from that API.
 import { ApiError, apiFetch } from "@/lib/api-client";
-import { HostedLabRuntime, type HostedLabApi, type SessionView, type StepResult } from "./sdk/browser";
+import { HostedLabRuntime, type HostedLabApi, type HostedLabStage, type SessionView, type StepResult } from "./sdk/browser";
+
+/** The lab server's report while a lab starts: its step, a percent (100 only when ready) and a short text. */
+export type HostedLabProgress = NonNullable<SessionView["progress"]>;
 
 const BASE = "/api/v1/shell-labs/hosted";
+const STAGE_ORDER: HostedLabStage[] = ["support", "download", "boot", "setup", "ready"];
 const id = (value: string) => encodeURIComponent(value);
 const STOPPED = "The lab was stopped.";
 const remove = (session: string) => apiFetch<void>(`${BASE}/sessions/${id(session)}`, { method: "DELETE" });
@@ -19,6 +23,11 @@ const remove = (session: string) => apiFetch<void>(`${BASE}/sessions/${id(sessio
  *   checking a session that no longer runs.
  * - The next start() after that asks the server again instead of keeping the old session: the
  *   server starts a stopped session again (its machines kept their work) or makes a new one.
+ * - start() can also pass on the server's progress report (a percent and a short text) each time
+ *   it answers, for the page's progress bar. The SDK passes on only the stage.
+ * - The stages start() shows only move forward. The SDK shows the server's "place" step (picking a
+ *   lab machine, before the disk is made) as starting the machines, and a lab machine reports
+ *   "boot" again after it saved a newly prepared lab, so the SDK's stages can go back.
  */
 export class HostedShellLabRuntime {
   readonly #api: HostedLabApi;
@@ -30,6 +39,12 @@ export class HostedShellLabRuntime {
   /** The session the current start created or picked up, from its first answer until stop(). */
   #pending: string | null = null;
   #ended = false;
+  /** Where the current start sends the server's progress reports. */
+  #onProgress: ((progress: HostedLabProgress) => void) | null = null;
+  /** The step of the server's last answer: the SDK picks its stage from that same answer. */
+  #lastStep: string | undefined;
+  /** Shows a stage of the current start, if it is later than the one shown. */
+  #show: ((stage: HostedLabStage) => void) | null = null;
 
   constructor(slug: string) {
     this.#api = {
@@ -42,12 +57,14 @@ export class HostedShellLabRuntime {
           throw new Error(STOPPED);
         }
         this.#pending = view.id;
+        this.#report(view);
         return view;
       },
       status: async (session) => {
         if (session !== this.#pending) throw new Error(STOPPED);
         const view = await apiFetch<SessionView>(`${BASE}/sessions/${id(session)}`, { cache: "no-store" });
         if (session !== this.#pending) throw new Error(STOPPED);
+        this.#report(view);
         return view;
       },
       check: (session, stepIds, { mistakes }) =>
@@ -64,8 +81,27 @@ export class HostedShellLabRuntime {
     return this.#inner.running && !this.#ended;
   }
 
-  start(onStage: Parameters<HostedLabRuntime["start"]>[0]): Promise<void> {
+  #report(view: SessionView): void {
+    const step = view.progress?.step;
+    this.#lastStep = step;
+    if (view.progress) this.#onProgress?.(view.progress);
+    // After "place" the SDK already shows boot, so it would not show the real boot step again.
+    if (view.state === "starting" && (step === "boot" || step === "setup")) this.#show?.(step);
+  }
+
+  start(onStage: (stage: HostedLabStage) => void, onProgress?: (progress: HostedLabProgress) => void): Promise<void> {
     this.#startedIn = this.#generation;
+    this.#onProgress = onProgress ?? null;
+    this.#lastStep = undefined;
+    let shown = -1;
+    const show = (stage: HostedLabStage) => {
+      const next = stage === "boot" && this.#lastStep === "place" ? "download" : stage;
+      const index = STAGE_ORDER.indexOf(next);
+      if (index <= shown) return;
+      shown = index;
+      onStage(next);
+    };
+    this.#show = show;
     if (this.#ended) {
       // Forget the session that stopped running without deleting it: the server answers the
       // learner's session of this lab again, and starts it again if its idle limit stopped it.
@@ -73,7 +109,7 @@ export class HostedShellLabRuntime {
       this.#pending = null;
       this.#ended = false;
     }
-    return this.#inner.start(onStage);
+    return this.#inner.start(show);
   }
 
   openTerminal(cols: number, rows: number): ReturnType<HostedLabRuntime["openTerminal"]> {
@@ -101,6 +137,8 @@ export class HostedShellLabRuntime {
     const live = this.#inner.sessionId;
     this.#pending = null;
     this.#ended = false;
+    this.#onProgress = null;
+    this.#show = null;
     await this.#inner.stop();
     if (pending && pending !== live) {
       await remove(pending).catch(() => undefined);
