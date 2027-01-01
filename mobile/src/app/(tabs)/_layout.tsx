@@ -1,10 +1,11 @@
 import { Tabs } from "expo-router";
 import { useEffect, useRef } from "react";
-import { Animated, StyleSheet, Text } from "react-native";
+import { Animated, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "@/components/icon";
 import { useStill } from "@/components/motion";
 import { color, font } from "@/components/theme";
+import { T } from "@/components/ui";
 import { feel } from "@/state/feel";
 
 const icon = (on: IconName, off: IconName) =>
@@ -35,9 +36,9 @@ export default function TabsLayout() {
         tabBarStyle: { backgroundColor: color.card, borderTopColor: color.line, height: 62 + bottom, paddingTop: 4 },
         // Five names share one line, so they only grow as far as they fit.
         tabBarLabel: ({ color: tint, children }) => (
-          <Text numberOfLines={1} maxFontSizeMultiplier={1.25} style={[styles.label, { color: tint }]}>
+          <T numberOfLines={1} maxFontSizeMultiplier={1.25} style={[styles.label, { color: tint }]}>
             {children}
-          </Text>
+          </T>
         ),
       }}
     >

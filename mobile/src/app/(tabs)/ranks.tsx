@@ -58,10 +58,11 @@ export default function RanksScreen() {
       {data ? <Stale error={error} onRetry={reload} /> : null}
       {problem ? <Notice tone="error">{problem}</Notice> : null}
 
+      {/* Three names share one line, so they only grow as far as they fit. */}
       <View role="tablist" aria-label="Leaderboard" style={styles.tabs}>
         {BOARDS.map(({ id, label }) => (
           <Pressable key={id} role="tab" aria-selected={id === category} onPress={() => (feel.tick(), setCategory(id))} style={[styles.tab, id === category && styles.tabOn]}>
-            <T tone="label" style={id === category ? styles.tabOnText : { color: color.muted }}>
+            <T tone="label" maxFontSizeMultiplier={1.4} style={id === category ? styles.tabOnText : { color: color.muted }}>
               {label}
             </T>
           </Pressable>
@@ -225,7 +226,7 @@ function Growth({ you }: { you: Gamification }) {
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  tabs: { flexDirection: "row", marginHorizontal: -gutter, paddingHorizontal: gutter - 12, borderBottomWidth: 1, borderBottomColor: color.line, marginTop: -12 },
+  tabs: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -gutter, paddingHorizontal: gutter - 12, borderBottomWidth: 1, borderBottomColor: color.line, marginTop: -12 },
   tab: { minHeight: touch, paddingHorizontal: 12, justifyContent: "center", borderBottomWidth: 3, borderBottomColor: "transparent", marginBottom: -1 },
   tabOn: { borderBottomColor: color.cobalt },
   tabOnText: { color: color.ink, fontFamily: font.bold },
@@ -238,12 +239,12 @@ const styles = StyleSheet.create({
   entry: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingHorizontal: gutter },
   divided: { borderTopWidth: 1, borderTopColor: color.line },
   you: { backgroundColor: color.cobaltSoft },
-  rank: { width: 28, textAlign: "right", fontVariant: ["tabular-nums"] },
+  rank: { minWidth: 28, textAlign: "right", fontVariant: ["tabular-nums"] },
   initial: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: color.line },
   zone: { paddingHorizontal: gutter, paddingVertical: 8, backgroundColor: color.paper, borderTopWidth: 1, borderTopColor: color.line },
   growth: { gap: 8 },
   leave: { minHeight: touch, justifyContent: "center", alignItems: "center" },
-  between: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
+  between: { flexDirection: "row", flexWrap: "wrap", columnGap: 12, alignItems: "baseline", justifyContent: "space-between" },
   steps: { flexDirection: "row", gap: 4 },
   step: { flex: 1, height: 8, backgroundColor: color.line },
 });

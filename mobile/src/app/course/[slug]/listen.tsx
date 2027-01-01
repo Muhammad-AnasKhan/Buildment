@@ -1,15 +1,16 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { Fragment } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Cover } from "@/components/cover";
 import { DownloadBox } from "@/components/download-box";
 import { ListGhost } from "@/components/ghosts";
 import { Icon } from "@/components/icon";
 import { Screen } from "@/components/screen";
-import { color, font, gutter, touch } from "@/components/theme";
-import { Button, Empty, Notice, Rows, T } from "@/components/ui";
+import { color, font, gutter, pageWidth, touch } from "@/components/theme";
+import { Button, Empty, headingSize, Notice, Rows, T } from "@/components/ui";
 import { splitTitle } from "@/lib/courses";
+import { widestWord } from "@/lib/large-text";
 import { clock, listenLength, readListenState, resumeAt, resumeTarget } from "@/lib/listening";
 import { listenKey } from "@/lib/player-store";
 import { bookFor, courseFor } from "@/state/books";
@@ -20,6 +21,7 @@ import { useLoad } from "@/state/use-load";
 
 export default function ListenToCourseScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
+  const { width, fontScale } = useWindowDimensions();
   const now = useSession();
   const userId = now.status === "signed-in" ? now.user.id : "";
   const active = usePlayer((now) => (now.book?.course === slug ? (now.book.tracks[now.index]?.chapter ?? null) : null));
@@ -47,16 +49,19 @@ export default function ListenToCourseScreen() {
     void player.open(userId, book, chapter);
   };
   const total = book.tracks.reduce((sum, track) => sum + track.minutes, 0);
+  const { name } = splitTitle(book.title);
+  // A long word, or large letters: the title goes under the picture instead of beside it.
+  const under = widestWord(name) * headingSize * fontScale > Math.min(width - 2 * gutter, pageWidth) - COVER - GAP;
   const target = resumeTarget(book.tracks, saved);
 
   return (
     <Screen foot={active ? undefined : <Button lines={1} icon="play" label={saved ? `Resume: ${book.tracks[target.index]!.title}` : "Start listening"} onPress={() => play()} />}>
       <Stack.Screen options={{ title: "" }} />
-      <View style={styles.head}>
+      <View style={[styles.head, under && styles.under]}>
         <Cover url={overview.course.coverUrl} slug={slug} ratio={1} style={styles.cover} />
-        <View style={styles.words}>
-          <T tone="heading" beside={112 + 16}>
-            {splitTitle(book.title).name}
+        <View style={[styles.words, !under && styles.grow]}>
+          <T tone="heading" beside={under ? 0 : COVER + GAP}>
+            {name}
           </T>
           <T tone="small">
             {book.tracks.length} chapters, {listenLength(total)}
@@ -98,10 +103,14 @@ export default function ListenToCourseScreen() {
   );
 }
 
+const COVER = 112;
+const GAP = 16;
+
 const styles = StyleSheet.create({
-  head: { flexDirection: "row", alignItems: "center", gap: 16 },
-  cover: { width: 112 },
-  words: { flex: 1, gap: 6 },
+  head: { flexDirection: "row", alignItems: "center", gap: GAP },
+  under: { flexDirection: "column", alignItems: "flex-start" },
+  cover: { width: COVER },
+  words: { gap: 6 },
   grow: { flex: 1 },
   track: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: touch + 12, paddingHorizontal: gutter, paddingVertical: 10 },
   module: { paddingHorizontal: gutter, paddingTop: 18, paddingBottom: 10, fontFamily: font.bold, backgroundColor: color.paper },

@@ -2,13 +2,14 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { Pressable, StyleSheet, Switch, useWindowDimensions, View } from "react-native";
 import { LiveDot } from "@/components/dot";
 import { Icon } from "@/components/icon";
 import { Screen } from "@/components/screen";
 import { color, font, gutter, radius, touch } from "@/components/theme";
 import { Notice, Row, Rows, Section, T } from "@/components/ui";
 import { VERSION, WEB_URL } from "@/lib/config";
+import { LARGE } from "@/lib/large-text";
 import { hourLabel, readReminder, REMINDER_HOURS, REMINDER_OFF, type Reminder } from "@/lib/reminder";
 import { useDownloads } from "@/state/downloads";
 import { feel } from "@/state/feel";
@@ -23,6 +24,7 @@ export default function ProfileScreen() {
   const now = useSession();
   const [leaving, setLeaving] = useState(false);
   const [asking, setAsking] = useState(false);
+  const { fontScale } = useWindowDimensions();
   const kept = Object.keys(useDownloads().courses).length;
   const { data, reload } = useLoad(api.dashboard, "you");
   if (now.status !== "signed-in") return null;
@@ -40,7 +42,7 @@ export default function ProfileScreen() {
       </View>
 
       {data ? (
-        <View style={styles.numbers}>
+        <View style={[styles.numbers, fontScale >= LARGE && styles.under]}>
           <Stat value={data.habit.streakCount} words={data.habit.streakCount === 1 ? "day in a row" : "days in a row"} />
           <Stat value={data.overview.chaptersCompleted} words={data.overview.chaptersCompleted === 1 ? "chapter done" : "chapters done"} />
           {!data.gamification.hidden && data.gamification.level ? <Stat value={data.gamification.level.level} words="level" /> : null}
@@ -80,9 +82,11 @@ export default function ProfileScreen() {
   );
 }
 
+/** A number with its words under it, or next to it when the letters are large. */
 function Stat({ value, words }: { value: number; words: string }) {
+  const { fontScale } = useWindowDimensions();
   return (
-    <View style={styles.grow}>
+    <View style={fontScale >= LARGE ? styles.line : styles.grow}>
       <T style={styles.number}>{value}</T>
       <T tone="small">{words}</T>
     </View>
@@ -147,11 +151,13 @@ function DailyReminder() {
 const styles = StyleSheet.create({
   who: { flexDirection: "row", alignItems: "center", gap: 16 },
   numbers: { flexDirection: "row", gap: 12, marginHorizontal: -gutter, paddingHorizontal: gutter, paddingVertical: 18, backgroundColor: color.cobaltSoft },
+  under: { flexDirection: "column", gap: 2 },
+  line: { flexDirection: "row", alignItems: "baseline", gap: 10 },
   number: { fontFamily: font.heading, fontSize: 28, lineHeight: 36 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   grow: { flex: 1 },
   hours: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  hour: { minHeight: touch, minWidth: 68, alignItems: "center", justifyContent: "center", borderRadius: radius, borderWidth: 1, borderColor: color.line },
+  hour: { minHeight: touch, minWidth: 68, paddingHorizontal: 10, alignItems: "center", justifyContent: "center", borderRadius: radius, borderWidth: 1, borderColor: color.line },
   hourOn: { backgroundColor: color.cobalt, borderColor: color.cobalt },
   version: { textAlign: "center" },
 });
