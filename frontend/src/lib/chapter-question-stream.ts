@@ -1,6 +1,6 @@
 import { apiHeaders, fetchApiResponse, parseApiResponse } from "@/lib/api-client";
 import { STREAM_ERROR_MARK, splitStreamed, type QaTurn } from "@/lib/chapter-question";
-import type { ChapterAskDepth, ChapterAskStyle } from "@/shared/api/chapters";
+import type { ChapterAskDepth, ChapterAskScope, ChapterAskStyle } from "@/shared/api/chapters";
 
 export type StreamResult = {
   remaining: number;
@@ -24,6 +24,7 @@ function headerNumber(response: Response, name: string, fallback: number): numbe
 export async function streamChapterAnswer(input: {
   chapterId: string;
   question: string;
+  scope?: ChapterAskScope;
   style?: ChapterAskStyle;
   depth?: ChapterAskDepth;
   previous?: QaTurn;
@@ -39,6 +40,7 @@ export async function streamChapterAnswer(input: {
     headers: { ...apiHeaders({ json: true }), Accept: "text/plain, application/json" },
     body: JSON.stringify({
       question: input.question,
+      ...(input.scope ? { scope: input.scope } : {}),
       stream: true,
       ...(input.style ? { style: input.style } : {}),
       ...(input.depth ? { depth: input.depth } : {}),
