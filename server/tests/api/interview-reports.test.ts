@@ -100,6 +100,18 @@ it("keeps cancelled attempts in the owner’s history only", async () => {
   expect((await api.get(url).auth(other, { type: "bearer" }).expect(200)).body.data.items).toEqual([]);
 });
 
+it("limits track comparisons to the signed-in learner’s ready reports", async () => {
+  const session = await prisma.aiInterviewSession.findUniqueOrThrow({ where: { id } });
+  const url = "/api/v1/interviews/tracks/" + session.trackId + "/progress";
+  await post("submit").expect(200);
+  expect((await auth(api.get(url))).body.data.progress).toBeNull();
+  await processNextReport();
+  const result = (await auth(api.get(url)).expect(200)).body.data.progress;
+  expect(result).toMatchObject({ comparison: "first", recent: [{ id, score: 76 }] });
+  const other = (await createSession(fx.mentor.id)).sessionToken;
+  expect((await api.get(url).auth(other, { type: "bearer" }).expect(200)).body.data.progress).toBeNull();
+});
+
 it("excludes active and abandoned attempts with saved answers", async () => {
   await get().expect(404);
   await post("report").expect(404);

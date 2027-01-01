@@ -30,6 +30,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
           <p>{item.status}{item.reason && " · " + item.reason}</p>
         </div>
         <div className="flex flex-wrap items-center gap-4">
+          <Link className="underline" href={"/interviews/history/" + encodeURIComponent(item.trackId)}>Track progress</Link>
           {item.score !== null && <strong>{item.score}/100</strong>}
           {item.report && <Link className="text-primary underline" href={"/interviews/" + encodeURIComponent(item.id) + "/report"}>
             {labels[item.report]}
