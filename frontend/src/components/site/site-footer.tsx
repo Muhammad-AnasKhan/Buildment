@@ -46,9 +46,12 @@ export function SiteFooter() {
   return (
     <footer className={s.footer}>
       <div className={s.wrap}>
-        <Link href="/" aria-label="Edorax home" className={s.logo}>
-          <Wordmark tone="dark" height={26} />
-        </Link>
+        <div className={s.brand}>
+          <Link href="/" aria-label="Edorax home" className={s.logo}>
+            <Wordmark tone="dark" height={26} />
+          </Link>
+          <p className={s.year}>© {new Date().getFullYear()} Edorax</p>
+        </div>
         <nav aria-label="Footer" className={s.groups}>
           {groups.map((group) => (
             <div key={group.title}>

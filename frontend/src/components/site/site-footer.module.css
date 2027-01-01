@@ -19,8 +19,16 @@
   padding: 48px 24px;
 }
 
-.logo {
+.brand {
   align-self: flex-start;
+}
+
+.logo {
+  display: inline-block;
+}
+
+.year {
+  margin: 12px 0 0;
 }
 
 .groups {
