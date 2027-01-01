@@ -32,7 +32,9 @@ export default function ProfileScreen() {
       <View style={styles.who}>
         <LiveDot size={76} mood="wave" />
         <View style={styles.grow}>
-          <T tone="heading">{now.user.name || "You"}</T>
+          <T tone="heading" beside={76 + 16}>
+            {now.user.name || "You"}
+          </T>
           <T tone="small">{now.user.email}</T>
         </View>
       </View>
