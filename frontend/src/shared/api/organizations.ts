@@ -13,6 +13,8 @@ export type OrganizationPolicySettings = {
   fullSeatBehavior: "REJECT" | "UNPAID_JOIN";
   reportsEnabled: boolean;
   csvExportsEnabled: boolean;
+  /** Certificates for the organisation's own courses, issued in its name. */
+  certificatesEnabled: boolean;
 };
 
 export type OrganizationPolicyView = {

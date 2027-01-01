@@ -1256,6 +1256,8 @@ model OrganizationPolicy {
   fullSeatBehavior         OrganizationFullSeatBehavior @default(UNPAID_JOIN)
   reportsEnabled           Boolean                      @default(true)
   csvExportsEnabled        Boolean                      @default(true)
+  /// The organisation issues certificates for its own courses, in its own name. Off until an admin turns it on.
+  certificatesEnabled      Boolean                      @default(false)
   platformOverrides        Json?
   version                  Int                          @default(1)
   updatedAt                DateTime                     @updatedAt
@@ -2609,6 +2611,13 @@ model Certificate {
   template      String     @default("edorax")
   issuerName    String
   issuerTitle   String?
+  /// The issuing organisation's name when it was issued (an academy issuing its own certificates). Null on
+  /// older certificates, which show the platform's name. A later rename does not change an issued certificate.
+  organization  String?
+  /// The issuing organisation's id when an academy issued the certificate. Null on platform and older
+  /// certificates. Stored as a plain snapshot (no FK) so detaching or deleting the org later does not
+  /// change how the certificate identifies its issuer (including on LinkedIn).
+  organizationId String?
   skills        String[]   @default([])
   /// [{ chapterTitle, repoUrl, liveUrl, commitSha, percent }] for the confirmed capstones.
   evidence      Json?

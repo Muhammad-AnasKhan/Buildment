@@ -54,7 +54,7 @@ export function CertificateAction({ courseSlug }: { courseSlug: string }) {
       </Link>
     );
   }
-  return certificateChecked ? null : <Button type="button" disabled className="min-h-11">Preparing your certificate...</Button>;
+  return certificateChecked ? null : <Button type="button" disabled className="min-h-11">Checking for your certificate...</Button>;
 }
 
 export function ChapterCompleteCelebrationModal({
