@@ -28,6 +28,7 @@ import { buildLearnerModuleCompletionResolver } from "../learner/org-training.js
 import { reserveClassMemberSeats } from "../organizations/seats.js";
 import { getOrganizationPolicy } from "../organizations/policies.js";
 import { hasOrganizationRemoval, lockOrganizationMemberships } from "../organizations/membership-state.js";
+import { logger } from "../../utils/logger.js";
 
 // A class is a teacher's named group of learners. Learners join with a code, which
 // gives the teacher sight of their progress in the class's courses and nothing else.
@@ -300,7 +301,7 @@ const toCandidate = (row: LearnerRow, showEmail: boolean): ClassLearnerCandidate
 /** The organisation's learners who are not in the class yet. Only LEARNER members are offered. */
 export async function listClassLearnerCandidates(user: SessionUser, classId: string, q?: string): Promise<ClassLearnerCandidatesView> {
   const found = await requireOwnClass(user, classId);
-  if (!found.organizationId) return { candidates: [] };
+  if (!found.organizationId) return { candidates: [], canAddByEmail: false };
   const policy = await getOrganizationPolicy(found.organizationId);
   const showEmail = await emailsVisible(user, found.organizationId, policy.effective.reportsEnabled);
   const needle = q?.trim();
@@ -319,7 +320,7 @@ export async function listClassLearnerCandidates(user: SessionUser, classId: str
     take: CANDIDATE_LIMIT,
     select: { userId: true, user: { select: { name: true, email: true, image: true } } },
   });
-  return { candidates: rows.map((row) => toCandidate(row, showEmail)) };
+  return { candidates: rows.map((row) => toCandidate(row, showEmail)), canAddByEmail: showEmail };
 }
 
 /**
@@ -340,6 +341,9 @@ export async function addClassLearners(
 
   const userIds = [...new Set(input.userIds)];
   const emails = [...new Set(input.emails.map((value) => value.trim().toLowerCase()))];
+  if (!showEmail && emails.length > 0) {
+    throw new ForbiddenError("Adding learners by email is disabled while learner emails are hidden from mentors.");
+  }
   const learners = await prisma.organizationMember.findMany({
     where: {
       organizationId,
@@ -373,8 +377,14 @@ export async function addClassLearners(
       });
       (outcome === "already" ? result.alreadyInClass : result.added).push(toCandidate(learner, showEmail));
     } catch (error) {
-      if (!(error instanceof NoSeatLeft)) throw error;
-      result.noSeat.push(toCandidate(learner, showEmail));
+      if (error instanceof NoSeatLeft) {
+        result.noSeat.push(toCandidate(learner, showEmail));
+      } else if ((error as { code?: string })?.code === "P2002") {
+        // Another request (or the learner joining with the link) added them concurrently.
+        result.alreadyInClass.push(toCandidate(learner, showEmail));
+      } else {
+        throw error;
+      }
     }
   }
 
@@ -389,7 +399,13 @@ export async function addClassLearners(
           await selfEnroll(learner.userId, courseId);
         } catch (error) {
           // Already in the course (or part-way through a checkout): the class simply picks that up.
-          if (!(error instanceof ConflictError)) throw error;
+          // Isolate unexpected per-learner failures so remaining added learners still get enrolled.
+          if (!(error instanceof ConflictError)) {
+            logger.warn(
+              { err: error, classId, userId: learner.userId, courseId },
+              "failed to enrol added class learner in free course",
+            );
+          }
         }
       }
     }

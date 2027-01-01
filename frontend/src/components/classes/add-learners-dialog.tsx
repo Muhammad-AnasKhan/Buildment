@@ -71,6 +71,7 @@ export function AddLearnersDialog({
   const pasteId = useId();
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<ClassLearnerCandidate[]>([]);
+  const [canAddByEmail, setCanAddByEmail] = useState(true);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<Map<string, ClassLearnerCandidate>>(new Map());
   const [pasted, setPasted] = useState("");
@@ -98,7 +99,10 @@ export function AddLearnersDialog({
         const view = await apiFetch<ClassLearnerCandidatesView>(
           `/api/v1/teach/classes/${encodeURIComponent(classId)}/learner-candidates${q ? `?q=${encodeURIComponent(q)}` : ""}`,
         );
-        if (!cancelled) setCandidates(view.candidates);
+        if (!cancelled) {
+          setCandidates(view.candidates);
+          setCanAddByEmail(view.canAddByEmail);
+        }
       } catch (err) {
         if (!cancelled) setError(errorText(err));
       } finally {
@@ -131,12 +135,13 @@ export function AddLearnersDialog({
     });
 
   const emails = emailsIn(pasted);
-  const total = selected.size + emails.length;
+  const effectiveEmails = canAddByEmail ? emails : [];
+  const total = selected.size + effectiveEmails.length;
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!total) {
-      setError("Pick at least one learner or paste an email.");
+      setError(canAddByEmail ? "Pick at least one learner or paste an email." : "Pick at least one learner.");
       return;
     }
     setBusy(true);
@@ -144,7 +149,7 @@ export function AddLearnersDialog({
     try {
       const added = await apiFetch<AddClassLearnersResult>(`/api/v1/teach/classes/${encodeURIComponent(classId)}/members`, {
         method: "POST",
-        json: { userIds: [...selected.keys()], emails },
+        json: { userIds: [...selected.keys()], emails: effectiveEmails },
       });
       setResult(describeAddResult(added));
       setSelected(new Map());
@@ -201,7 +206,7 @@ export function AddLearnersDialog({
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search by name or email"
+                placeholder={canAddByEmail ? "Search by name or email" : "Search by name"}
                 className="h-9 w-full rounded-md border border-input bg-background pr-3 pl-8 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
               />
             </div>
@@ -233,21 +238,23 @@ export function AddLearnersDialog({
             </fieldset>
           </div>
 
-          <div className="space-y-2">
-            <label htmlFor={pasteId} className="text-sm font-medium">Or paste emails</label>
-            <textarea
-              id={pasteId}
-              value={pasted}
-              onChange={(event) => setPasted(event.target.value)}
-              rows={3}
-              placeholder="ada@school.edu, ben@school.edu"
-              aria-describedby={`${pasteId}-hint`}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-            />
-            <p id={`${pasteId}-hint`} className="text-xs text-muted-foreground">
-              {emails.length ? `${emails.length} ${emails.length === 1 ? "email" : "emails"} found. ` : ""}Only the organisation&apos;s learners are added.
-            </p>
-          </div>
+          {canAddByEmail ? (
+            <div className="space-y-2">
+              <label htmlFor={pasteId} className="text-sm font-medium">Or paste emails</label>
+              <textarea
+                id={pasteId}
+                value={pasted}
+                onChange={(event) => setPasted(event.target.value)}
+                rows={3}
+                placeholder="ada@school.edu, ben@school.edu"
+                aria-describedby={`${pasteId}-hint`}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              />
+              <p id={`${pasteId}-hint`} className="text-xs text-muted-foreground">
+                {emails.length ? `${emails.length} ${emails.length === 1 ? "email" : "emails"} found. ` : ""}Only the organisation&apos;s learners are added.
+              </p>
+            </div>
+          ) : null}
 
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         </div>

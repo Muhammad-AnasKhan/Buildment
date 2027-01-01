@@ -139,4 +139,73 @@ describe("adding learners to a class", () => {
   it("needs at least one learner", async () => {
     expect((await add("teacher", classId, {})).status).toBe(400);
   });
+
+  it("rolls back the rejected learner when fullSeatBehavior is REJECT and no seat remains", async () => {
+    const paidCourse = await prisma.course.create({
+      data: { slug: `add-learners-paid-${tag}`, title: "Paid Course", status: "PUBLISHED", pricingType: "PAID", priceCents: 1000, currency: "USD", mentorId: users.teacher.id, organizationId: orgId, publishedAt: new Date() },
+    });
+    const seatClass = await prisma.teachingClass.create({
+      data: { name: "Seated Cohort", joinCode: `SC${tag}`.toUpperCase(), teacherId: users.teacher.id, organizationId: orgId, courses: { create: { courseId: paidCourse.id, order: 0 } } },
+    });
+    await prisma.organizationSeatPool.create({ data: { organizationId: orgId, courseId: paidCourse.id, seats: 1 } });
+    await prisma.organizationSeatAssignment.create({ data: { organizationId: orgId, courseId: paidCourse.id, classId: seatClass.id, assignedById: users.admin.id } });
+    await prisma.organizationPolicy.upsert({
+      where: { organizationId: orgId },
+      create: { organizationId: orgId, fullSeatBehavior: "REJECT" },
+      update: { fullSeatBehavior: "REJECT" },
+    });
+    try {
+      const res = await add("teacher", seatClass.id, { userIds: [users.ada.id, users.ben.id] });
+      expect(res.status).toBe(200);
+      const result = res.body.data as AddClassLearnersResult;
+      expect(result.added).toHaveLength(1);
+      expect(result.noSeat).toHaveLength(1);
+      expect(await prisma.teachingClassMember.count({ where: { classId: seatClass.id } })).toBe(1);
+    } finally {
+      await prisma.organizationPolicy.update({ where: { organizationId: orgId }, data: { fullSeatBehavior: "UNPAID_JOIN" } });
+      await prisma.organizationSeatAssignment.deleteMany({ where: { organizationId: orgId, courseId: paidCourse.id } });
+      await prisma.organizationSeatPool.deleteMany({ where: { organizationId: orgId, courseId: paidCourse.id } });
+      await prisma.teachingClass.deleteMany({ where: { id: seatClass.id } });
+      await prisma.course.deleteMany({ where: { id: paidCourse.id } });
+    }
+  });
+
+  it("hides emails and rejects email paste for mentors when reportsEnabled is false", async () => {
+    const emailClass = await prisma.teachingClass.create({
+      data: { name: "Privacy Cohort", joinCode: `PR${tag}`.toUpperCase(), teacherId: users.teacher.id, organizationId: orgId },
+    });
+    await prisma.organizationPolicy.upsert({
+      where: { organizationId: orgId },
+      create: { organizationId: orgId, reportsEnabled: false },
+      update: { reportsEnabled: false },
+    });
+    try {
+      const mentorViewRes = await request(app).get(`/api/v1/teach/classes/${emailClass.id}/learner-candidates`).set(as("teacher"));
+      expect(mentorViewRes.status).toBe(200);
+      const mentorView = mentorViewRes.body.data as ClassLearnerCandidatesView;
+      expect(mentorView.canAddByEmail).toBe(false);
+      expect(mentorView.candidates.length).toBeGreaterThan(0);
+      expect(mentorView.candidates.every((row) => row.email === null)).toBe(true);
+
+      const searchByEmail = await request(app)
+        .get(`/api/v1/teach/classes/${emailClass.id}/learner-candidates?q=${encodeURIComponent(users.ada.email)}`)
+        .set(as("teacher"));
+      expect((searchByEmail.body.data as ClassLearnerCandidatesView).candidates).toEqual([]);
+
+      const mentorPaste = await add("teacher", emailClass.id, { emails: [users.ada.email] });
+      expect(mentorPaste.status).toBe(403);
+
+      const mentorById = await add("teacher", emailClass.id, { userIds: [users.ada.id] });
+      expect(mentorById.status).toBe(200);
+      expect((mentorById.body.data as AddClassLearnersResult).added[0]?.email).toBeNull();
+
+      const adminViewRes = await request(app).get(`/api/v1/teach/classes/${emailClass.id}/learner-candidates`).set(as("admin"));
+      const adminView = adminViewRes.body.data as ClassLearnerCandidatesView;
+      expect(adminView.canAddByEmail).toBe(true);
+      expect(adminView.candidates.find((row) => row.userId === users.ben.id)?.email).toBe(users.ben.email);
+    } finally {
+      await prisma.organizationPolicy.update({ where: { organizationId: orgId }, data: { reportsEnabled: true } });
+      await prisma.teachingClass.deleteMany({ where: { id: emailClass.id } });
+    }
+  });
 });

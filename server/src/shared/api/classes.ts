@@ -68,7 +68,11 @@ export type TeachClassDetail = Omit<ClassSummary, "courses"> & {
 export type ClassLearnerCandidate = { userId: string; name: string; email: string | null; image?: string | null };
 
 /** The organisation's learners who are not in the class yet, best matches first (at most 20). */
-export type ClassLearnerCandidatesView = { candidates: ClassLearnerCandidate[] };
+export type ClassLearnerCandidatesView = {
+  candidates: ClassLearnerCandidate[];
+  /** False when the organisation hides learner emails from mentors (so pasting emails is disabled too). */
+  canAddByEmail: boolean;
+};
 
 export type AddClassLearnersResult = {
   added: ClassLearnerCandidate[];
