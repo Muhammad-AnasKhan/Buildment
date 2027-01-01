@@ -73,6 +73,45 @@ it("queues once, claims once and reopens the same owner-only report", async () =
   expect(provider).toHaveBeenCalledOnce();
 });
 
+it("uses the owner’s report and removes courses that leave the catalog", async () => {
+  await prisma.course.update({ where: { id: fx.course.id }, data: { title: "000 " + fx.tag, tags: ["SQL"], visibility: "PUBLIC" } });
+  provider.mockResolvedValueOnce(Response.json({ choices: [{ message: { content: JSON.stringify({
+    ...review, answers: [{ ...review.answers[0], accuracy: 5, reasoning: 5, application: 5 }],
+  }) } }] }));
+  await post("submit").expect(200);
+  await processNextReport();
+  const url = path + "/practice";
+  const other = (await createSession(fx.mentor.id)).sessionToken;
+  await api.get(url).auth(other, { type: "bearer" }).expect(404);
+  const read = async () => (await auth(api.get(url)).expect(200)).body.data[0].courses;
+  const match = expect.objectContaining({ slug: fx.course.slug, match: "sql" });
+  expect(await read()).toContainEqual(match);
+  await prisma.course.update({ where: { id: fx.course.id }, data: { status: "DRAFT" } });
+  expect(await read()).not.toContainEqual(match);
+});
+
+it("keeps cancelled attempts in the owner’s history only", async () => {
+  await post("cancel").expect(200);
+  const url = "/api/v1/interviews/history";
+  await auth(api.get(url + "?page=-1")).expect(400);
+  const result = (await auth(api.get(url)).expect(200)).body.data;
+  expect(result.items).toMatchObject([{ id, status: "Cancelled", score: null, report: null }]);
+  const other = (await createSession(fx.mentor.id)).sessionToken;
+  expect((await api.get(url).auth(other, { type: "bearer" }).expect(200)).body.data.items).toEqual([]);
+});
+
+it("limits track comparisons to the signed-in learner’s ready reports", async () => {
+  const session = await prisma.aiInterviewSession.findUniqueOrThrow({ where: { id } });
+  const url = "/api/v1/interviews/tracks/" + session.trackId + "/progress";
+  await post("submit").expect(200);
+  expect((await auth(api.get(url))).body.data.progress).toBeNull();
+  await processNextReport();
+  const result = (await auth(api.get(url)).expect(200)).body.data.progress;
+  expect(result).toMatchObject({ comparison: "first", recent: [{ id, score: 76 }] });
+  const other = (await createSession(fx.mentor.id)).sessionToken;
+  expect((await api.get(url).auth(other, { type: "bearer" }).expect(200)).body.data.progress).toBeNull();
+});
+
 it("excludes active and abandoned attempts with saved answers", async () => {
   await get().expect(404);
   await post("report").expect(404);

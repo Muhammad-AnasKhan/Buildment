@@ -9,6 +9,8 @@ export const color = {
   marker: "#FFC933",
   muted: "#46507A",
   line: "#DCE0F2",
+  /** The edge of a box to type in. Darker than a line, so the box is easy to find. */
+  field: "#7C86B2",
   /** The part of a cable that is not live yet. */
   wire: "#C3CAEA",
   /** The empty part of a bar on ink. */

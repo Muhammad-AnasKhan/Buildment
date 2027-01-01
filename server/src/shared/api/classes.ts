@@ -63,6 +63,33 @@ export type TeachClassDetail = Omit<ClassSummary, "courses"> & {
   members: ClassMemberRow[];
 };
 
+// ─── Adding learners ─────────────────────────────────────────────────────────
+
+/** One of the organisation's learners. `email` is null when the organisation hides emails from mentors. */
+export type ClassLearnerCandidate = { userId: string; name: string; email: string | null; image?: string | null };
+
+/** The organisation's learners who are not in the class yet, best matches first (paginated). */
+export type ClassLearnerCandidatesView = {
+  candidates: ClassLearnerCandidate[];
+  /** False when the organisation hides learner emails from mentors (so pasting emails is disabled too). */
+  canAddByEmail: boolean;
+  /** True when more matching learners remain past this page. */
+  hasMore: boolean;
+  /** Offset to request for the next page, or null when no more rows remain. */
+  nextOffset: number | null;
+};
+
+export type AddClassLearnersResult = {
+  added: ClassLearnerCandidate[];
+  alreadyInClass: ClassLearnerCandidate[];
+  /** Not added: the class's courses need an organisation-funded seat and none is left. */
+  noSeat: ClassLearnerCandidate[];
+  /** Emails that are not one of the organisation's learners (whether or not they have an account). */
+  notFound: string[];
+  /** Ids that are not one of the organisation's learners. */
+  skippedIds: string[];
+};
+
 // ─── Gradebook ───────────────────────────────────────────────────────────────
 
 export type GradebookColumnKind = "module" | "project" | "course";
@@ -152,4 +179,5 @@ export const CLASS_ERROR_CODES = {
   OWN_CLASS: "OWN_CLASS",
   COURSE_NOT_AVAILABLE: "COURSE_NOT_AVAILABLE",
   MODULE_NOT_IN_CLASS: "MODULE_NOT_IN_CLASS",
+  CLASS_NOT_IN_ORGANIZATION: "CLASS_NOT_IN_ORGANIZATION",
 } as const;

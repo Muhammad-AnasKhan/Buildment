@@ -85,7 +85,9 @@ files, with `-f steps=scroll`. The emulator has no graphics chip, so compare its
   need the internet, and anything that could hold an answer is cut out before the file is written.
 - **Reading or listening offline does not mark a lesson as done.** The app says so. Finishing a lesson still needs the
   website's reader.
-- **Downloads belong to one learner.** Signing out deletes them, and so does losing access to the course.
+- **Downloads belong to one learner.** Signing out deletes them, and so does losing access to the course. A session
+  that ends by itself, after 30 days or from another device, leaves them: they are back after signing in again, and go
+  when someone else signs in.
 - **Every screen opens on what it showed last time.** `src/state/use-load.ts` keeps each screen's last answer on the
   phone, per learner, shows it at once and then asks the server. When that fails the old answer stays, with a line that says so.
   Times and streaks from an earlier day are left out until the server answers. Signing out deletes all of it.

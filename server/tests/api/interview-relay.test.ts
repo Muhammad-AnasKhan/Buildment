@@ -57,6 +57,10 @@ it("uses only the owner key, saves provider turns, resumes one socket and closes
     await packet(id, connection).expect(200);
     expect(FakeSocket.instances).toHaveLength(1);
     expect(socket.send.mock.calls.at(-1)?.[0]).toContain("audio/pcm");
+    const count = socket.send.mock.calls.length;
+    await packet(id, connection).expect(200);
+    expect(socket.send).toHaveBeenCalledTimes(count);
+    expect(opened.headers["cache-control"]).toContain("no-store");
     socket.emit({ serverContent: { inputTranscription: { text: "[noise]" } } });
     socket.emit({ serverContent: { inputTranscription: { text: "They speed up lookups." } } });
     await flushVoice(fx.learner.id, id);

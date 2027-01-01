@@ -185,10 +185,8 @@ class Relay {
     }
     if (packet.sequence === this.sequence && this.response) return this.response;
     if (packet.sequence <= this.sequence) throw new ConflictError("Duplicate audio packet.");
-    this.sequence = packet.sequence;
     this.clock.heartbeat(now);
     if (now - this.lastRenewal > 4000) {
-      this.lastRenewal = now;
       const renewed = await prisma.aiInterviewSession.updateMany({
         where: { id: row.id, status: "ACTIVE", voiceLease: this.lease },
         data: { voiceUntil: new Date(now + leaseMs) },
@@ -197,7 +195,12 @@ class Relay {
         this.stop();
         throw new ConflictError("Interview ended.");
       }
+      this.lastRenewal = now;
     }
+    // A concurrent retry can finish while this request awaits the lease write.
+    if (this.closed || this.connection !== packet.connection) throw new ConflictError("Reconnect from the interview page.");
+    if (packet.sequence === this.sequence && this.response) return this.response;
+    if (packet.sequence <= this.sequence) throw new ConflictError("Duplicate audio packet.");
     // Gemini may generate faster than real time. Account for audio still queued for the browser.
     if (this.queuedBytes) {
       this.playbackUntil = Math.max(now, this.playbackUntil) + this.queuedBytes / 48;
@@ -210,6 +213,7 @@ class Relay {
     if (listening && packet.pcm && this.socket.readyState === 1) {
       this.socket.send(JSON.stringify({ realtimeInput: { audio: { data: packet.pcm, mimeType: "audio/pcm;rate=16000" } } }));
     }
+    this.sequence = packet.sequence;
     this.response = { audio: this.audio.splice(0), listening, attempt: attemptView(row) };
     return this.response;
   }

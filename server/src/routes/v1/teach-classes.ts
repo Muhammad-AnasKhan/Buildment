@@ -4,7 +4,7 @@ import { authenticate } from "../../middlewares/authenticate.js";
 import { requireClassTeacher } from "../../middlewares/require-class-teacher.js";
 import { requireVerified } from "../../middlewares/require-verified.js";
 import { validate, validateBody, validateParams } from "../../middlewares/validate.js";
-import { classDueDatesBody, classIdParams, classMemberParams, createClassBody, updateClassBody } from "../../validations/classes.js";
+import { addClassLearnersBody, classDueDatesBody, classIdParams, classLearnerCandidatesQuery, classMemberParams, createClassBody, updateClassBody } from "../../validations/classes.js";
 
 // Teacher side of classes, mounted at /teach/classes. Open to platform instructors and to
 // organisation teachers and admins; each call then checks that this person runs this class.
@@ -18,6 +18,8 @@ router.get("/:classId", validateParams(classIdParams), classes.getTeacherClass);
 router.patch("/:classId", validate({ params: classIdParams, body: updateClassBody }), classes.updateClass);
 router.post("/:classId/rotate-code", validateParams(classIdParams), classes.rotateCode);
 router.put("/:classId/due-dates", validate({ params: classIdParams, body: classDueDatesBody }), classes.setDueDates);
+router.get("/:classId/learner-candidates", validate({ params: classIdParams, query: classLearnerCandidatesQuery }), classes.listLearnerCandidates);
+router.post("/:classId/members", validate({ params: classIdParams, body: addClassLearnersBody }), classes.addLearners);
 router.delete("/:classId/members/:userId", validateParams(classMemberParams), classes.removeMember);
 router.get("/:classId/gradebook", validateParams(classIdParams), classes.getGradebook);
 router.get("/:classId/gradebook/export", validateParams(classIdParams), classes.exportGradebook);

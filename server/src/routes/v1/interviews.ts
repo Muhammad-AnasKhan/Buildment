@@ -1,3 +1,9 @@
+import { readInterviewSettings, updateInterviewTiming } from "../../services/ai/interview/timing.js";
+import { z } from "zod";
+import { trackProgress } from "../../services/ai/interview/progress.js";
+import { historyPage } from "../../services/ai/interview/history.js";
+import { practiceAreas } from "../../services/ai/interview/practice.js";
+import { listCatalog } from "../../services/catalog/catalog.js";
 import { getReport, latestReportAttemptId, requestReport } from "../../services/ai/interview/reports.js";
 import { Router } from "express";
 import { authenticate } from "../../middlewares/authenticate.js";
@@ -5,7 +11,7 @@ import { requireVerified } from "../../middlewares/require-verified.js";
 import { listInterviewTracks } from "../../services/ai/interview/catalog.js";
 import { ok } from "../../utils/responses.js";
 
-import { validateBody, validateParams } from "../../middlewares/validate.js";
+import { validateBody, validateParams, validateQuery } from "../../middlewares/validate.js";
 import { userRateLimit } from "../../middlewares/rate-limit.js";
 import { attemptParams, audioPacket, startAttemptBody } from "../../shared/api/interviews.js";
 import { activeAttempt, attemptView, endAttempt, ownedAttempt, startAttempt } from "../../services/ai/interview/attempts.js";
@@ -80,5 +86,31 @@ router.post("/attempts/:id/report", validateParams(attemptParams),
     const view = await requestReport(req.user!.id, String(req.params.id));
     ok(res, view, { status: view.status === "READY" ? 200 : 202 });
   });
+
+router.get("/attempts/:id/practice", validateParams(attemptParams), async (req, res) => {
+  const view = await getReport(req.user!.id, String(req.params.id));
+  if (view.status !== "READY" || !view.report.topics.some(t => t.weak && t.score !== null)) {
+    ok(res, []);
+    return;
+  }
+  ok(res, practiceAreas(view.report, await listCatalog(req.user!.id)));
+});
+
+const historyQuery = z.strictObject({ page: z.coerce.number().int().min(1).max(1000000).default(1) });
+router.get("/history", validateQuery(historyQuery), async (req, res) => {
+  ok(res, await historyPage(req.user!.id, Number(req.query.page)));
+});
+
+router.get("/tracks/:id/progress", validateParams(attemptParams), async (req, res) => {
+  ok(res, { progress: await trackProgress(req.user!.id, String(req.params.id)) });
+});
+
+router.get("/settings", async (req, res) => {
+  ok(res, await readInterviewSettings(req.user));
+});
+router.patch("/settings", async (req, res) => {
+  await updateInterviewTiming(req.user, req.body);
+  ok(res, await readInterviewSettings(req.user));
+});
 
 export default router;

@@ -1,7 +1,7 @@
-import { router } from "expo-router";
+import { router, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useReducer, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Cover } from "@/components/cover";
 import { Icon, type IconName } from "@/components/icon";
@@ -18,6 +18,7 @@ export default function PlayerScreen() {
   const book = usePlayer((now) => now.book);
   const index = usePlayer((now) => now.index);
   const error = usePlayer((now) => now.error);
+  const { width, height } = useWindowDimensions();
   const track = book?.tracks[index];
   if (!book || !track) {
     return (
@@ -29,9 +30,11 @@ export default function PlayerScreen() {
   return (
     <SafeAreaView style={styles.page} edges={["left", "right", "bottom"]}>
       <StatusBar style="light" />
+      {/* An iPhone has no back button, and a sheet only closes by pulling it down. */}
+      {Platform.OS === "ios" ? <Stack.Screen options={{ headerLeft: () => <IconButton icon="close" label="Close the player" onPress={() => router.back()} /> }} /> : null}
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.column}>
-          <Cover url={book.coverUrl ?? null} slug={book.course} ratio={4 / 3} wide style={styles.art} />
+          <Cover url={book.coverUrl ?? null} slug={book.course} ratio={Math.max(4 / 3, Math.min(width, pageWidth) / (height * ART))} wide style={styles.art} />
           <View style={styles.words}>
             <T tone="heading" style={styles.white}>
               {track.title}
@@ -40,16 +43,6 @@ export default function PlayerScreen() {
               {splitTitle(book.title).name}, {index + 1} of {book.tracks.length}
             </T>
           </View>
-          {error ? <Notice tone="error">This chapter could not be played. Check your connection, then press play.</Notice> : null}
-          <Scrubber />
-          <View style={styles.controls}>
-            <IconButton icon="play-skip-back" label="Previous chapter" onPress={() => player.previous()} />
-            <SkipButton seconds={SKIP_BACK} back onPress={player.back} />
-            <PlayButton />
-            <SkipButton seconds={SKIP_FORWARD} onPress={player.forward} />
-            <IconButton icon="play-skip-forward" label="Next chapter" disabled={index === book.tracks.length - 1} onPress={() => player.jump(index + 1)} />
-          </View>
-          <Settings onRead={() => router.dismissTo(hrefFor({ kind: "lesson", course: book.course, chapter: track.chapter }))} />
           {index + 1 < book.tracks.length ? (
             <View>
               <View style={styles.nextHead}>
@@ -76,10 +69,27 @@ export default function PlayerScreen() {
           ) : null}
         </View>
       </ScrollView>
+      {/* Stays in reach on a small phone and with large text, while the rest scrolls. */}
+      <View style={styles.foot}>
+        <View style={[styles.column, styles.reach]}>
+          {error ? <Notice tone="error">This chapter could not be played. Check your connection, then press play.</Notice> : null}
+          <Scrubber />
+          <View style={styles.controls}>
+            <IconButton icon="play-skip-back" label="Previous chapter" onPress={() => player.previous()} />
+            <SkipButton seconds={SKIP_BACK} back onPress={player.back} />
+            <PlayButton />
+            <SkipButton seconds={SKIP_FORWARD} onPress={player.forward} />
+            <IconButton icon="play-skip-forward" label="Next chapter" disabled={index === book.tracks.length - 1} onPress={() => player.jump(index + 1)} />
+          </View>
+          <Settings onRead={() => router.dismissTo(hrefFor({ kind: "lesson", course: book.course, chapter: track.chapter }))} />
+        </View>
+      </View>
     </SafeAreaView>
   );
 }
 
+/** The most of the screen's height the picture takes, so the title under it shows too. */
+const ART = 0.3;
 /** How many of the chapters that follow are listed. The rest are one tap away. */
 const NEXT = 4;
 
@@ -183,6 +193,8 @@ function Scrubber() {
   return (
     <View style={styles.scrub}>
       <View
+        // Without this an iPhone's screen reader passes it by.
+        accessible
         role="slider"
         aria-label="Position"
         aria-valuemin={0}
@@ -245,6 +257,8 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.ink },
   content: { flexGrow: 1, alignItems: "center", padding: gutter, paddingTop: 0 },
   column: { width: "100%", maxWidth: pageWidth, gap: 24 },
+  foot: { alignItems: "center", paddingHorizontal: gutter, paddingBottom: 12, borderTopWidth: 1, borderTopColor: color.track },
+  reach: { gap: 12 },
   art: { marginHorizontal: -gutter },
   white: { color: "#FFFFFF" },
   soft: { color: color.onInk },

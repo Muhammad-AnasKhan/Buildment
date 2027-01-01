@@ -58,6 +58,7 @@ export async function saveAiCredential(
   deps: Deps = {}
 ): Promise<AiCredentialStatus> {
   const key = requireServerKey(deps);
+  if (deps.purpose === "INTERVIEW" && input.provider !== "GEMINI") throw new AiError("AI_KEY_INVALID");
   const apiKey = input.apiKey.trim();
   await checkKey(input.provider, apiKey, deps);
   const encrypted = encryptSecret(apiKey, key, deps.purpose === "INTERVIEW" ? "interview:" + userId : userId);
@@ -87,7 +88,7 @@ export async function deleteAiCredential(userId: string, purpose: "GENERAL" | "I
 export async function loadAiKeyForUse(userId: string, deps: Deps = {}): Promise<{ provider: AiProviderName; apiKey: string; model: string }> {
   const key = requireServerKey(deps);
   const row = await prisma.aiCredential.findUnique({ where: { userId_purpose: { userId, purpose: deps.purpose ?? "GENERAL" } } });
-  if (!row) throw new AiError("AI_KEY_REQUIRED");
+  if (!row || (deps.purpose === "INTERVIEW" && row.provider !== "GEMINI")) throw new AiError("AI_KEY_REQUIRED");
   let apiKey: string;
   try {
     apiKey = decryptSecret(row, key, deps.purpose === "INTERVIEW" ? "interview:" + userId : userId);
