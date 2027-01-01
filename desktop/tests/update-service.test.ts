@@ -134,8 +134,8 @@ test('a 426 DESKTOP_UPDATE_REQUIRED from any request forces required at once', a
   assert.equal(service.state().status, 'required', 'at once, before the policy is read again');
   assert.equal(service.state().minimumVersion, '0.5.0');
   assert.equal(changes.at(-1)?.status, 'required');
-  // The forced state survives a restart while offline.
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  // The forced state survives a restart while offline. This joins the check that is running, so the file is written.
+  await service.check();
   assert.equal(make(offline).state().status, 'required');
   fs.rmSync(dir, { recursive: true });
 });
@@ -219,21 +219,22 @@ test('a stored http address cannot be opened either', async () => {
 test('focus checks at most once per 10 minutes', async () => {
   let clock = 1_000_000;
   let calls = 0;
-  const { service, dir } = setup(
+  const { service, dir, changes } = setup(
     async () => {
       calls += 1;
-      return Response.json(policyBody());
+      // Each answer is different, so the service announces every check once it has finished.
+      return Response.json(policyBody({ message: `Answer ${calls}` }));
     },
     { now: () => clock },
   );
-  // Wait for the expected number of calls instead of a fixed delay, so a busy CI runner cannot fail the test.
-  const until = async (expected: number) => {
-    for (let i = 0; i < 100 && calls < expected; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+  // Wait for the check to finish, not only for its request: a check that still saves its file is shared, not repeated.
+  const finished = async (expected: number) => {
+    for (let i = 0; i < 1000 && changes.length < expected; i++) await new Promise((resolve) => setTimeout(resolve, 10));
   };
   // A call that must NOT happen: give it a moment, then check.
   const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
   service.onFocus();
-  await until(1);
+  await finished(1);
   assert.equal(calls, 1);
   clock += FOCUS_CHECK_GAP_MS - 1;
   service.onFocus();
@@ -241,10 +242,8 @@ test('focus checks at most once per 10 minutes', async () => {
   assert.equal(calls, 1, 'too soon');
   clock += 1;
   service.onFocus();
-  await until(2);
+  await finished(2);
   assert.equal(calls, 2);
-  // The focus check must finish first: a check already in flight is shared, not repeated.
-  await settle();
   // "Check again" ignores the gap.
   await service.check();
   assert.equal(calls, 3);
