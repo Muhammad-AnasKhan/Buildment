@@ -25,6 +25,7 @@ overrides:
   "semver@7": ^7.8.6
   serialize-javascript: ^7.1.4
   tar: 8.2.1
+  node-gyp: 13.2.0
   unzipper: 0.12.5
   "uuid@7 || 8": 11.1.1
   ws: 8.23.4

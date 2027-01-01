@@ -57,6 +57,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
+      # Forge launches pnpm through cross-spawn. Prefer the native binary over npm's batch shim.
+      - name: Put native pnpm on PATH
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $pnpmExe = Join-Path (Split-Path -Parent $env:PNPM_HOME) '@pnpm/exe.win32-x64/pnpm.exe'
+          $pnpmBin = Split-Path -Parent (Resolve-Path -LiteralPath $pnpmExe).Path
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $pnpmBin -Encoding utf8
       - uses: actions/setup-node@v4
         with:
           node-version: 22
