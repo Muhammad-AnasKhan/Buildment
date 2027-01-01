@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { CatalogCourseWithFirstChapter as CatalogCourseDetail } from "@/lib/first-chapter";
+import type { CatalogCourseWithPreview as CatalogCourseDetail } from "@/lib/first-chapter";
 import { getSessionUser } from "@/server/auth/guards";
 import { cn } from "@/lib/utils";
 import { SITE_SHARE_IMAGE, SITE_URL } from "@/lib/site";
@@ -107,6 +107,13 @@ export default async function CatalogCoursePage({
   const course = await loadCourse(courseSlug);
   const reviews = await loadReviews(course.slug);
   const hasAccess = course.access === "active";
+  const previewHref = `/catalog/${course.slug}/preview`;
+  const previewLinks = new Map(
+    (hasAccess ? [] : course.previewModule?.chapters ?? []).map((chapter) => [
+      chapter.id,
+      `${previewHref}/${encodeURIComponent(chapter.slug)}`,
+    ]),
+  );
   const needsPayment = course.access === "payment_required";
   // Visitors sign up first and land straight in the course (see app/enroll); learners enroll in one
   // click and open the first lesson.
@@ -118,40 +125,65 @@ export default async function CatalogCoursePage({
   const author = courseAuthor(course);
   const keyNote = aiKeyNote(course.description);
   const legal = publishedLegalPages();
-  const facts = [
+  const canPreview = Boolean(course.previewModule) && !hasAccess && !needsPayment;
+  const quickFacts = [
     { label: "Price", value: free ? "Free" : `${price}, paid once` },
     ...(course.difficulty ? [{ label: "Level", value: course.difficulty }] : []),
     ...(course.estimatedHours ? [{ label: "Length", value: `About ${course.estimatedHours} hours` }] : []),
-    { label: "Included", value: `${course.chapterCount} chapters in ${course.moduleCount} modules, with quizzes and a certificate` },
   ];
+  const includedSummary = `${course.chapterCount} chapters in ${course.moduleCount} modules, with quizzes and a certificate.`;
 
-  const enrollActions = (
-    <>
-      {hasAccess ? (
-        <Link href={`/courses/${course.slug}?start=1`} className={buttonVariants({ size: "lg" })}>
-          Go to course
-        </Link>
-      ) : needsPayment ? (
-        <Link href={`/courses/${course.slug}/checkout`} className={buttonVariants({ size: "lg" })}>Continue enrollment</Link>
-      ) : !free ? !user ? (
-        <Link href={`/signup?redirectTo=${encodeURIComponent(enrollPath)}`} className={buttonVariants({ size: "lg" })}>{enrollLabel}</Link>
-      ) : (
-        <Link href={enrollPath} className={buttonVariants({ size: "lg" })}>{enrollLabel}</Link>
-      ) : !user ? (
-        <Link href={`/signup?redirectTo=${encodeURIComponent(enrollPath)}`} className={buttonVariants({ size: "lg" })}>
-          {enrollLabel}
-        </Link>
-      ) : (
-        <form action={selfEnrollInCourseAction}>
-          <input type="hidden" name="courseId" value={course.id} />
-          <input type="hidden" name="courseSlug" value={course.slug} />
-          <input type="hidden" name="returnTo" value={`/courses/${course.slug}?start=1`} />
-          <PendingSubmitButton size="lg" pendingLabel="Enrolling…" className="h-10 px-4">
-            {enrollLabel}
-          </PendingSubmitButton>
-        </form>
-      )}
-    </>
+  const enrollLinkClass =
+    "font-medium text-foreground underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+
+  const directEnrollLink = !free ? (
+    <Link href={!user ? `/signup?redirectTo=${encodeURIComponent(enrollPath)}` : enrollPath} className={enrollLinkClass}>
+      {enrollLabel}
+    </Link>
+  ) : !user ? (
+    <Link href={`/signup?redirectTo=${encodeURIComponent(enrollPath)}`} className={enrollLinkClass}>
+      Save progress free
+    </Link>
+  ) : (
+    <form action={selfEnrollInCourseAction} className="inline">
+      <input type="hidden" name="courseId" value={course.id} />
+      <input type="hidden" name="courseSlug" value={course.slug} />
+      <input type="hidden" name="returnTo" value={`/courses/${course.slug}?start=1`} />
+      <button type="submit" className={enrollLinkClass}>
+        Enroll free
+      </button>
+    </form>
+  );
+
+  const primaryAction = hasAccess ? (
+    <Link href={`/courses/${course.slug}?start=1`} className={buttonVariants({ size: "lg" })}>
+      Go to course
+    </Link>
+  ) : needsPayment ? (
+    <Link href={`/courses/${course.slug}/checkout`} className={buttonVariants({ size: "lg" })}>
+      Continue enrollment
+    </Link>
+  ) : canPreview ? (
+    <Link href={previewHref} className={buttonVariants({ size: "lg" })}>
+      Start learning
+    </Link>
+  ) : !free ? (
+    <Link href={!user ? `/signup?redirectTo=${encodeURIComponent(enrollPath)}` : enrollPath} className={buttonVariants({ size: "lg" })}>
+      {enrollLabel}
+    </Link>
+  ) : !user ? (
+    <Link href={`/signup?redirectTo=${encodeURIComponent(enrollPath)}`} className={buttonVariants({ size: "lg" })}>
+      {enrollLabel}
+    </Link>
+  ) : (
+    <form action={selfEnrollInCourseAction}>
+      <input type="hidden" name="courseId" value={course.id} />
+      <input type="hidden" name="courseSlug" value={course.slug} />
+      <input type="hidden" name="returnTo" value={`/courses/${course.slug}?start=1`} />
+      <PendingSubmitButton size="lg" pendingLabel="Enrolling…" className="h-14 px-7">
+        {enrollLabel}
+      </PendingSubmitButton>
+    </form>
   );
 
   return (
@@ -176,52 +208,55 @@ export default async function CatalogCoursePage({
             </div>
           ) : null}
 
-          <dl className="mt-5 grid gap-x-6 gap-y-3 text-base sm:grid-cols-2">
-            {facts.map((fact) => (
-              <div key={fact.label} className={fact.label === "Included" ? "sm:col-span-2" : undefined}>
-                <dt className="text-sm font-bold text-muted-foreground">{fact.label}</dt>
-                <dd className={fact.label === "Price" ? "text-2xl font-bold" : undefined}>{fact.value}</dd>
+          <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3 border-y border-border py-4">
+            {quickFacts.map((fact) => (
+              <div key={fact.label}>
+                <dt className="text-xs font-medium text-muted-foreground">{fact.label}</dt>
+                <dd className={fact.label === "Price" ? "mt-0.5 text-xl font-bold tracking-tight" : "mt-0.5 text-base font-medium"}>
+                  {fact.value}
+                </dd>
               </div>
             ))}
-            {knowFirst ? (
-              <div className="sm:col-span-2">
-                <dt className="text-sm font-bold text-muted-foreground">Before you start</dt>
-                <dd>{knowFirst}</dd>
-              </div>
-            ) : null}
-            {keyNote ? (
-              <div className="border-l-4 border-brand-yellow bg-muted/50 px-4 py-3 sm:col-span-2" data-testid="course-ai-key">
-                <dt className="text-sm font-bold">You need for one part</dt>
-                <dd>{keyNote}</dd>
-              </div>
-            ) : null}
           </dl>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <div className="hidden sm:block">{enrollActions}</div>
-            {course.firstChapter && !hasAccess ? (
-              <Link href={`/catalog/${course.slug}/first-chapter`} className={cn(buttonVariants({ size: "lg", variant: "outline" }))}>
-                Read chapter 1 free
-              </Link>
+          <p className="mt-4 text-sm text-muted-foreground">{includedSummary}</p>
+          {knowFirst ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              <span className="font-semibold text-foreground">Before you start:</span> {knowFirst}
+            </p>
+          ) : null}
+          {keyNote ? (
+            <div className="mt-4 border-l-4 border-brand-yellow bg-muted/50 px-4 py-3 text-sm" data-testid="course-ai-key">
+              <p className="font-bold text-foreground">You need for one part</p>
+              <p className="mt-0.5 text-muted-foreground">{keyNote}</p>
+            </div>
+          ) : null}
+
+          <div className="mt-6 hidden flex-wrap items-center gap-x-5 gap-y-2 sm:flex">
+            {primaryAction}
+            {canPreview ? (
+              <p className="text-sm text-muted-foreground">Module 1 is free, no account needed.</p>
             ) : null}
           </div>
-          {!user ? (
-            <p className="mt-4 text-sm text-muted-foreground">
-              Have an account?{" "}
-              <Link href={`/login?redirectTo=${encodeURIComponent(enrollPath)}`} className="font-bold text-primary underline underline-offset-4">
-                {free ? "Sign in to start" : "Sign in to enroll"}
-              </Link>
-            </p>
-          ) : null}
-          {legal.length > 0 && !free ? (
-            <p className="mt-2 flex flex-wrap gap-x-4 text-sm text-muted-foreground">
-              {legal.map((page) => (
-                <Link key={page.slug} href={legalPath(page.slug)} className="underline underline-offset-4">
-                  {page.name}
+
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
+            {canPreview ? directEnrollLink : null}
+            {!user ? (
+              <span>
+                Have an account?{" "}
+                <Link href={`/login?redirectTo=${encodeURIComponent(enrollPath)}`} className="font-semibold text-primary underline underline-offset-4">
+                  Sign in
                 </Link>
-              ))}
-            </p>
-          ) : null}
+              </span>
+            ) : null}
+            {legal.length > 0 && !free
+              ? legal.map((page) => (
+                  <Link key={page.slug} href={legalPath(page.slug)} className="underline decoration-border underline-offset-4 hover:text-foreground">
+                    {page.name}
+                  </Link>
+                ))
+              : null}
+          </div>
         </div>
         <CourseCover coverUrl={course.coverUrl} title={course.title} aspect="video" className="order-first self-start rounded-lg max-md:hidden md:order-none" />
       </header>
@@ -239,7 +274,7 @@ export default async function CatalogCoursePage({
         <CourseProjectShowcase courseSlug={course.slug} />
       </div>
 
-      {course.slug === "multi-vendor-marketplace" ? <div className="mt-6"><CourseRoadmap modules={course.modules} /></div> : null}
+      {course.slug === "multi-vendor-marketplace" ? <div className="mt-6"><CourseRoadmap modules={course.modules} previewLinks={previewLinks} /></div> : null}
 
       {course.slug !== "multi-vendor-marketplace" && course.modules.some((module) => module.chapters.length > 0) ? (
         <section className="mt-6 overflow-hidden rounded-2xl border bg-card">
@@ -256,7 +291,7 @@ export default async function CatalogCoursePage({
                   <span className="text-xs text-muted-foreground group-open:hidden">View lessons</span><span className="hidden text-xs text-muted-foreground group-open:inline">Hide lessons</span>
                 </summary>
                 <ol className="divide-y border-t bg-muted/10 px-5 sm:px-7">
-                  {module.chapters.map((chapter) => <li key={chapter.id} className="flex items-center justify-between gap-3 py-3 text-sm"><span className="min-w-0"><span className="mr-2 font-mono text-xs text-muted-foreground">{String(module.order).padStart(2, "0")}.{String(chapter.order).padStart(2, "0")}</span>{!hasAccess && chapter.id === course.firstChapter?.id ? <Link href={`/catalog/${course.slug}/first-chapter`} className="font-bold text-primary underline underline-offset-4">{chapter.title} (free to read)</Link> : chapter.title}</span>{chapter.estimatedMinutes ? <span className="shrink-0 text-xs text-muted-foreground">{chapter.estimatedMinutes} min</span> : null}</li>)}
+                  {module.chapters.map((chapter) => <li key={chapter.id} className="flex items-center justify-between gap-3 py-3 text-sm"><span className="min-w-0"><span className="mr-2 font-mono text-xs text-muted-foreground">{String(module.order).padStart(2, "0")}.{String(chapter.order).padStart(2, "0")}</span>{previewLinks.has(chapter.id) ? <Link href={previewLinks.get(chapter.id)!} className="font-bold text-primary underline underline-offset-4">{chapter.title} (preview)</Link> : chapter.title}</span>{chapter.estimatedMinutes ? <span className="shrink-0 text-xs text-muted-foreground">{chapter.estimatedMinutes} min</span> : null}</li>)}
                 </ol>
               </details>
             ))}
@@ -281,8 +316,10 @@ export default async function CatalogCoursePage({
           user ? "bottom-[calc(4rem+env(safe-area-inset-bottom))]" : "bottom-0 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
         )}
       >
-        <p className="min-w-0 text-lg font-bold">{hasAccess ? "You are enrolled" : price}</p>
-        <div className="shrink-0">{enrollActions}</div>
+        <p className="min-w-0 text-base font-bold">
+          {hasAccess ? "You are enrolled" : canPreview ? (free ? "Free" : `Module 1 free · ${price}`) : price}
+        </p>
+        <div className="shrink-0">{primaryAction}</div>
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { MARKETPLACE_WEEKS } from "@/lib/marketplace-weeks";
 import type { CatalogCourseDetail } from "@/shared/api/catalog";
@@ -28,7 +29,7 @@ function modulesInRange(modules: CourseModule[], from: number, to: number) {
   return modules.filter((module) => module.order >= from && module.order <= to && module.chapters.length > 0);
 }
 
-function ModuleDisclosure({ module }: { module: CourseModule }) {
+function ModuleDisclosure({ module, previewLinks }: { module: CourseModule; previewLinks: ReadonlyMap<string, string> }) {
   return (
     <details className="group/module rounded-lg border bg-background">
       <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-3 hover:bg-muted/30 [&::-webkit-details-marker]:hidden">
@@ -39,7 +40,7 @@ function ModuleDisclosure({ module }: { module: CourseModule }) {
       <ol className="divide-y border-t px-3 pl-14">
         {module.chapters.map((chapter) => (
           <li key={chapter.id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
-            <span className="min-w-0 leading-5"><span className="mr-2 font-mono text-xs tabular-nums text-muted-foreground">{module.order}.{String(chapter.order).padStart(2, "0")}</span>{chapter.title}</span>
+            <span className="min-w-0 leading-5"><span className="mr-2 font-mono text-xs tabular-nums text-muted-foreground">{module.order}.{String(chapter.order).padStart(2, "0")}</span>{previewLinks.has(chapter.id) ? <Link href={previewLinks.get(chapter.id)!} className="font-bold text-primary underline underline-offset-4">{chapter.title} (preview)</Link> : chapter.title}</span>
             {chapter.estimatedMinutes ? <span className="shrink-0 pt-0.5 text-xs text-muted-foreground">{chapter.estimatedMinutes} min</span> : null}
           </li>
         ))}
@@ -48,7 +49,7 @@ function ModuleDisclosure({ module }: { module: CourseModule }) {
   );
 }
 
-export function CourseRoadmap({ modules }: { modules: CourseModule[] }) {
+export function CourseRoadmap({ modules, previewLinks }: { modules: CourseModule[]; previewLinks: ReadonlyMap<string, string> }) {
   const closing = modules.find((module) => module.order === 99 && module.chapters.length > 0);
   const additional = modules.filter((module) => module.order !== 99 && !MARKETPLACE_WEEKS.some((week) => module.order >= week.from && module.order <= week.to) && module.chapters.length > 0);
 
@@ -82,7 +83,7 @@ export function CourseRoadmap({ modules }: { modules: CourseModule[] }) {
                 <p className="mb-4 max-w-3xl text-sm leading-6 text-muted-foreground">{focus}</p>
                 <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,0.8fr)]">
                   <div className="space-y-2">
-                    {included.length ? included.map((module) => <ModuleDisclosure key={module.id} module={module} />) : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Modules for this week are coming soon.</p>}
+                    {included.length ? included.map((module) => <ModuleDisclosure key={module.id} module={module} previewLinks={previewLinks} />) : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Modules for this week are coming soon.</p>}
                   </div>
                   <aside className="h-fit rounded-xl border bg-card p-4 sm:p-5">
                     <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">End-of-week demo</p>
@@ -102,7 +103,7 @@ export function CourseRoadmap({ modules }: { modules: CourseModule[] }) {
             <span className="shrink-0 text-xs text-muted-foreground group-open/closing:hidden">View project</span>
             <span className="hidden shrink-0 text-xs text-muted-foreground group-open/closing:inline">Hide project</span>
           </summary>
-          <div className="border-t bg-muted/10 p-4 sm:px-8 sm:py-5"><ModuleDisclosure module={closing} /></div>
+          <div className="border-t bg-muted/10 p-4 sm:px-8 sm:py-5"><ModuleDisclosure module={closing} previewLinks={previewLinks} /></div>
         </details>
       ) : null}
       {additional.length > 0 ? (
@@ -111,7 +112,7 @@ export function CourseRoadmap({ modules }: { modules: CourseModule[] }) {
             <span className="text-base font-semibold">Additional modules</span>
             <span className="text-xs text-muted-foreground">{additional.length} modules</span>
           </summary>
-          <div className="space-y-2 border-t bg-muted/10 p-4 sm:px-8 sm:py-5">{additional.map((module) => <ModuleDisclosure key={module.id} module={module} />)}</div>
+          <div className="space-y-2 border-t bg-muted/10 p-4 sm:px-8 sm:py-5">{additional.map((module) => <ModuleDisclosure key={module.id} module={module} previewLinks={previewLinks} />)}</div>
         </details>
       ) : null}
     </section>

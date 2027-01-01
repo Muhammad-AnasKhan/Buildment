@@ -103,7 +103,7 @@ describe("quiz chapter state", () => {
 describe("paid course access", () => {
   it("protects block state and offline downloads until enrollment is active", async () => {
     await prisma.course.update({ where: { id: fx.course.id }, data: { pricingType: "PAID", priceCents: 1000 } });
-    // The first chapter is open to everyone (see first-chapter.test.ts), so this looks at the next one.
+    // A graded assessment still requires enrollment inside the preview module.
     const closed = `/api/v1/blocks/${fx.quizChapterBlocks[0]!.id}/state`;
     try {
       expect((await request(app).get(closed)).status).toBe(401);

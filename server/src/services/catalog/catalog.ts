@@ -1,12 +1,12 @@
 import type { CatalogCourseSummary } from "../../shared/api/catalog.js";
-import type { CatalogCourseWithFirstChapter } from "../../types/first-chapter.js";
+import type { CatalogCourseWithPreview } from "../../types/first-chapter.js";
 import { prisma } from "../../db/prisma.js";
 import { NotFoundError } from "../../utils/errors.js";
 import { resolveCourseFamily } from "../../shared/lib/course-tracks.js";
 import { enrollmentGrantsContentAccess } from "../enrollment/lifecycle.js";
 import { isCourseInstructor } from "../enrollment/own-course.js";
-import { firstChapterOf } from "./first-chapter.js";
-import { readReleaseContent, variantForRelease, type ReleaseModule } from "../courses/releases.js";
+import { firstModulePreview } from "./first-chapter.js";
+import { modulesForEnrollment, readReleaseContent, type ReleaseModule } from "../courses/releases.js";
 
 const summarySelect = {
   id: true,
@@ -52,10 +52,10 @@ async function activeReleaseModules(courses: ReleaseSource[]) {
     const release = course.activeReleaseId ? contentById.get(course.activeReleaseId) : undefined;
     if (!release) continue;
     const content = readReleaseContent(release.content);
-    if (!content) continue;
-    const variant = variantForRelease(resolveCourseFamily(course.familySlug, course.variantFamily), null);
-    const modules = content.variants[variant] ?? content.variants.default;
-    if (modules) result.set(course.id, { modules, releasedAt: release.createdAt.toISOString() });
+    if (!content || !Object.keys(content.variants).length) continue;
+    const family = resolveCourseFamily(course.familySlug, course.variantFamily);
+    const { modules } = modulesForEnrollment(content, family, { variantSlug: null, moduleVersions: {} });
+    result.set(course.id, { modules, releasedAt: release.createdAt.toISOString() });
   }
   return result;
 }
@@ -91,7 +91,7 @@ export async function listCatalog(userId: string | undefined): Promise<CatalogCo
   });
 }
 
-export async function getCatalogCourse(courseSlug: string, userId: string | undefined): Promise<CatalogCourseWithFirstChapter> {
+export async function getCatalogCourse(courseSlug: string, userId: string | undefined): Promise<CatalogCourseWithPreview> {
   const course = await prisma.course.findUnique({
     where: { slug: courseSlug },
     select: {
@@ -142,13 +142,14 @@ export async function getCatalogCourse(courseSlug: string, userId: string | unde
     : rest.modules;
 
   // Open to everyone on a public course; a course of one organization stays inside it.
-  const first = course.visibility === "PUBLIC" ? await firstChapterOf(course) : null;
+  const previewModule = course.visibility === "PUBLIC" ? await firstModulePreview(course) : null;
 
   return {
     ...rest,
     releasedAt: release?.releasedAt ?? null,
     modules,
-    firstChapter: first ? { id: first.id, slug: first.slug, title: first.title, estimatedMinutes: first.estimatedMinutes } : null,
+    firstChapter: previewModule?.chapters[0] ?? null,
+    previewModule,
     instructorName: mentor.name,
     moduleCount: modules.length,
     chapterCount: modules.reduce((sum, module) => sum + module.chapters.length, 0),

@@ -27,7 +27,7 @@ import { personalizePrompt } from "../ai/personalized-prompt/service.js";
 import { ForbiddenError, NotFoundError } from "../../utils/errors.js";
 import { sanitizeBlockConfig } from "../../utils/sanitize-block-config.js";
 import type { SessionUser } from "../../types/auth.js";
-import { isOpenFirstChapter } from "../catalog/first-chapter.js";
+import { isPreviewPracticeChapter } from "../catalog/first-chapter.js";
 import { releaseContainsChapter } from "../courses/releases.js";
 import { requireCourseById } from "../teach/access.js";
 import { resolveCourseFamily } from "../../shared/lib/course-tracks.js";
@@ -88,9 +88,9 @@ export async function loadBlockState(
             where: { courseId_userId: { courseId: course.id, userId: user.id } }, select: { id: true },
           }))))
     );
-    // The first chapter is open to everyone, so its blocks are too. This comes before the access
+    // Preview lessons include inline practice. This comes before the access
     // check, because that check enrolls a person who holds a grant, and reading must not enroll anyone.
-    const openToVisitor = !enrollment && !isCourseInstructor && (await isOpenFirstChapter(course.id, block.chapter.id));
+    const openToVisitor = !enrollment && !isCourseInstructor && (await isPreviewPracticeChapter(course.id, block.chapter.id));
     if (!isCourseInstructor && !openToVisitor) {
       enrollment = await requireBlockSubmissionAccess(course.id, user);
     }

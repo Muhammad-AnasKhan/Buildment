@@ -4,7 +4,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-// The open first chapter, read without an enrollment. The chapter's blocks ask this context who is
+// A preview lesson, read without an enrollment. The chapter's blocks ask this context who is
 // reading: a visitor's quiz is checked but not saved, and what needs a learner says how to join.
 
 type Visitor = { enrollHref: string; enrollLabel: string };
