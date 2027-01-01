@@ -110,7 +110,9 @@ export function ClassOnlyStudents({ detail, rows }: { detail: OrganizationDetail
       <ul className="divide-y divide-border/70">
         {rows.map((row) => {
           const link = openInviteFor(row.email);
-          const classes = row.classIds.map((id) => classNames.get(id)).filter((name): name is string => Boolean(name));
+          const classes = row.classIds
+            .map((id) => ({ id, name: classNames.get(id) }))
+            .filter((entry): entry is { id: string; name: string } => Boolean(entry.name));
           return (
             <li key={row.userId} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -127,8 +129,8 @@ export function ClassOnlyStudents({ detail, rows }: { detail: OrganizationDetail
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {classes.map((name) => (
-                  <span key={name} className="inline-flex max-w-44 truncate rounded-md border border-border bg-muted/40 px-2 py-0.5 text-xs text-foreground">{name}</span>
+                {classes.map(({ id, name }) => (
+                  <span key={id} className="inline-flex max-w-44 truncate rounded-md border border-border bg-muted/40 px-2 py-0.5 text-xs text-foreground">{name}</span>
                 ))}
               </div>
               <p className="w-28 text-xs text-muted-foreground">
