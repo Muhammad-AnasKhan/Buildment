@@ -25,7 +25,7 @@ export function Practice({ id }: { id: string }) {
       <p>{area.suggestion}</p>
       {area.courses.length === 0 && <p>No matching course is currently available for this topic.</p>}
       {area.courses.map(course => <p key={course.slug}>
-        <Link className="inline-block py-1 font-medium text-primary underline" href={"/courses/" + encodeURIComponent(course.slug)}>{course.title}</Link>
+        <Link className="inline-block py-1 font-medium text-primary underline" href={"/catalog/" + encodeURIComponent(course.slug)}>{course.title}</Link>
         {" "}covers {course.match}, which can help with {area.topic}.
       </p>)}
     </article>)}

@@ -47,19 +47,26 @@ export class InterviewAudio {
     const signal = this.controller.signal;
     let sequence = 0;
     let offlineSince = 0;
+    let packet: { connection: string; sequence: number; pcm?: string } | undefined;
     while (!signal.aborted) {
       const start = Date.now();
-      const pcm = this.chunks.splice(0).map((chunk) => String.fromCharCode(...chunk)).join("");
+      // Reuse the original bytes until the relay acknowledges this sequence.
+      if (!packet) {
+        const pcm = this.chunks.splice(0).map((chunk) => String.fromCharCode(...chunk)).join("");
+        packet = { connection, sequence, pcm: pcm ? btoa(pcm) : undefined };
+      }
       try {
         const frame = await apiFetch<VoiceFrame>("/api/v1/interviews/attempts/" + id + "/audio", {
-          method: "POST", json: { connection, sequence, pcm: pcm ? btoa(pcm) : undefined },
+          method: "POST", json: packet,
           signal: AbortSignal.any([signal, AbortSignal.timeout(sequence ? 5000 : 14000)]),
         });
         if (signal.aborted) return;
         sequence++;
+        packet = undefined;
         offlineSince = 0;
         for (const audio of frame.audio) this.play(audio);
         this.listening = frame.listening;
+        if (!frame.listening || frame.audio.length) this.chunks.length = 0;
         const ready = this.listening && this.context.currentTime >= this.playbackEnd;
         update(frame.attempt, ready ? "Listening to your answer" : "Interviewer speaking or preparing a question");
         if (frame.attempt.status !== "ACTIVE") return;
@@ -75,6 +82,8 @@ export class InterviewAudio {
   }
 
   stop() {
+    this.listening = false;
+    this.chunks.length = 0;
     this.controller.abort();
     this.stream?.getTracks().forEach((track) => track.stop());
     if (this.context.state !== "closed") void this.context.close();
