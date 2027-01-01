@@ -10,7 +10,7 @@ import type {
 import { prisma } from "../../db/prisma.js";
 import type { SessionUser } from "../../types/auth.js";
 import { ForbiddenError, NotFoundError } from "../../utils/errors.js";
-import { CONFIRMED_ENROLLMENT_WHERE } from "../enrollment/lifecycle.js";
+import { CONFIRMED_ENROLLMENT_WHERE, isEnrollmentCompleted } from "../enrollment/lifecycle.js";
 import { WAITING_ON_MENTOR_SELECT, isWaitingOnMentor } from "../teach/help-waiting.js";
 import { requireOrganizationAdmin } from "./members.js";
 
@@ -131,6 +131,7 @@ export async function loadEducatorOrgDashboard(
           orderBy: { order: "asc" },
           select: {
             courseId: true,
+            dueAt: true,
             course: { select: { id: true, slug: true, title: true, coverUrl: true, mentorId: true } },
           },
         },
@@ -424,7 +425,18 @@ export async function loadEducatorOrgDashboard(
       }
     }
 
-    const upcoming = cls.dueDates.find((due) => due.dueAt >= now);
+    for (const entry of cls.courses) {
+      if (!entry.dueAt || entry.dueAt >= now) continue;
+      for (const member of cls.members) {
+        if (isEnrollmentCompleted(enrollmentByUserCourse.get(`${member.userId}:${entry.courseId}`))) continue;
+        overdueLearners.add(member.userId);
+        allOverdueClassLearners.add(member.userId);
+      }
+    }
+
+    const nextDueAt = [...cls.dueDates, ...cls.courses]
+      .flatMap(({ dueAt }) => (dueAt && dueAt >= now ? [dueAt] : []))
+      .sort((a, b) => a.getTime() - b.getTime())[0];
     const coverUrl = cls.courses.find((entry) => Boolean(entry.course.coverUrl))?.course.coverUrl ?? null;
     const avgProgressPercent = roundAverage(classEnrollments.map((item) => item.percentComplete));
 
@@ -449,7 +461,7 @@ export async function loadEducatorOrgDashboard(
       studyHours30d: Math.round((cohortSeconds30d / 3600) * 10) / 10,
       activeLearners7d: cohortActiveLearners.size,
       overdueCount: overdueLearners.size,
-      nextDueAt: upcoming ? upcoming.dueAt.toISOString() : null,
+      nextDueAt: nextDueAt?.toISOString() ?? null,
       dailyActivity30d: buildDailySeries(now, SERIES_DAYS, dailyActivityRows, enrollmentUserMap, cohortEnrollmentIds),
     };
   });

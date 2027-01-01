@@ -4,7 +4,7 @@ import { resolveCourseFamily } from "../../shared/lib/course-tracks.js";
 import type { SessionUser } from "../../types/auth.js";
 import { toCsv, type CsvValue } from "../../utils/csv.js";
 import { readReleaseContent, variantForRelease, type ReleaseContent } from "../courses/releases.js";
-import { CONFIRMED_ENROLLMENT_WHERE } from "../enrollment/lifecycle.js";
+import { CONFIRMED_ENROLLMENT_WHERE, isEnrollmentCompleted } from "../enrollment/lifecycle.js";
 import { requireOwnClass } from "./classes.js";
 
 // The gradebook for one class: a row per learner, and for each course a column per
@@ -25,6 +25,7 @@ export async function loadClassGradebook(user: SessionUser, classId: string, now
       where: { classId },
       orderBy: { order: "asc" },
       select: {
+        dueAt: true,
         course: {
           select: {
             id: true, title: true, familySlug: true, variantFamily: true, activeReleaseId: true,
@@ -48,6 +49,7 @@ export async function loadClassGradebook(user: SessionUser, classId: string, now
   const courses = classCourses.map((item) => item.course);
   const courseIds = courses.map((course) => course.id);
   const memberIds = members.map((member) => member.userId);
+  const dueByCourse = new Map(classCourses.map((item) => [item.course.id, item.dueAt]));
   const dueByModule = new Map(dueDates.map((item) => [item.moduleId, item.dueAt]));
 
   const [enrollments, projectBlocks] = await Promise.all([
@@ -55,7 +57,7 @@ export async function loadClassGradebook(user: SessionUser, classId: string, now
       ? prisma.enrollment.findMany({
           where: { courseId: { in: courseIds }, userId: { in: memberIds }, ...CONFIRMED_ENROLLMENT_WHERE },
           select: {
-            id: true, userId: true, courseId: true, status: true, percentComplete: true, totalScore: true, maxScore: true,
+            id: true, userId: true, courseId: true, lifecycle: true, status: true, completedAt: true, percentComplete: true, totalScore: true, maxScore: true,
             releaseId: true, variantSlug: true,
             chapterProgress: { select: { chapterId: true, status: true, score: true, maxScore: true, completedAt: true } },
           },
@@ -102,7 +104,7 @@ export async function loadClassGradebook(user: SessionUser, classId: string, now
     for (const block of projects) {
       columns.push({ key: `p:${block.id}`, kind: "project", courseId: course.id, courseTitle: course.title, label: projects.length > 1 ? `Project: ${block.chapter.title}` : "Project", dueAt: null });
     }
-    columns.push({ key: `c:${course.id}`, kind: "course", courseId: course.id, courseTitle: course.title, label: "Course total", dueAt: null });
+    columns.push({ key: `c:${course.id}`, kind: "course", courseId: course.id, courseTitle: course.title, label: "Course total", dueAt: dueByCourse.get(course.id)?.toISOString() ?? null });
   }
 
   const enrollmentFor = new Map(enrollments.map((item) => [`${item.userId}:${item.courseId}`, item]));
@@ -155,13 +157,15 @@ export async function loadClassGradebook(user: SessionUser, classId: string, now
         };
       }
 
+      const courseDueAt = dueByCourse.get(course.id) ?? null;
+      const courseDone = isEnrollmentCompleted(enrollment);
       cells[`c:${course.id}`] = {
         mark: percent(enrollment.totalScore, enrollment.maxScore),
         progress: enrollment.percentComplete,
         score: enrollment.totalScore,
         maxScore: enrollment.maxScore,
         status: enrollment.status === "COMPLETED" ? "done" : enrollment.chapterProgress.some((item) => item.status !== "NOT_STARTED") ? "in-progress" : "none",
-        late: false,
+        late: courseDueAt !== null && (courseDone ? enrollment.completedAt !== null && enrollment.completedAt > courseDueAt : now > courseDueAt),
       };
     }
 

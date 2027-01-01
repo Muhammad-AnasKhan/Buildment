@@ -1,7 +1,8 @@
 import type { OrganizationRole, OrganizationType } from "./organizations.js";
 
 export type OrgTrainingDueDate = {
-  moduleId: string;
+  /** Null for the whole course's deadline. */
+  moduleId: string | null;
   title: string;
   dueAt: string;
   done: boolean;

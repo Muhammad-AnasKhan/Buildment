@@ -58,6 +58,7 @@ const CATEGORY_ICON: Record<NotificationCategory, LucideIcon> = {
 /** A few types get their own icon instead of their category's. */
 const TYPE_ICON: Partial<Record<NotificationType, LucideIcon>> = {
   "course.announcement": Megaphone,
+  "course.deadline": CalendarClock,
   "league.promoted": Trophy,
   "league.protected": ShieldCheck,
 };
@@ -77,6 +78,7 @@ const ACTION_LABEL: Partial<Record<NotificationType, string>> = {
   "study.reminder": "Continue learning",
   "course.suggestion": "View course",
   "course.announcement": "Open",
+  "course.deadline": "Open course",
   "league.promoted": "View league",
   "league.protected": "View league",
   "instructor.request": "Review request",

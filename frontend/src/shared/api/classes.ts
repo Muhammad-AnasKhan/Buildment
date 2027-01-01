@@ -59,7 +59,8 @@ export type ClassMemberRow = {
 };
 
 export type TeachClassDetail = Omit<ClassSummary, "courses"> & {
-  courses: Array<ClassCourseRef & { modules: ClassModuleRef[] }>;
+  /** `dueAt` is the deadline for the whole course; each module can have its own as well. */
+  courses: Array<ClassCourseRef & { dueAt: string | null; modules: ClassModuleRef[] }>;
   members: ClassMemberRow[];
 };
 
@@ -155,8 +156,8 @@ export type MyClassCourse = ClassCourseRef & {
   coverUrl?: string | null;
   state: ClassEnrollmentState;
   percentComplete: number;
-  /** Modules that have a due date, soonest first. */
-  dueDates: Array<{ moduleId: string; title: string; dueAt: string; done: boolean }>;
+  /** What has a due date, soonest first. `moduleId` is null for the whole course. */
+  dueDates: Array<{ moduleId: string | null; title: string; dueAt: string; done: boolean }>;
 };
 
 export type MyClass = {

@@ -3,6 +3,7 @@ import request from "supertest";
 import { createApp } from "../../src/app.js";
 import { prisma } from "../../src/db/prisma.js";
 import { createSession } from "../../src/services/auth/session.js";
+import { runDeadlineReminders } from "../../src/services/notifications/deadline-reminders.js";
 import { createCourseFixture } from "../helpers/fixtures.js";
 
 // A company running its own training: invites, handing over a team, seats, reports and the personal side.
@@ -16,7 +17,7 @@ let external: Awaited<ReturnType<typeof createCourseFixture>>;
 let orgId = "";
 let team = { id: "", joinCode: "" };
 
-const api = (who: Name, method: "get" | "post" | "patch" | "delete", path: string, body?: object) => {
+const api = (who: Name, method: "get" | "post" | "put" | "patch" | "delete", path: string, body?: object) => {
   const call = request(app)[method](`/api/v1${path}`).set({ Authorization: `Bearer ${people[who].token}` });
   return body ? call.send(body) : call;
 };
@@ -163,6 +164,91 @@ describe("reports", () => {
     expect(await rows(byCourse)).toEqual(expect.arrayContaining([expect.objectContaining({ memberId: people.omar.id, team: "" })]));
     expect(await ids(byCourse, "lead")).toEqual([]);
     expect(await ids(`${byCourse}&teamId=${team.id}`)).toEqual([]);
+  });
+});
+
+describe("deadlines", () => {
+  const HOUR = 3_600_000;
+  const now = new Date();
+  const hoursFromNow = (hours: number) => new Date(now.getTime() + hours * HOUR);
+  const setDue = (body: object) => api("second", "put", `/teach/classes/${team.id}/due-dates`, body);
+  const setCourseDue = (dueAt: Date | null, courseId = training.course.id) => setDue({ courses: [{ courseId, dueAt: dueAt?.toISOString() ?? null }] });
+  const remind = (hours = 0) => runDeadlineReminders({ now: hoursFromNow(hours), organizationIds: [orgId] });
+  const sentTo = async (who: Name) => ({
+    inApp: await prisma.notification.findMany({ where: { userId: people[who].id, type: "course.deadline" }, orderBy: { createdAt: "asc" } }),
+    email: await prisma.emailOutbox.findMany({ where: { userId: people[who].id, type: "course.deadline" }, orderBy: { createdAt: "asc" } }),
+  });
+
+  it("can be set for a whole course, and shows as one deadline", async () => {
+    const saved = await setCourseDue(hoursFromNow(80));
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.courses[0].dueAt).toBe(hoursFromNow(80).toISOString());
+    const mine = (await api("omar", "get", "/classes")).body.data.classes.find((row: { id: string }) => row.id === team.id);
+    expect(mine.courses[0].dueDates).toContainEqual({ moduleId: null, title: "Whole course", dueAt: hoursFromNow(80).toISOString(), done: false });
+    const book = (await api("second", "get", `/teach/classes/${team.id}/gradebook`)).body.data;
+    expect(book.columns.find((column: { kind: string }) => column.kind === "course").dueAt).toBe(hoursFromNow(80).toISOString());
+
+    expect((await setCourseDue(hoursFromNow(80), external.course.id)).status).toBe(422);
+    expect((await setDue({})).status).toBe(400);
+  });
+
+  it("are reminded 3 days and 1 day before, once each, to people who are not done", async () => {
+    await remind();
+    expect((await sentTo("omar")).inApp).toHaveLength(0);
+
+    await remind(10);
+    await remind(11);
+    const first = await sentTo("omar");
+    expect(first.inApp.map((row) => row.title)).toEqual([`${training.course.title} is due in 3 days`]);
+    expect(first.email.map((row) => row.subject)).toEqual([`${training.course.title} is due in 3 days`]);
+
+    await remind(57);
+    await remind(58);
+    const second = await sentTo("omar");
+    expect(second.inApp.map((row) => row.title)).toEqual([`${training.course.title} is due in 3 days`, `${training.course.title} is due in 1 day`]);
+    expect(second.email).toHaveLength(2);
+
+    await remind(81);
+    expect((await sentTo("omar")).inApp).toHaveLength(2);
+    // Ali finished the course.
+    expect(await sentTo("ali")).toEqual({ inApp: [], email: [] });
+  });
+
+  it("remind again when moved, and respect a person's choice to mute course email", async () => {
+    await prisma.notificationPreference.create({ data: { userId: people.omar.id, emailOptOut: ["course"], inAppOptOut: [] } });
+    await setCourseDue(hoursFromNow(70));
+    await remind();
+    const sent = await sentTo("omar");
+    expect(sent.inApp).toHaveLength(3);
+    expect(sent.email).toHaveLength(2);
+    await prisma.notificationPreference.delete({ where: { userId: people.omar.id } });
+  });
+
+  it("for modules name only the ones a person still has to finish", async () => {
+    await setCourseDue(null);
+    const modules = await prisma.module.findMany({ where: { courseId: training.course.id }, orderBy: { order: "asc" } });
+    await setDue({ items: modules.map((module) => ({ moduleId: module.id, dueAt: hoursFromNow(20).toISOString() })) });
+    await remind();
+    const latest = (await sentTo("omar")).inApp.at(-1)!;
+    expect(latest.title).toMatch(/due in 1 day$/);
+    for (const module of modules) expect(latest.body).toContain(module.title);
+    await setDue({ items: modules.map((module) => ({ moduleId: module.id, dueAt: null })) });
+  });
+
+  it("count as overdue for the whole course until it is completed", async () => {
+    await setCourseDue(hoursFromNow(-24));
+    const overdue = (await api("admin", "get", org("/company-dashboard"))).body.data.overdueEmployees;
+    expect(overdue).toMatchObject([{ userId: people.omar.id, overdueModules: 1 }]);
+    expect(await prisma.teachingClassMember.count({ where: { classId: team.id } })).toBe(2);
+    const report = (await api("admin", "get", org(`/reports?courseId=${training.course.id}&status=overdue`))).body.data;
+    expect(report).toMatchObject([{ memberId: people.omar.id, overdueModules: 1 }]);
+    const omarsTraining = (await api("omar", "get", "/learner/org-training")).body.data.organizations[0];
+    expect(omarsTraining.overdueCount).toBe(1);
+    const monitoring = (await api("admin", "get", org("/monitoring"))).body.data;
+    expect(monitoring.classes.find((row: { classId: string }) => row.classId === team.id)?.overdueCount).toBe(1);
+    const book = (await api("second", "get", `/teach/classes/${team.id}/gradebook`)).body.data;
+    expect(book.rows.find((row: { userId: string }) => row.userId === people.omar.id).cells[`c:${training.course.id}`].late).toBe(true);
+    await setCourseDue(null);
   });
 });
 

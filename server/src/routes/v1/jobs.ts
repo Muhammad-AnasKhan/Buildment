@@ -9,6 +9,7 @@ router.use(requireCronSecret);
 router.post("/study-reminders", jobs.studyReminders);
 /** Kept so existing external schedulers keep working; same job as /study-reminders. */
 router.post("/inactivity-nudge", jobs.studyReminders);
+router.post("/deadline-reminders", jobs.deadlineReminders);
 router.post("/notification-emails", jobs.notificationEmails);
 router.post("/app-activity-cleanup", jobs.appActivityCleanup);
 router.post("/weekly-goal-reminder", jobs.weeklyGoalReminder);

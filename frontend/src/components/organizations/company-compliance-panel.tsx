@@ -76,7 +76,7 @@ export function CompanyCompliancePanel({ detail }: { detail: OrganizationDetail 
           <div>
             <h2 className="text-lg font-semibold tracking-tight text-foreground">Overdue training</h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              Employees who have passed a module deadline without finishing the required chapters.
+              Employees who have passed a deadline without finishing the course or module it was for.
             </p>
           </div>
           <Link href={`${orgHref}?tab=reports`} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
@@ -107,7 +107,7 @@ export function CompanyCompliancePanel({ detail }: { detail: OrganizationDetail 
                     <td className="px-5 py-3.5 text-muted-foreground">{emp.teamName}</td>
                     <td className="px-5 py-3.5 text-foreground">{emp.courseTitle}</td>
                     <td className="px-5 py-3.5 font-medium tabular-nums text-destructive">
-                      {countLabel(emp.overdueModules, "module", "modules")}
+                      {countLabel(emp.overdueModules, "deadline", "deadlines")}
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-2.5">
@@ -128,7 +128,7 @@ export function CompanyCompliancePanel({ detail }: { detail: OrganizationDetail 
             <Dot mood="cheer" size={76} />
             <p className="mt-3 text-sm font-semibold text-foreground">Everyone is on schedule</p>
             <p className="mt-1 max-w-sm text-xs leading-5 text-muted-foreground">
-              No employees have missed a module deadline. You can set or adjust due dates inside any team.
+              No employees have missed a deadline. You can set or adjust due dates inside any team.
             </p>
           </div>
         )}
