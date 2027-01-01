@@ -1,11 +1,9 @@
 import { env, isVoiceTtsConfigured } from "../../../config/env.js";
-import { prisma } from "../../../db/prisma.js";
 import type { VoiceTtsModelName, VoiceTtsVoiceName } from "../../../shared/voice/schema.js";
 import { AppError } from "../../../utils/errors.js";
 import { logger } from "../../../utils/logger.js";
-import { parseEncryptionKey } from "../credential-crypto.js";
-import { loadAiKeyForUse } from "../credentials.js";
 import { releasePlatformCall, reservePlatformCall } from "../platform-usage.js";
+import { findUserGeminiVoicePurpose, loadUserGeminiVoiceKey } from "./gemini-key.js";
 
 const TTS_TIMEOUT_MS = 25_000;
 const ALLOWED_AUDIO_MIME_TYPES = new Set([
@@ -70,16 +68,9 @@ async function fetchWithRetry(fetchImpl: typeof fetch, url: string, init: Reques
 }
 
 async function resolveTtsBackend(userId: string, encryptionKey?: Buffer | null): Promise<TtsBackend | null> {
-  const key = encryptionKey !== undefined ? encryptionKey : parseEncryptionKey(env.AI_KEY_ENCRYPTION_KEY);
-  if (key) {
-    const row = await prisma.aiCredential.findUnique({
-      where: { userId_purpose: { userId, purpose: "GENERAL" } },
-      select: { provider: true },
-    });
-    if (row?.provider === "GEMINI") {
-      const loaded = await loadAiKeyForUse(userId, { encryptionKey: key });
-      return { kind: "gemini", apiKey: loaded.apiKey, platform: false };
-    }
+  const loaded = await loadUserGeminiVoiceKey(userId, encryptionKey);
+  if (loaded) {
+    return { kind: "gemini", apiKey: loaded.apiKey, platform: false };
   }
 
   if (env.VOICE_TTS_PROVIDER === "gemini" && env.GEMINI_API_KEY) {
@@ -99,10 +90,7 @@ async function resolveTtsBackend(userId: string, encryptionKey?: Buffer | null):
 export async function isVoiceTtsAvailable(userId: string, encryptionKey?: Buffer | null): Promise<boolean> {
   if (!env.VOICE_AI_ENABLED) return false;
   if (isVoiceTtsConfigured()) return true;
-  const key = encryptionKey !== undefined ? encryptionKey : parseEncryptionKey(env.AI_KEY_ENCRYPTION_KEY);
-  if (!key) return false;
-  const row = await prisma.aiCredential.findUnique({ where: { userId_purpose: { userId, purpose: "GENERAL" } }, select: { provider: true } });
-  return row?.provider === "GEMINI";
+  return (await findUserGeminiVoicePurpose(userId, encryptionKey)) !== null;
 }
 
 const OPENAI_VOICE_MAP: Record<VoiceTtsVoiceName, string> = {

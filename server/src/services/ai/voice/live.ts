@@ -15,8 +15,8 @@ import type { SessionUser } from "../../../types/auth.js";
 import { AppError, BadRequestError } from "../../../utils/errors.js";
 import { logger } from "../../../utils/logger.js";
 import { parseEncryptionKey } from "../credential-crypto.js";
-import { loadAiKeyForUse } from "../credentials.js";
 import { releasePlatformCall, reservePlatformCall, type PlatformLimits } from "../platform-usage.js";
+import { findUserGeminiVoicePurpose, loadUserGeminiVoiceKey } from "./gemini-key.js";
 import { buildVoiceLiveSystemPrompt, type VoicePromptContext } from "./prompts.js";
 import { loadOwnedVoiceSession, loadTrustedVoiceContext, toVoiceSessionView } from "./service.js";
 
@@ -128,8 +128,7 @@ export async function isVoiceLiveAvailable(
   if (env.GEMINI_API_KEY) return true;
   const key = encryptionKey !== undefined ? encryptionKey : parseEncryptionKey(env.AI_KEY_ENCRYPTION_KEY);
   if (!key) return false;
-  const row = await prisma.aiCredential.findUnique({ where: { userId_purpose: { userId, purpose: "GENERAL" } }, select: { provider: true } });
-  return row?.provider === "GEMINI";
+  return (await findUserGeminiVoicePurpose(userId, key)) !== null;
 }
 
 /** One live session streams audio for the whole call, so it has caps of its own on top of the voice turn cap. */
@@ -152,13 +151,9 @@ async function resolveLiveGeminiKey(
   deps: VoiceLiveDeps,
   now: Date
 ): Promise<{ apiKey: string; reservationIds: string[] }> {
-  const key = deps.encryptionKey !== undefined ? deps.encryptionKey : parseEncryptionKey(env.AI_KEY_ENCRYPTION_KEY);
-  if (key) {
-    const row = await prisma.aiCredential.findUnique({ where: { userId_purpose: { userId, purpose: "GENERAL" } }, select: { provider: true } });
-    if (row?.provider === "GEMINI") {
-      const loaded = await loadAiKeyForUse(userId, { encryptionKey: key });
-      return { apiKey: loaded.apiKey, reservationIds: [] };
-    }
+  const loaded = await loadUserGeminiVoiceKey(userId, deps.encryptionKey);
+  if (loaded) {
+    return { apiKey: loaded.apiKey, reservationIds: [] };
   }
 
   if (env.GEMINI_API_KEY) {
@@ -339,8 +334,15 @@ export async function mintVoiceLiveToken(
 
   if (!res.ok) {
     await releaseAll(cred.reservationIds);
-    logger.warn({ status: res.status }, "[voice-live] failed to mint ephemeral token");
-    throw new AppError("Could not initialize live voice connection.", 502, "VOICE_LIVE_UNAVAILABLE");
+    const detail = (await res.text().catch(() => "")).slice(0, 300);
+    logger.warn({ status: res.status, model, detail }, "[voice-live] failed to mint ephemeral token");
+    throw new AppError(
+      res.status === 401 || res.status === 403
+        ? "Gemini rejected your API key for live voice. Check your key in Settings."
+        : "Could not initialize Gemini Live voice right now. Check your Gemini key and quota.",
+      502,
+      "VOICE_LIVE_UNAVAILABLE"
+    );
   }
 
   const parsed = (await res.json().catch(() => null)) as { name?: string } | null;

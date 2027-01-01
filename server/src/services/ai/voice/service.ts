@@ -50,6 +50,7 @@ import {
 } from "./prompts.js";
 import { isVoiceSttAvailable } from "./stt.js";
 import { isVoiceTtsAvailable } from "./tts.js";
+import { findUserGeminiVoicePurpose } from "./gemini-key.js";
 import { loadAssignedInterviewForUser } from "./assigned.js";
 
 export type VoiceServiceDeps = {
@@ -115,9 +116,14 @@ async function resolveVoiceCredential(userId: string, deps: VoiceServiceDeps, no
   }
 
   if (byokEncryptionAvailable(deps)) {
-    const hasRow = await prisma.aiCredential.findUnique({ where: { userId_purpose: { userId, purpose: "GENERAL" } }, select: { id: true } });
-    if (hasRow) {
-      const loaded = await loadAiKeyForUse(userId, { encryptionKey: deps.encryptionKey });
+    const hasGeneral = await prisma.aiCredential.findUnique({ where: { userId_purpose: { userId, purpose: "GENERAL" } }, select: { id: true } });
+    if (hasGeneral) {
+      const loaded = await loadAiKeyForUse(userId, { encryptionKey: deps.encryptionKey, purpose: "GENERAL" });
+      return { source: "byok", ...loaded };
+    }
+    const geminiPurpose = await findUserGeminiVoicePurpose(userId, deps.encryptionKey);
+    if (geminiPurpose) {
+      const loaded = await loadAiKeyForUse(userId, { encryptionKey: deps.encryptionKey, purpose: geminiPurpose });
       return { source: "byok", ...loaded };
     }
   }
@@ -305,9 +311,12 @@ export async function getVoiceStatus(userId: string, deps: VoiceServiceDeps = {}
   const ttsAvailable = await isVoiceTtsAvailable(userId, deps.encryptionKey);
 
   if (byokEncryptionAvailable(deps)) {
-    const cred = await prisma.aiCredential.findUnique({ where: { userId_purpose: { userId, purpose: "GENERAL" } }, select: { id: true, provider: true } });
-    if (cred) {
-      const liveAvailable = env.VOICE_LIVE_ENABLED && (cred.provider === "GEMINI" || Boolean(env.GEMINI_API_KEY));
+    const [cred, geminiPurpose] = await Promise.all([
+      prisma.aiCredential.findUnique({ where: { userId_purpose: { userId, purpose: "GENERAL" } }, select: { id: true, provider: true } }),
+      findUserGeminiVoicePurpose(userId, deps.encryptionKey),
+    ]);
+    if (cred || geminiPurpose) {
+      const liveAvailable = env.VOICE_LIVE_ENABLED && (geminiPurpose !== null || Boolean(env.GEMINI_API_KEY));
       return {
         available: true,
         source: "byok",
