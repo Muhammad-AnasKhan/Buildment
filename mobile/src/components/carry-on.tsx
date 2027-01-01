@@ -46,7 +46,7 @@ export function CarryOnListening() {
         <T tone="small" style={styles.soft}>
           {last.position > 0 ? `Carry on listening, ${listenLength(left / 60)} left` : `Next to listen to, ${listenLength(left / 60)}`}
         </T>
-        <T tone="label" numberOfLines={2} style={styles.light}>
+        <T tone="label" beside={COVER + PLAY + 2 * GAP + 2 * EDGE} numberOfLines={2} style={styles.light}>
           {last.title}
         </T>
         {last.position > 0 ? <Fill percent={(last.position / last.duration) * 100} ground={color.track} fill={color.marker} height={4} /> : null}
@@ -56,11 +56,16 @@ export function CarryOnListening() {
   );
 }
 
+const COVER = 64;
+const PLAY = 46;
+const GAP = 14;
+const EDGE = 12;
+
 const styles = StyleSheet.create({
-  card: { flexDirection: "row", alignItems: "center", gap: 14, padding: 12, borderRadius: radius, backgroundColor: color.ink },
-  cover: { width: 64, borderRadius: 3 },
+  card: { flexDirection: "row", alignItems: "center", gap: GAP, padding: EDGE, borderRadius: radius, backgroundColor: color.ink },
+  cover: { width: COVER, borderRadius: 3 },
   words: { flex: 1, gap: 4 },
   light: { color: "#FFFFFF" },
   soft: { color: color.onInk, fontSize: 13, lineHeight: 18 },
-  play: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: color.marker },
+  play: { width: PLAY, height: PLAY, borderRadius: PLAY / 2, alignItems: "center", justifyContent: "center", backgroundColor: color.marker },
 });
