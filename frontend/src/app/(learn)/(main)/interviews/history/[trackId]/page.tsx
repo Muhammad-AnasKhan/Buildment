@@ -16,23 +16,24 @@ export default async function Progress({ params }: { params: Promise<{ trackId: 
   const url = "/api/v1/interviews/tracks/" + encodeURIComponent(trackId) + "/progress";
   const response = await serverApiFetch<{ progress: TrackProgress | null }>(url).catch(() => null);
   const data = response?.progress;
-  return <main className="mx-auto max-w-3xl space-y-6 px-4 py-10">
+  return <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-10">
     <Link className="underline" href="/interviews/history">Interview history</Link>
-    <h1 className="text-3xl font-semibold">{data?.track} progress</h1>
-    {!response ? <p role="alert">Could not load progress. Refresh to try again.</p> :
+    <h1 className="text-3xl font-semibold">{data ? data.track + " progress" : "Track progress"}</h1>
+    {!response ? <p role="alert">Could not load progress. <a href={"/interviews/history/" + encodeURIComponent(trackId)} className="underline">Try again</a></p> :
       !data ? <p>No scored interviews yet for this track.</p> : <>
         <section className="space-y-3 rounded-xl border p-5">
           <h2 className="text-xl font-semibold">Latest score · {data.recent[0].score}/100</h2>
           <p>{notes[data.comparison]}</p>
-          {data.change !== null && <strong className="block">{points(data.change)}</strong>}
-          {data.topics.length > 0 && <table className="w-full text-left text-sm">
+          {data.change !== null && <strong className="block text-lg tabular-nums">{points(data.change)}</strong>}
+          {data.topics.length > 0 && <div tabIndex={0} role="region" aria-label="Topic changes, scroll for all columns" className="overflow-x-auto rounded-md focus-visible:outline-2 focus-visible:outline-primary">
+          <table className="w-full min-w-[24rem] text-left text-sm tabular-nums [&_th]:pr-3">
             <caption className="py-3 text-left font-semibold">Topic changes</caption>
-            <thead><tr><th>Topic</th><th>Previous</th><th>Latest</th><th>Change</th></tr></thead>
+            <thead><tr><th scope="col">Topic</th><th scope="col">Previous</th><th scope="col">Latest</th><th scope="col">Change</th></tr></thead>
             <tbody>{data.topics.map(t => <tr className="border-t" key={t.name}>
               <th scope="row" className="py-3 font-medium">{t.name}</th>
               <td>{t.previous}</td><td>{t.latest}</td><td>{points(t.change)}</td>
             </tr>)}</tbody>
-          </table>}
+          </table></div>}
         </section>
         <h2 className="text-xl font-semibold">Recent scored attempts</h2>
         <ol className="divide-y">{data.recent.map(item => <li key={item.id} className="py-3">
