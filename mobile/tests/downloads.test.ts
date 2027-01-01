@@ -302,6 +302,35 @@ describe("taking downloads off the phone", () => {
     expect(p.names()).toEqual([]);
   });
 
+  it("keeps everything when the session ends by itself, and shows it again after signing in", async () => {
+    await start();
+    const files = p.names();
+    await store.putAway();
+    expect(store.get()).toEqual({ ready: false, courses: {} });
+    expect(store.recording(track("a").src)).toBeNull();
+    expect(p.names()).toEqual(files);
+    await store.open("u1");
+    expect(store.get().courses.net).toMatchObject({ status: "saved" });
+    expect(store.recording(track("a").src)).not.toBeNull();
+
+    await store.putAway();
+    await store.open("u2");
+    expect(p.names()).toEqual([]);
+  });
+
+  it("carries on after signing in again when the session ended halfway a download", async () => {
+    p.onText = async () => {
+      throw new ApiError("Not signed in", 401, "AUTH_REQUIRED");
+    };
+    await start();
+    await store.putAway();
+    p.onText = async () => "text";
+    await store.open("u1");
+    await settled(store);
+    expect(store.get().courses.net).toMatchObject({ status: "saved" });
+    expect(p.fetched).toHaveLength(3);
+  });
+
   it("never shows one learner's courses to the next", async () => {
     await start();
     const next = p.make();

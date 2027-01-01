@@ -346,7 +346,9 @@ export function createDownloads(options: {
     } catch (error) {
       if (signal.aborted) end = { status: "stopped", problem: null };
       else {
-        if (!cutOff(error)) await going(course, false);
+        // A session that ran out is not the download's fault: it carries on after signing in again.
+        const signedOut = error instanceof ApiError && error.status === 401;
+        if (!cutOff(error) && !signedOut) await going(course, false);
         end = { status: "failed", problem: problemWith(error) };
       }
     }
@@ -419,6 +421,17 @@ export function createDownloads(options: {
 
     /** The learner is back in the app, perhaps with a connection again. */
     wake,
+
+    /** Nobody is signed in, but the learner did not choose that. The files stay for when they are back. */
+    putAway: () =>
+      inTurn(async () => {
+        await halt();
+        await writing;
+        learner = null;
+        saved.clear();
+        recordings.clear();
+        set({ ready: false, courses: {} });
+      }),
 
     /** Signing out takes every saved course off the phone. */
     clear: () =>
