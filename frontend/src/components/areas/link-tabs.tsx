@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
  */
 export function LinkTabs({ label, tabs, className }: { label: string; tabs: { href: string; label: string; count?: number; active: boolean }[]; className?: string }) {
   return (
-    <nav aria-label={label} className={cn("-mx-4 overflow-x-auto border-b-2 border-border px-4 sm:mx-0 sm:px-0", className)}>
+    <nav aria-label={label} className={cn("-mx-4 overflow-x-auto overflow-y-hidden border-b-2 border-border px-4 [scrollbar-width:none] sm:mx-0 sm:px-0", className)}>
       <ul className="flex min-w-max gap-1">
         {tabs.map((tab) => (
           <li key={tab.href}>
@@ -16,7 +16,7 @@ export function LinkTabs({ label, tabs, className }: { label: string; tabs: { hr
               scroll={false}
               aria-current={tab.active ? "page" : undefined}
               className={cn(
-                "-mb-0.5 inline-flex min-h-12 items-center gap-2 border-b-[3px] px-3 text-base font-bold outline-none transition-colors focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus sm:px-4",
+                "inline-flex min-h-12 items-center gap-2 border-b-[3px] px-3 text-base font-bold outline-none transition-colors focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus sm:px-4",
                 tab.active ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:border-input hover:text-foreground",
               )}
             >
