@@ -180,6 +180,8 @@ export function AskChapterBody({
     answer,
     error,
     asking,
+    scope,
+    setScope,
     followUp,
     setFollowUp,
     starters,
@@ -876,8 +878,21 @@ export function AskChapterBody({
       ) : null}
 
       <label htmlFor={questionId} className="sr-only">
-        Ask AI Tutor about this chapter
+        Ask AI Tutor
       </label>
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <label htmlFor={`${ids}-scope`}>Ask about</label>
+        <select
+          id={`${ids}-scope`}
+          value={scope}
+          onChange={(event) => setScope(event.target.value as "chapter" | "course")}
+          disabled={asking}
+          className="min-h-8 rounded-md border border-border bg-card px-2 font-semibold text-foreground outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          <option value="chapter">This chapter</option>
+          <option value="course">Whole course</option>
+        </select>
+      </div>
       <div className="flex items-end gap-2">
         <Textarea
           id={questionId}
@@ -892,7 +907,7 @@ export function AskChapterBody({
           }}
           maxLength={QUESTION_MAX}
           rows={2}
-          placeholder={followUp ? "Ask your follow-up..." : "Ask anything about this chapter..."}
+          placeholder={followUp ? "Ask your follow-up..." : scope === "course" ? "Ask anything about this course..." : "Ask anything about this chapter..."}
           disabled={locked}
           className="min-h-14 flex-1 resize-none text-sm"
         />
@@ -983,7 +998,7 @@ export function AskChapterPanel({ dockedDesktop = false }: { dockedDesktop?: boo
             <Sparkles className="size-4" aria-hidden />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-bold text-foreground">Questions about this chapter?</p>
+          <p className="text-sm font-bold text-foreground">Questions about this course?</p>
             <p className="truncate text-xs text-muted-foreground">
               {outOfQuestions
                 ? "Daily AI Tutor limit reached. Questions reset tomorrow."

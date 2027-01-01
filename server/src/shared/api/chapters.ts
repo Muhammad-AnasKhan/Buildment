@@ -37,6 +37,7 @@ export const CHAPTER_ERROR_CODES = {
 
 export type ChapterAskStyle = "direct" | "socratic";
 export type ChapterAskDepth = "simple" | "standard" | "deep";
+export type ChapterAskScope = "chapter" | "course";
 
 export type ChapterGuidedAction = "auto" | "explain" | "quiz" | "voice" | "summarize" | "pause-only";
 export type ChapterCheckpointSuggestedAction = "explain" | "quiz" | "summarize";

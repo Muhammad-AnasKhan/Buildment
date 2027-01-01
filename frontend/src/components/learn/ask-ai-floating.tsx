@@ -24,7 +24,7 @@ export function AskAiHeaderButton() {
       onClick={(event) => (windowOpen ? closeWindow() : openWindow(event.currentTarget))}
       aria-expanded={windowOpen}
       aria-controls={ASK_AI_WINDOW_ID}
-      aria-label="Ask AI about this chapter"
+      aria-label="Ask AI about this course"
       className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border-2 border-primary bg-primary px-2.5 text-[15px] font-bold text-primary-foreground transition-colors outline-none hover:bg-primary/90 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus sm:px-4"
     >
       <Sparkles className="size-5 shrink-0" aria-hidden />
@@ -99,7 +99,7 @@ export function AskAiFloating({ focusMode = false, dockedDesktop = false }: { fo
           onClick={() => (windowOpen ? closeWindow() : openWindow(button.current))}
           aria-expanded={windowOpen}
           aria-controls={ASK_AI_WINDOW_ID}
-          aria-label="Ask AI about this chapter"
+          aria-label="Ask AI about this course"
           className={cn(
             "fixed right-4 z-40 mb-[var(--audiobook-bar-space,0px)] inline-flex h-12 items-center gap-2 rounded-full bg-primary px-5 text-[15px] font-bold text-primary-foreground shadow-lg shadow-foreground/20 outline-none transition-colors hover:bg-primary/90 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus sm:right-6",
             focusMode ? "bottom-20" : "bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-6"

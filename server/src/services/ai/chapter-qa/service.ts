@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { env, learnerQaAvailable } from "../../../config/env.js";
 import { prisma } from "../../../db/prisma.js";
-import type { ChapterAskDepth, ChapterAskStyle } from "../../../shared/api/chapters.js";
+import type { ChapterAskDepth, ChapterAskScope, ChapterAskStyle } from "../../../shared/api/chapters.js";
 import { applyTokens, contentTokenValues } from "../../../shared/lib/content-tokens.js";
 import { resolveCourseFamily } from "../../../shared/lib/course-tracks.js";
 import type { ChapterQuestionAnswer, ChapterQuestionStatus } from "./types.js";
@@ -15,7 +15,7 @@ import { AiError, createChatCompletion, type ChatMessage } from "../openrouter.j
 import { loadTutorPersonalizationForPrompt } from "../../learner/tutor-personalization.js";
 import { readCourseAssistant } from "./assistant.js";
 import { describeQuestion, recordAnswer, resolveFollowUpParent } from "./answer-log.js";
-import { ANSWER_MAX_TOKENS, buildMessages, buildSystemPrompt, modelSettings, type PreviousTurn } from "./prompt.js";
+import { ANSWER_MAX_TOKENS, buildMessages, buildSystemPrompt, modelSettings, selectCourseContext, type PreviousTurn } from "./prompt.js";
 import { resolveQaProvider, upstreamErrorStatus } from "./provider.js";
 import { recordTokens, releaseQuestion, remainingToday, reserveQuestion } from "./usage.js";
 
@@ -37,6 +37,8 @@ export async function loadAskableChapter(chapterId: string, user: SessionUser | 
     select: {
       id: true,
       title: true,
+      order: true,
+      module: { select: { title: true, order: true } },
       courseId: true,
       readerMode: true,
       archivedAt: true,
@@ -93,6 +95,7 @@ export type AskInput = {
   previousId?: string;
   style?: ChapterAskStyle;
   depth?: ChapterAskDepth;
+  scope?: ChapterAskScope;
 };
 
 /** Access, limits and the model request, shared by the single and streaming paths. A question is reserved here. */
@@ -102,6 +105,34 @@ async function prepareQuestion(input: AskInput): Promise<Prepared> {
 
   const family = resolveCourseFamily(chapter.course.familySlug, chapter.course.variantFamily);
   const source = applyTokens(chapter.compiled ?? chapter.source, contentTokenValues(family, enrollment.variantSlug));
+  const scope = input.scope ?? "chapter";
+  const courseContext = scope === "course"
+    ? selectCourseContext({
+        question: [input.previous?.question, input.question].filter(Boolean).join("\n"),
+        currentChapterId: chapter.id,
+        chapters: (await prisma.chapter.findMany({
+          where: {
+            courseId: chapter.courseId,
+            publishedAt: { not: null },
+            archivedAt: null,
+            readerMode: { not: "QUIZ" },
+          },
+          orderBy: { order: "asc" },
+            select: {
+              id: true,
+              title: true,
+              order: true,
+              summary: true,
+              source: true,
+              compiled: true,
+              module: { select: { title: true, order: true } },
+            },
+        })).map((item) => ({
+          ...item,
+          source: applyTokens(item.compiled ?? item.source, contentTokenValues(family, enrollment.variantSlug)),
+        })),
+      })
+    : null;
   const assistant = readCourseAssistant(chapter.course.assistant);
   const { promptBlock } = await loadTutorPersonalizationForPrompt(learner.id, {
     enrollmentId: enrollment.id,
@@ -110,7 +141,13 @@ async function prepareQuestion(input: AskInput): Promise<Prepared> {
   const systemPrompt = buildSystemPrompt({
     courseTitle: chapter.course.title,
     chapterTitle: chapter.title,
+    chapterReference: chapter.module
+      ? `Chapter ${chapter.module.order}.${String(chapter.order).padStart(2, "0")}: ${chapter.title}`
+      : chapter.title,
     source,
+    scope,
+    courseOutline: courseContext?.outline,
+    relatedChapters: courseContext?.related,
     guidance: assistant.guidance,
     style: input.style,
     depth: input.depth,

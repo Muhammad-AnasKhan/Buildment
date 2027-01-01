@@ -119,8 +119,8 @@ export async function askStatus(req: Request, res: Response) {
 
 // POST /api/v1/chapters/:chapterId/ask
 export async function ask(req: Request, res: Response) {
-  const { question, previous, previousId, stream, style, depth } = req.body as AskChapterBody;
-  const input = { chapterId: req.params.chapterId as string, user: req.user, question, previous, previousId, style, depth };
+  const { question, previous, previousId, stream, style, depth, scope } = req.body as AskChapterBody;
+  const input = { chapterId: req.params.chapterId as string, user: req.user, question, previous, previousId, style, depth, scope };
   if (!stream) {
     ok(res, await askAboutChapter(input));
     return;

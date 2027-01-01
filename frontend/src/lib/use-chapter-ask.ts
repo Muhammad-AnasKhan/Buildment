@@ -15,7 +15,7 @@ import { streamChapterAnswer, type StreamResult } from "@/lib/chapter-question-s
 import { markdownToPlainText } from "@/lib/safe-markdown";
 import { useBrowserStorage } from "@/lib/use-browser-storage";
 import type { AnswerFeedbackInput, FeedbackRating } from "@/shared/api/ai-quality";
-import type { ChapterAskDepth, ChapterAskStyle } from "@/shared/api/chapters";
+import type { ChapterAskDepth, ChapterAskScope, ChapterAskStyle } from "@/shared/api/chapters";
 
 /** Where the optional rating for the current answer stands. Nothing is asked until the learner chooses to. */
 export type AnswerFeedbackState = { status: "idle" | "sending" | "sent" | "error"; rating: FeedbackRating | null };
@@ -71,6 +71,7 @@ export function useChapterAsk(chapterId: string, headings: { text: string }[], e
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [scope, setScope] = useState<ChapterAskScope>("chapter");
   const [followUp, setFollowUp] = useState<QaTurn | null>(null);
   const [lastAskStyle, setLastAskStyle] = useState<ChapterAskStyle>("direct");
   const [history, setHistory] = useState<QaTurn[]>(() => sessionHistory.get(chapterId) ?? []);
@@ -129,7 +130,7 @@ export function useChapterAsk(chapterId: string, headings: { text: string }[], e
     const activeStyle = options?.style ?? style;
     const activeDepth = options?.depth ?? depth;
     const context = options?.previous !== undefined ? options.previous : followUp;
-    const prefetched = !context
+    const prefetched = !context && scope === "chapter"
       ? checkpointPrefetch.consumePrefetchedAsk({
           chapterId,
           question: trimmed,
@@ -157,6 +158,7 @@ export function useChapterAsk(chapterId: string, headings: { text: string }[], e
         result = await streamChapterAnswer({
           chapterId,
           question: trimmed,
+          scope,
           style: activeStyle,
           depth: activeDepth,
           previous: context ?? undefined,
@@ -235,6 +237,8 @@ export function useChapterAsk(chapterId: string, headings: { text: string }[], e
     answer,
     error,
     asking,
+    scope,
+    setScope,
     followUp,
     setFollowUp,
     history,
