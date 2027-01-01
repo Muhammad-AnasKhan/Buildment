@@ -2,11 +2,11 @@ import { prisma } from "../../db/prisma.js";
 import { applyTokens, contentTokenValues } from "../../shared/lib/content-tokens.js";
 import { resolveCourseFamily } from "../../shared/lib/course-tracks.js";
 import { BadRequestError, NotFoundError, UnauthorizedError } from "../../utils/errors.js";
-import { isOpenFirstChapter } from "../catalog/first-chapter.js";
+import { isPreviewPracticeChapter } from "../catalog/first-chapter.js";
 import { gradeBlock, type BlockResponseResult } from "./respond.js";
 
 /**
- * Check a quiz or prediction in the open first chapter without an account. Nothing is stored: no
+ * Check an inline quiz or prediction in the preview module without an account. Nothing is stored: no
  * response, no progress, no statistics. Any other block or chapter answers as it does on /respond.
  */
 export async function tryBlock(blockId: string, payload: Record<string, unknown>): Promise<BlockResponseResult> {
@@ -20,7 +20,7 @@ export async function tryBlock(blockId: string, payload: Record<string, unknown>
     },
   });
   if (!block || block.archivedAt || block.chapter.archivedAt) throw new NotFoundError("Block not found");
-  if (!(await isOpenFirstChapter(block.chapter.courseId, block.chapter.id))) throw new UnauthorizedError("Not signed in");
+  if (!(await isPreviewPracticeChapter(block.chapter.courseId, block.chapter.id))) throw new UnauthorizedError("Not signed in");
   if (block.type !== "QUIZ" && block.type !== "PREDICT") throw new BadRequestError("This answer is checked inside the course.", "ENROLL_TO_ANSWER");
 
   const graded = gradeBlock(block.type, block.config, payload);

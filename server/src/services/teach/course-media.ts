@@ -53,7 +53,7 @@ export async function getCourseImage(
   if (!/^[a-f0-9]{32}\.(?:jpg|png|gif|webp|avif)$/.test(filename)) throw new NotFoundError("Image not found");
   const course = await prisma.course.findUnique({ where: { id: courseId }, select: { mentorId: true, organizationId: true } });
   if (!course) throw new NotFoundError("Image not found");
-  // A picture in the open first chapter is as open as its text. Any other one needs the course.
+  // Preview images follow the same access rules as preview text.
   if (purpose === "content" && !(await openChapterShows(courseId, filename))) {
     if (!user) throw new UnauthorizedError("Sign in to view this course image.");
     const organizationRole = course.organizationId

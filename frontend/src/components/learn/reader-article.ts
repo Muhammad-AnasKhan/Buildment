@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** The typography of a chapter, shared by the course reader and the open first chapter. */
+/** The typography of a chapter, shared by the course reader and the preview reader. */
 export const READER_ARTICLE = cn(
   "prose prose-neutral max-w-none",
   "prose-headings:scroll-mt-20 prose-headings:font-semibold prose-headings:tracking-tight prose-headings:text-foreground prose-headings:text-balance",

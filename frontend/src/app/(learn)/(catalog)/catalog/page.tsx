@@ -134,7 +134,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
       <header>
         <h1 className="text-[32px] leading-tight tracking-[-0.035em] sm:text-[40px]">Explore courses</h1>
         <p className="mt-2 max-w-2xl text-lg text-muted-foreground">
-          {user ? "Explore the catalog and find the next course for your learning goals." : "Read the first chapter of any course free, with no account."}
+          {user ? "Explore the catalog and find the next course for your learning goals." : "Preview the first module of public courses free, with no account."}
         </p>
         {courses.length > 0 ? (
           // The words are left out of the key: a new form after every search would lose the cursor while typing.

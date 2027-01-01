@@ -151,7 +151,7 @@ export function AboutPageView({
                 <Link href="/catalog" className={s.btn}>Browse courses</Link>
                 <Link href="/labs/visual" className={s.btnGhost}>Try a visual lab</Link>
               </div>
-              <p className={s.note}>The first chapter of every course and the visual labs need no account.</p>
+              <p className={s.note}>Course previews and visual labs need no account.</p>
             </div>
 
             <div className={s.window}>
@@ -326,7 +326,7 @@ export function AboutPageView({
           <div className={s.finalWrap}>
             <div>
               <h2 className={s.finalTitle}>Try a lesson before you make an account.</h2>
-              <p className={s.finalLine}>Read the first chapter of any course, or open a visual lab. You need an account only to go on.</p>
+              <p className={s.finalLine}>Preview the first module of a public course, or open a visual lab. You need an account only to go on.</p>
               <div className={s.finalActions}>
                 <Link href="/catalog" className={s.btnYellow}>Pick a course to try</Link>
                 <Link href="/labs/visual" className={s.btnLightGhost}>Try a visual lab</Link>

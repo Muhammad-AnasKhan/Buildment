@@ -102,7 +102,7 @@ export const HOME_FAQS: ReadonlyArray<readonly [question: string, answer: string
   ],
   [
     "What does a course cost?",
-    "Most courses are 10 USD each, and the starter courses are free. There is no subscription: you pay once for each course, and you can read its first chapter free, with no account, before you decide.",
+    "Most courses are 10 USD each, and the starter courses are free. There is no subscription: you pay once for each course, and you can preview its first module free, with no account, before you decide.",
   ],
   [
     "Can I learn on my phone?",
