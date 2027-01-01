@@ -401,6 +401,7 @@ function VoiceAiWidgetInner({
         });
 
         let liveReady = false;
+        let liveFailure: unknown = null;
         if (tryLive) {
           // Ensure mic/RNNoise hardware has finished opening before greeting audio starts (avoids Linux audio re-clocking).
           await micPrepPromise.catch(() => false);
@@ -408,7 +409,11 @@ function VoiceAiWidgetInner({
             try {
               const liveToken = await requestVoiceLiveToken(created.id, voiceName);
               liveReady = await live.connect(liveToken, { preserveMic: true });
-            } catch {
+              if (!liveReady) {
+                liveFailure = new Error("Gemini Live audio socket closed before connecting.");
+              }
+            } catch (caughtLive) {
+              liveFailure = caughtLive;
               liveReady = false;
             }
           }
@@ -424,6 +429,12 @@ function VoiceAiWidgetInner({
         } else {
           if (tryLive) {
             live.disconnect();
+            setLiveDropped(true);
+            setError(
+              liveFailure
+                ? `${friendlyError(liveFailure)} Live voice did not connect; click Reconnect live or type below.`
+                : "Gemini Live voice could not connect. Click Reconnect live or type below."
+            );
           }
           setLivePending(false);
         }
@@ -713,7 +724,7 @@ function VoiceAiWidgetInner({
       fetchTtsAudio={status?.ttsAvailable ? fetchVoiceTtsAudio : undefined}
       transcribeAudio={status?.sttAvailable ? transcribeWithContext : undefined}
       live={liveController}
-      suppressLocalSpeaker={livePending || sessionUsedLive || finishing || live.connected || live.connecting}
+      suppressLocalSpeaker={livePending || sessionUsedLive || liveDropped || finishing || live.connected || live.connecting}
       voiceName={voiceName}
       onVoiceNameChange={setVoiceName}
       initialBoard={initialBoard}

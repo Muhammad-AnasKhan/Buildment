@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { TimingEditor } from "@/app/(learn)/(main)/interviews/settings/timing-editor";
+import { TimingEditor } from "@/app/(learn)/interviews/settings/timing-editor";
 
 it("shows inherited timing and explicit track overrides", () => {
   const initial = { defaultDurationSeconds: 1500, inactivityTimeoutSeconds: 60, tracks: [

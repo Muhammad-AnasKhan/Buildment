@@ -1,13 +1,11 @@
 import { env } from "../../../config/env.js";
-import { prisma } from "../../../db/prisma.js";
 import type { VoiceTranscribeInput } from "../../../shared/voice/schema.js";
 import { AppError } from "../../../utils/errors.js";
 import { logger } from "../../../utils/logger.js";
-import { parseEncryptionKey } from "../credential-crypto.js";
-import { loadAiKeyForUse } from "../credentials.js";
 import { escapePromptText } from "../interview/prompts.js";
 import { DEFAULT_GEMINI_MODEL } from "../openrouter.js";
 import { releasePlatformCall, reservePlatformCall } from "../platform-usage.js";
+import { findUserGeminiVoicePurpose, loadUserGeminiVoiceKey } from "./gemini-key.js";
 
 const STT_TIMEOUT_MS = 25_000;
 
@@ -35,16 +33,9 @@ function sttFailure(message: string, status?: number): AppError {
 }
 
 async function resolveSttBackend(userId: string, encryptionKey?: Buffer | null): Promise<SttBackend | null> {
-  const key = encryptionKey !== undefined ? encryptionKey : parseEncryptionKey(env.AI_KEY_ENCRYPTION_KEY);
-  if (key) {
-    const row = await prisma.aiCredential.findUnique({
-      where: { userId_purpose: { userId, purpose: "GENERAL" } },
-      select: { provider: true },
-    });
-    if (row?.provider === "GEMINI") {
-      const loaded = await loadAiKeyForUse(userId, { encryptionKey: key });
-      return { kind: "gemini", apiKey: loaded.apiKey, model: loaded.model || DEFAULT_GEMINI_MODEL, platform: false };
-    }
+  const loaded = await loadUserGeminiVoiceKey(userId, encryptionKey);
+  if (loaded) {
+    return { kind: "gemini", apiKey: loaded.apiKey, model: loaded.model || DEFAULT_GEMINI_MODEL, platform: false };
   }
 
   if (env.GEMINI_API_KEY) {
@@ -66,10 +57,7 @@ async function resolveSttBackend(userId: string, encryptionKey?: Buffer | null):
 export async function isVoiceSttAvailable(userId: string, encryptionKey?: Buffer | null): Promise<boolean> {
   if (!env.VOICE_AI_ENABLED) return false;
   if (env.GEMINI_API_KEY || env.OPENAI_API_KEY) return true;
-  const key = encryptionKey !== undefined ? encryptionKey : parseEncryptionKey(env.AI_KEY_ENCRYPTION_KEY);
-  if (!key) return false;
-  const row = await prisma.aiCredential.findUnique({ where: { userId_purpose: { userId, purpose: "GENERAL" } }, select: { provider: true } });
-  return row?.provider === "GEMINI";
+  return (await findUserGeminiVoicePurpose(userId, encryptionKey)) !== null;
 }
 
 function cleanTranscript(raw: string): string {

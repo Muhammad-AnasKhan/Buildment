@@ -1,13 +1,66 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Clock3,
+  KeyRound,
+  Maximize2,
+  MessageSquareText,
+  Mic,
+  MicOff,
+  PhoneOff,
+  Timer,
+  UserRound,
+  Volume2,
+} from "lucide-react";
+import { motion } from "motion/react";
+import {
+  ReducedMotionConfig,
+  scale,
+  useMotionTokens,
+  useShouldReduceMotion,
+} from "@animate-ui/react/utils/motion";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api-client";
+import { cn } from "@/lib/utils";
 import { pairInterviewAnswers, type AttemptView, type InterviewTrackView } from "@/shared/api/interviews";
 import { InterviewAudio } from "./audio";
 
 const path = "/api/v1/interviews/attempts";
+
+function durationLabel(seconds: number) {
+  return [Math.floor(seconds / 60) ? Math.floor(seconds / 60) + " min" : "", seconds % 60 ? seconds % 60 + " sec" : ""].filter(Boolean).join(" ");
+}
+
+/** Flat Edorax brand-kit interviewer portrait (matches VoiceAiSession's Google Meet room). */
+function InterviewerAvatar({ className }: { className?: string }) {
+  const clipId = useId();
+  return (
+    <svg viewBox="0 0 120 120" className={className} role="img" aria-label="AI interviewer avatar">
+      <defs>
+        <clipPath id={clipId}>
+          <rect width="120" height="120" />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${clipId})`}>
+        <rect width="120" height="120" fill="#2434E0" />
+        <path d="M33 58 C30 26 46 17 60 17 C74 17 90 26 87 58 L92 100 L28 100 Z" fill="#2B1B14" />
+        <path d="M14 124 C14 98 36 88 60 88 C84 88 106 98 106 124 Z" fill="#FFC933" />
+        <path d="M50 88 L60 100 L70 88 Z" fill="#F6F7FB" />
+        <rect x="52" y="72" width="16" height="20" fill="#DFA27A" />
+        <ellipse cx="60" cy="54" rx="22" ry="26" fill="#EDB88E" />
+        <path d="M37 48 C39 27 81 25 83 48 C73 36 51 34 37 48 Z" fill="#2B1B14" />
+        <circle cx="51" cy="56" r="2.4" fill="#0A0F2C" />
+        <circle cx="69" cy="56" r="2.4" fill="#0A0F2C" />
+        <path d="M53 67 Q60 73 67 67" stroke="#0A0F2C" strokeWidth="2" fill="none" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
 
 function Countdown({ expiresAt, serverTime }: Pick<AttemptView, "expiresAt" | "serverTime">) {
   const [remaining, setRemaining] = useState(Math.ceil((expiresAt - serverTime) / 1000));
@@ -18,31 +71,146 @@ function Countdown({ expiresAt, serverTime }: Pick<AttemptView, "expiresAt" | "s
     const timer = setInterval(tick, 500);
     return () => clearInterval(timer);
   }, [expiresAt, serverTime]);
-  return <span role="timer" aria-label="Time remaining" className="font-mono text-xl tabular-nums">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}</span>;
+  return (
+    <span role="timer" aria-label="Time remaining" className="font-mono text-sm font-semibold tabular-nums">
+      {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}
+    </span>
+  );
 }
 
-export function VoiceRoom({ track, resumed, leave }: {
+function StageBars({ active, level = 0.65, tone }: { active: boolean; level?: number; tone: "yellow" | "cobalt" }) {
+  const weights = [0.45, 0.85, 1, 0.8, 0.5];
+  return (
+    <div className="flex h-6 items-center gap-1" aria-hidden>
+      {weights.map((weight, index) => {
+        const height = active ? Math.max(6, Math.min(24, Math.round(6 + level * 20 * weight))) : 5;
+        return (
+          <span
+            key={index}
+            className={cn(
+              "w-1 rounded-full transition-[height,background-color] duration-100",
+              active
+                ? tone === "yellow"
+                  ? "bg-brand-yellow"
+                  : "bg-primary"
+                : "bg-background/25",
+            )}
+            style={{ height: `${height}px` }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function VoiceRoomInner({ track, resumed, leave, headingRef }: {
   track: InterviewTrackView;
   resumed: AttemptView | null;
   leave: () => void;
+  headingRef?: RefObject<HTMLHeadingElement | null>;
 }) {
+  const { spring, transition } = useMotionTokens();
+  const reducedMotion = useShouldReduceMotion();
   const [attempt, setAttempt] = useState(resumed);
   const [label, setLabel] = useState("");
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showTranscript, setShowTranscript] = useState(false);
+  const [micCheck, setMicCheck] = useState<"idle" | "active" | "denied">("idle");
+  const [micLevel, setMicLevel] = useState(0);
   const cancelDialog = useRef<HTMLDialogElement>(null);
   const outcome = useRef<HTMLParagraphElement>(null);
   const [ending, setEnding] = useState(false);
   const audio = useRef<InterviewAudio | null>(null);
+  const micPreviewRef = useRef<{ stop: () => void } | null>(null);
   const requestId = useRef("");
+
+  const hasAnswer = !!attempt && pairInterviewAnswers(attempt.transcript).length > 0;
+  const ended = !!attempt && attempt.status !== "ACTIVE";
+  const inLiveStage = running && !ended;
+  const isListening = inLiveStage && label.toLowerCase().includes("listening");
+  const isInterviewerSpeaking = inLiveStage && label.toLowerCase().includes("interviewer");
+  const latestTurn = attempt?.transcript.at(-1);
+
+  function stopMicPreview() {
+    micPreviewRef.current?.stop();
+    micPreviewRef.current = null;
+    setMicCheck("idle");
+    setMicLevel(0);
+  }
+
+  async function toggleMicPreview() {
+    if (micCheck === "active") {
+      stopMicPreview();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ctx = new AudioContext();
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      let raf = 0;
+      const sample = () => {
+        analyser.getByteFrequencyData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) sum += data[i];
+        setMicLevel(Math.min(1, sum / (data.length * 64)));
+        raf = requestAnimationFrame(sample);
+      };
+      sample();
+      micPreviewRef.current = {
+        stop: () => {
+          cancelAnimationFrame(raf);
+          stream.getTracks().forEach((t) => t.stop());
+          void ctx.close();
+        },
+      };
+      setMicCheck("active");
+    } catch {
+      setMicCheck("denied");
+    }
+  }
+
   useEffect(() => {
-    const stop = () => { audio.current?.stop(); audio.current = null; };
+    const stop = () => {
+      micPreviewRef.current?.stop();
+      micPreviewRef.current = null;
+      audio.current?.stop();
+      audio.current = null;
+    };
     window.addEventListener("pagehide", stop);
     return () => { window.removeEventListener("pagehide", stop); stop(); };
   }, []);
 
+  useEffect(() => {
+    if (!inLiveStage) return;
+    const onFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    onFullscreenChange();
+    return () => {
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    };
+  }, [inLiveStage]);
+
+  useEffect(() => {
+    if (ended) {
+      cancelDialog.current?.close();
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+      outcome.current?.focus();
+    }
+  }, [ended]);
+
   async function start() {
     if (audio.current) return;
+    stopMicPreview();
+    if (!document.fullscreenElement) {
+      void document.documentElement.requestFullscreen?.().catch(() => undefined);
+    }
     setError("");
     setRunning(true);
     setLabel("Checking Gemini and microphone access…");
@@ -98,59 +266,460 @@ export function VoiceRoom({ track, resumed, leave }: {
     }
   }
 
-  const hasAnswer = !!attempt && pairInterviewAnswers(attempt.transcript).length > 0;
-  const ended = !!attempt && attempt.status !== "ACTIVE";
-  useEffect(() => {
-    if (ended) {
-      cancelDialog.current?.close();
-      outcome.current?.focus();
-    }
-  }, [ended]);
-  return <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-lg font-semibold">{ended ? "Session summary" : attempt ? "Live interview" : "Before you start"}</h2>
-      {attempt && !ended && <Countdown {...attempt} />}
-    </div>
-    {!running && !ended && <p className="text-sm text-muted-foreground">
-      Allow microphone access to speak. Your audio goes to Gemini and your transcript is saved. Submitting sends your answers for evaluation using your Gemini key and may incur charges.
-      {" "}<Link className="underline" href="/settings/profile#interview-gemini-key">Manage your Gemini interview key</Link>
-    </p>}
-    <p ref={outcome} tabIndex={-1} role="status" className="font-medium empty:sr-only">
-      {ended ? attempt?.reason : ending ? "Ending interview…" : label}
-    </p>
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    <div className="flex flex-wrap gap-2">
-      {!running && !ended && <Button onClick={start} disabled={ending}>{attempt ? "Resume interview" : "Start interview"}</Button>}
-      {attempt && !ended && <>
-        <Button disabled={ending || !hasAnswer} onClick={() => end("submit")}>Submit</Button>
-        <Button variant="outline" disabled={ending} onClick={() => cancelDialog.current?.showModal()}>Cancel interview</Button>
-        <dialog ref={cancelDialog} aria-labelledby="cancel-title" aria-describedby="cancel-description"
-          className="m-auto w-[min(26rem,90vw)] space-y-4 rounded-xl border bg-card p-5 text-card-foreground backdrop:bg-black/50">
-          <h3 id="cancel-title" className="text-lg font-semibold">Cancel this interview?</h3>
-          <p id="cancel-description">Your timer is still running. Cancelling ends the session without a score.</p>
-          <form method="dialog" className="flex flex-wrap gap-2">
-            <Button type="submit">Keep practising</Button>
-            <Button type="submit" variant="outline" onClick={() => void end("cancel")}>Yes, cancel</Button>
-          </form>
-        </dialog>
-      </>}
-      {!attempt && !running && <Button variant="outline" onClick={leave}>Change track</Button>}
-      {attempt?.status === "FINISHED" && attempt.reason === "Submitted" && hasAnswer && (
-        <Link href={`/interviews/${encodeURIComponent(attempt.id)}/report`}
-          className="inline-flex items-center rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground">
-          View scoring report
-        </Link>
+  const cancelModal = attempt && !ended ? (
+    <dialog
+      ref={cancelDialog}
+      aria-labelledby="cancel-title"
+      aria-describedby="cancel-description"
+      className="m-auto w-[min(26rem,90vw)] space-y-4 rounded-xl border border-border bg-card p-6 text-card-foreground backdrop:bg-black/60"
+    >
+      <h3 id="cancel-title" className="text-lg font-semibold">Cancel this interview?</h3>
+      <p id="cancel-description" className="text-sm leading-6 text-muted-foreground">
+        Your timer is still running. Cancelling ends the session without a score.
+      </p>
+      <form method="dialog" className="flex flex-wrap justify-end gap-2">
+        <Button type="submit">Keep practising</Button>
+        <Button type="submit" variant="outline" onClick={() => void end("cancel")}>Yes, cancel</Button>
+      </form>
+    </dialog>
+  ) : null;
+
+  // Phase 2: Full-screen Google Meet-style live interview room.
+  if (inLiveStage) {
+    return (
+      <motion.div
+        initial={reducedMotion ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={transition.reveal}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${track.name} live interview`}
+        className="fixed inset-0 z-[1000] flex flex-col bg-foreground text-background"
+      >
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-background/15 px-4 py-3 sm:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <h2 ref={headingRef} tabIndex={-1} className="truncate text-sm font-semibold sm:text-base">
+              {track.name} interview
+            </h2>
+            <span className="hidden text-xs text-background/60 sm:inline">Live voice</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2.5">
+            {attempt && (
+              <div className="flex items-center gap-1.5 rounded-md border border-background/20 px-2.5 py-1 text-background">
+                <Clock3 className="size-3.5 text-background/70" aria-hidden />
+                <Countdown {...attempt} />
+              </div>
+            )}
+            {!isFullscreen && (
+              <button
+                type="button"
+                onClick={() => void document.documentElement.requestFullscreen?.().catch(() => undefined)}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-background/25 px-3 text-xs font-medium text-background hover:bg-background/10"
+              >
+                <Maximize2 className="size-3.5" aria-hidden />
+                <span className="hidden sm:inline">Go full screen</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowTranscript((open) => !open)}
+              aria-expanded={showTranscript}
+              className={cn(
+                "inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors",
+                showTranscript
+                  ? "border-background bg-background text-foreground"
+                  : "border-background/25 text-background hover:bg-background/10",
+              )}
+            >
+              <MessageSquareText className="size-3.5" aria-hidden />
+              <span>Transcript{attempt?.transcript.length ? ` (${attempt.transcript.length})` : ""}</span>
+            </button>
+          </div>
+        </header>
+
+        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <div className="flex min-h-0 flex-1 items-center justify-center p-4 sm:p-8">
+            <div className="grid w-full max-w-5xl grid-cols-1 gap-4 sm:grid-cols-2">
+              <div
+                className={cn(
+                  "relative flex aspect-video min-h-48 flex-col items-center justify-center gap-3 rounded-xl border bg-background/5 p-6 transition-colors",
+                  isInterviewerSpeaking ? "border-brand-yellow ring-2 ring-brand-yellow" : "border-background/15",
+                )}
+              >
+                <div className="size-24 overflow-hidden rounded-full border-2 border-background/25 sm:size-28">
+                  <InterviewerAvatar className="size-full" />
+                </div>
+                <StageBars active={isInterviewerSpeaking} tone="yellow" />
+                <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 px-4 py-2.5 text-xs">
+                  <span className="rounded bg-foreground/75 px-2 py-0.5 font-semibold">Interviewer</span>
+                  <span className="flex items-center gap-1.5 text-background/80">
+                    <Volume2 className="size-3.5" aria-hidden />
+                    {isInterviewerSpeaking ? "Speaking" : "Listening"}
+                  </span>
+                </div>
+              </div>
+
+              <div
+                className={cn(
+                  "relative flex aspect-video min-h-48 flex-col items-center justify-center gap-3 rounded-xl border bg-background/5 p-6 transition-colors",
+                  isListening ? "border-primary ring-2 ring-primary" : "border-background/15",
+                )}
+              >
+                <div className="flex size-24 items-center justify-center rounded-full border-2 border-background/25 bg-background/10 text-background sm:size-28">
+                  <UserRound className="size-10" aria-hidden />
+                </div>
+                <StageBars active={isListening} tone="cobalt" />
+                <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 px-4 py-2.5 text-xs">
+                  <span className="rounded bg-foreground/75 px-2 py-0.5 font-semibold">You</span>
+                  <span className="flex items-center gap-1.5 text-background/80">
+                    {isListening ? <Mic className="size-3.5 text-primary" aria-hidden /> : <MicOff className="size-3.5" aria-hidden />}
+                    {isListening ? "Mic is on" : "Waiting"}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {showTranscript && (
+            <aside className="flex max-h-[38vh] flex-col border-t border-background/15 bg-card text-card-foreground lg:max-h-none lg:w-96 lg:border-l lg:border-t-0">
+              <div className="border-b border-border px-4 py-3">
+                <h3 className="text-sm font-semibold">
+                  Transcript <span className="font-normal text-muted-foreground">· newest first</span>
+                </h3>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                {attempt && attempt.transcript.length > 0 ? (
+                  <ol
+                    tabIndex={0}
+                    className="divide-y divide-border focus-visible:outline-2 focus-visible:outline-primary"
+                    aria-label="Interview transcript, newest first"
+                  >
+                    {attempt.transcript.slice().reverse().map((turn, i) => (
+                      <li
+                        key={turn.at + (attempt.transcript.length - i)}
+                        className="break-words py-3 text-sm leading-6 first:pt-0"
+                      >
+                        <strong className="mb-0.5 block text-xs font-semibold text-muted-foreground">
+                          {turn.role === "candidate" ? "You" : "Interviewer"}
+                        </strong>
+                        <span className="text-foreground">{turn.content}</span>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Your conversation transcript will appear here.</p>
+                )}
+              </div>
+            </aside>
+          )}
+        </div>
+
+        <div
+          aria-live="polite"
+          className="min-h-20 border-t border-background/15 px-4 py-4 text-center text-base leading-relaxed sm:px-8"
+        >
+          <p ref={outcome} tabIndex={-1} role="status" className="sr-only">
+            {ending ? "Ending interview…" : label}
+          </p>
+          {latestTurn ? (
+            <p className={cn("mx-auto line-clamp-3 max-w-3xl", latestTurn.role === "candidate" ? "text-background/70" : "text-background")}>
+              {latestTurn.content}
+            </p>
+          ) : (
+            <p className="mx-auto max-w-3xl text-sm text-background/60">
+              {ending ? "Ending interview…" : label}
+            </p>
+          )}
+        </div>
+
+        <footer className="flex flex-wrap items-center justify-center gap-3 border-t border-background/15 px-4 py-4">
+          <span
+            className={cn(
+              "inline-flex size-12 items-center justify-center rounded-full border",
+              isListening
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-background/25 bg-background/10 text-background/70",
+            )}
+            aria-label={isListening ? "Microphone active" : "Microphone waiting"}
+          >
+            {isListening ? <Mic className="size-5" aria-hidden /> : <MicOff className="size-5" aria-hidden />}
+          </span>
+          {attempt && (
+            <>
+              <Button
+                disabled={ending || !hasAnswer}
+                title={!hasAnswer ? "Submit becomes available after your first answer." : undefined}
+                onClick={() => end("submit")}
+                className="h-12 rounded-full bg-ok px-6 font-semibold text-white hover:bg-ok/90"
+              >
+                <CheckCircle2 className="size-4" aria-hidden />
+                Submit
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={ending}
+                onClick={() => cancelDialog.current?.showModal()}
+                className="h-12 rounded-full bg-destructive px-6 font-semibold text-white hover:bg-destructive/90"
+              >
+                <PhoneOff className="size-4" aria-hidden />
+                Cancel interview
+              </Button>
+            </>
+          )}
+        </footer>
+
+        {cancelModal}
+      </motion.div>
+    );
+  }
+
+  // Phase 3: Ended session summary, rendered as one clean Paper card.
+  if (ended) {
+    const submittedCleanly = attempt?.status === "FINISHED" && attempt.reason === "Submitted" && hasAnswer;
+    return (
+      <motion.section
+        initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={transition.reveal}
+        className="space-y-6 rounded-xl border border-border bg-card p-6 sm:p-8"
+      >
+        <div className="space-y-2 border-b border-border pb-5">
+          <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-24 text-2xl font-semibold tracking-tight focus:outline-none">
+            {track.name} interview
+          </h2>
+          <p
+            ref={outcome}
+            tabIndex={-1}
+            role="status"
+            className={cn("text-sm font-medium", submittedCleanly ? "text-ok" : "text-muted-foreground")}
+          >
+            {attempt.reason}
+          </p>
+        </div>
+
+        {error && (
+          <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            {error}
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          {submittedCleanly && (
+            <Link
+              href={`/interviews/${encodeURIComponent(attempt.id)}/report`}
+              className="inline-flex min-h-11 items-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              View scoring report
+            </Link>
+          )}
+          <Button variant="outline" onClick={leave} className="min-h-11 rounded-full px-5">
+            Choose another track
+          </Button>
+        </div>
+
+        {attempt.transcript.length > 0 && (
+          <div className="space-y-3 border-t border-border pt-5">
+            <h3 className="text-sm font-semibold">
+              Transcript <span className="font-normal text-muted-foreground">· newest first</span>
+            </h3>
+            <ol
+              tabIndex={0}
+              className="max-h-80 space-y-2.5 overflow-y-auto rounded-lg focus-visible:outline-2 focus-visible:outline-primary"
+              aria-label="Interview transcript, newest first"
+            >
+              {attempt.transcript.slice().reverse().map((turn, i) => (
+                <li
+                  key={turn.at + (attempt.transcript.length - i)}
+                  className={cn(
+                    "break-words rounded-lg border p-3 text-sm leading-6",
+                    turn.role === "candidate" ? "border-primary/20 bg-secondary/50" : "border-border bg-muted/40",
+                  )}
+                >
+                  <strong className="mb-0.5 block text-xs font-semibold text-muted-foreground">
+                    {turn.role === "candidate" ? "You" : "Interviewer"}
+                  </strong>
+                  {turn.content}
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </motion.section>
+    );
+  }
+
+  // Phase 1: Google Meet-style Pre-Join Green Room (left studio preview + right join panel).
+  return (
+    <motion.section
+      initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={transition.reveal}
+      className="space-y-5"
+    >
+      {!attempt && (
+        <button
+          type="button"
+          onClick={() => { stopMicPreview(); leave(); }}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          All tracks
+        </button>
       )}
-      {ended && <Button onClick={leave}>Choose another track</Button>}
-    </div>
-    {attempt && !ended && !hasAnswer &&
-      <p className="text-sm text-muted-foreground">Submit becomes available after your first answer.</p>}
-    {attempt && attempt.transcript.length > 0 && <>
-      <h3 className="font-semibold">Transcript <span className="text-sm font-normal text-muted-foreground">· newest first</span></h3>
-      <ol tabIndex={0} className="max-h-96 space-y-3 overflow-y-auto rounded-lg focus-visible:outline-2 focus-visible:outline-primary" aria-label="Interview transcript, newest first">
-      {attempt.transcript.slice().reverse().map((turn, i) => <li key={turn.at + (attempt.transcript.length - i)} className="break-words rounded-lg bg-muted/50 p-3">
-        <strong className="block text-sm">{turn.role === "candidate" ? "You" : "Interviewer"}</strong>{turn.content}
-      </li>)}
-    </ol></>}
-  </section>;
+
+      <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr] lg:items-start">
+        {/* Left: Google Meet studio preview tile with interactive mic check */}
+        <div className="overflow-hidden rounded-2xl border border-border bg-foreground text-background">
+          <div className="relative flex aspect-video min-h-68 flex-col items-center justify-center gap-3.5 p-6 pb-14">
+            <div className="absolute left-4 top-4 rounded-md bg-background/10 px-2.5 py-1 text-xs font-medium text-background/90">
+              {track.name} · Voice room
+            </div>
+            {attempt && (
+              <div className="absolute right-4 top-4 flex items-center gap-1.5 rounded-md border border-background/20 bg-foreground/80 px-2.5 py-1 text-background">
+                <Clock3 className="size-3.5 text-background/70" aria-hidden />
+                <Countdown {...attempt} />
+              </div>
+            )}
+
+            <div className="size-24 overflow-hidden rounded-full border-2 border-background/25 sm:size-28">
+              <InterviewerAvatar className="size-full" />
+            </div>
+
+            <div className="text-center">
+              <p className="text-sm font-semibold text-background">Your interviewer is ready</p>
+              <p className="mt-0.5 text-xs text-background/65">
+                {micCheck === "active"
+                  ? "Microphone is picking up audio"
+                  : micCheck === "denied"
+                    ? "Microphone permission was blocked"
+                    : "Opens full screen when you join"}
+              </p>
+            </div>
+
+            <StageBars active={micCheck === "active"} level={Math.max(0.15, micLevel)} tone="cobalt" />
+
+            <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 border-t border-background/15 px-4 py-2.5">
+              <span className="text-xs text-background/70">Audio only · Transcript saved</span>
+              <button
+                type="button"
+                onClick={() => void toggleMicPreview()}
+                className={cn(
+                  "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors",
+                  micCheck === "active"
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-background/25 text-background hover:bg-background/10",
+                )}
+              >
+                {micCheck === "active" ? <Mic className="size-3.5" aria-hidden /> : <MicOff className="size-3.5" aria-hidden />}
+                {micCheck === "active" ? "Stop mic test" : "Test microphone"}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Clean Meet-style Join panel */}
+        <div className="space-y-5 rounded-2xl border border-border bg-card p-6">
+          <div className="space-y-2">
+            <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-24 text-2xl font-semibold tracking-tight focus:outline-none">
+              {track.name} interview
+            </h2>
+            <div className="flex flex-wrap items-center gap-4 pt-1 text-sm text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                <Clock3 className="size-4 text-primary" aria-hidden />
+                {durationLabel(track.durationSeconds)}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Timer className="size-4 text-muted-foreground" aria-hidden />
+                {track.inactivityTimeoutSeconds}s silence timeout
+              </span>
+            </div>
+          </div>
+
+          {track.topics.length > 0 && (
+            <div className="space-y-2 border-t border-border pt-4">
+              <p className="text-xs font-medium text-muted-foreground">Topics covered</p>
+              <ul className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
+                {track.topics.map((name) => (
+                  <li key={name} className="flex items-center gap-2 text-sm text-foreground">
+                    <Check className="size-3.5 shrink-0 text-primary" aria-hidden />
+                    <span>{name}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <p ref={outcome} tabIndex={-1} role="status" className="text-sm font-medium text-foreground empty:sr-only">
+            {ending ? "Ending interview…" : label}
+          </p>
+
+          {error && (
+            <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
+              {error}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <motion.div
+              whileTap={reducedMotion ? undefined : { scale: scale.press }}
+              transition={spring.press}
+              className="flex-1"
+            >
+              <Button onClick={start} disabled={ending} className="h-12 w-full rounded-full px-6 text-sm font-semibold">
+                <Mic className="size-4" aria-hidden />
+                {attempt ? "Resume interview" : "Start interview"}
+              </Button>
+            </motion.div>
+            {!attempt && (
+              <Button
+                variant="outline"
+                onClick={() => { stopMicPreview(); leave(); }}
+                className="h-12 rounded-full px-5"
+              >
+                Change track
+              </Button>
+            )}
+          </div>
+
+          {attempt && (
+            <div className="space-y-2 border-t border-border pt-4">
+              <div className="flex flex-wrap gap-2">
+                <Button disabled={ending || !hasAnswer} onClick={() => end("submit")} variant="secondary" className="min-h-10 rounded-full px-4">
+                  <CheckCircle2 className="size-4" aria-hidden />
+                  Submit
+                </Button>
+                <Button variant="outline" disabled={ending} onClick={() => cancelDialog.current?.showModal()} className="min-h-10 rounded-full px-4">
+                  Cancel interview
+                </Button>
+              </div>
+              {!hasAnswer && <p className="text-xs text-muted-foreground">Submit becomes available after your first answer.</p>}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
+            <KeyRound className="size-3.5 shrink-0" aria-hidden />
+            <span>Uses your Gemini key.</span>
+            <Link className="font-medium text-primary underline underline-offset-4" href="/settings/profile#interview-gemini-key">
+              Manage your Gemini interview key
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {cancelModal}
+    </motion.section>
+  );
+}
+
+export function VoiceRoom(props: {
+  track: InterviewTrackView;
+  resumed: AttemptView | null;
+  leave: () => void;
+  headingRef?: RefObject<HTMLHeadingElement | null>;
+}) {
+  return (
+    <ReducedMotionConfig>
+      <VoiceRoomInner {...props} />
+    </ReducedMotionConfig>
+  );
 }
