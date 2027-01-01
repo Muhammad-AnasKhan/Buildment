@@ -144,6 +144,11 @@ export function formatPlayerClock(seconds: number): string {
 /** Speeds offered in the player, slowest first. */
 export const AUDIOBOOK_SPEEDS: readonly number[] = [0.75, 1, 1.25, 1.5, 1.75, 2];
 
+/** The speeds to offer, with the one in use added if it is not a standard one, so the control can show it. */
+export function speedChoices(current: number): readonly number[] {
+  return AUDIOBOOK_SPEEDS.includes(current) ? AUDIOBOOK_SPEEDS : [...AUDIOBOOK_SPEEDS, current].sort((a, b) => a - b);
+}
+
 /** Sleep timer choices in minutes; "end" stops at the end of the current chapter. */
 export const SLEEP_CHOICES: readonly (number | "end")[] = [5, 15, 30, 45, 60, "end"];
 

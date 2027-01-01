@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Check, ChevronDown, ListOrdered, Moon, SkipBack, SkipForward } from "lucide-react";
 import { useAudiobookStore } from "@/lib/audiobook-progress";
 import {
-  AUDIOBOOK_SPEEDS,
   SKIP_BACK_SECONDS,
   SKIP_FORWARD_SECONDS,
   SLEEP_CHOICES,
@@ -16,7 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useAudiobookPlayer } from "./audiobook-player";
 import { BookCover } from "./book-cover";
-import { PlayPauseIcon, SkipIcon, focusRing, playLabel } from "./player-controls";
+import { PlayPauseIcon, SkipIcon, SpeedSelect, focusRing, playLabel } from "./player-controls";
 
 function sleepLabel(sleep: number | "end" | null): string {
   if (sleep === null) return "Sleep timer";
@@ -202,20 +201,7 @@ export function NowPlaying() {
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-3">
-            <label className="relative">
-              <span className="sr-only">Playback speed</span>
-              <select
-                value={speed}
-                onChange={(event) => player.setSpeed(Number(event.target.value))}
-                className={cn("min-h-11 w-full cursor-pointer appearance-none rounded-md border-2 border-input bg-card px-3 text-center text-[15px] font-bold tabular-nums hover:border-primary", focusRing)}
-              >
-                {(AUDIOBOOK_SPEEDS.includes(speed) ? AUDIOBOOK_SPEEDS : [...AUDIOBOOK_SPEEDS, speed].sort((a, b) => a - b)).map((option) => (
-                  <option key={option} value={option}>
-                    {option}x speed
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SpeedSelect speed={speed} onChange={player.setSpeed} className="w-full px-3" />
             <label className="relative">
               <span className="sr-only">Sleep timer</span>
               <Moon aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -241,14 +227,7 @@ export function NowPlaying() {
               </select>
             </label>
           </div>
-          <div className="mt-4 flex items-center justify-between gap-3 text-sm">
-            <Link
-              href={`/courses/${book.slug}/${track.slug}`}
-              onClick={() => player.setExpanded(false)}
-              className={cn("rounded-sm font-bold text-primary underline-offset-4 hover:underline", focusRing)}
-            >
-              Read this chapter
-            </Link>
+          <div className="mt-4 flex justify-center text-sm">
             <button type="button" onClick={player.close} className={cn("rounded-sm font-bold text-muted-foreground hover:text-foreground", focusRing)}>
               Stop and close
             </button>
