@@ -90,6 +90,16 @@ it("uses the owner’s report and removes courses that leave the catalog", async
   expect(await read()).not.toContainEqual(match);
 });
 
+it("keeps cancelled attempts in the owner’s history only", async () => {
+  await post("cancel").expect(200);
+  const url = "/api/v1/interviews/history";
+  await auth(api.get(url + "?page=-1")).expect(400);
+  const result = (await auth(api.get(url)).expect(200)).body.data;
+  expect(result.items).toMatchObject([{ id, status: "Cancelled", score: null, report: null }]);
+  const other = (await createSession(fx.mentor.id)).sessionToken;
+  expect((await api.get(url).auth(other, { type: "bearer" }).expect(200)).body.data.items).toEqual([]);
+});
+
 it("excludes active and abandoned attempts with saved answers", async () => {
   await get().expect(404);
   await post("report").expect(404);
