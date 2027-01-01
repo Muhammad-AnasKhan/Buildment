@@ -545,6 +545,8 @@ model AiInterviewSession {
   voiceLease String?
   voiceUntil DateTime?
   rubricVersion Int?
+  rubricSnapshot Json?
+  report InterviewReport?
   status     AiInterviewStatus @default(ACTIVE)
   /// Resume or project text the learner pasted, when the block asks for it.
   context    String?           @db.Text
@@ -3157,6 +3159,31 @@ model InterviewSettings {
   defaultDurationSeconds   Int      @default(1500)
   inactivityTimeoutSeconds Int      @default(60)
   updatedAt                DateTime @default(now()) @updatedAt
+}
+
+enum InterviewReportStatus {
+  PENDING
+  EVALUATING
+  READY
+  FAILED
+}
+
+model InterviewReport {
+  sessionId      String                @id
+  session        AiInterviewSession    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  status         InterviewReportStatus @default(PENDING)
+  runId          String?
+  errorCode      String?
+  overallScore   Int?
+  scoringVersion Int?
+  rubricVersion  Int?
+  model          String?
+  result         Json?
+  evaluatedAt    DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  @@index([status, updatedAt])
 }
 
 /// One daily puzzle of one game (shared/games/catalog.ts), the same for everybody. Made at random by

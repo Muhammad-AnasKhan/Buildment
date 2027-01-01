@@ -485,3 +485,9 @@ AiCredential is unique per user and purpose. GENERAL keeps the original encrypte
 A standalone AiInterviewSession has a per-user requestId and a rubricVersion. A partial unique index prevents two active track sessions per learner. The voiceLease identifies the worker's connection and voiceUntil bounds its lifetime after a disconnect. lastUserSpeechAt records accepted candidate transcripts. The ordered transcript contains questions and answers, never audio or credentials.
 
 Manual submission uses FINISHED. Expiration, inactivity, disconnection and explicit cancellation use ABANDONED with endReason and cancelledAt. The server calculates expiration from createdAt and configuredDurationSeconds. Block session behavior stays unchanged.
+
+## Interview scoring reports
+
+New track attempts carry a private rubricSnapshot. Manual submission creates one InterviewReport in the same transaction. Its sessionId is both the primary key and the cascading foreign key. The session owns access to the report.
+
+The worker claims PENDING rows with a runId. Only the current run may publish a READY result. FAILED rows require an explicit retry. A completed report stores its evaluation date, model, overall score and scoring and rubric versions alongside validated JSON containing topic and answer scores, feedback, elapsed time and coverage. Unassessed topics have null scores. Legacy submissions require the same rubric version before evaluation.
