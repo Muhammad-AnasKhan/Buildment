@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   field: { gap: 6 },
   labels: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   // The gap is on the box: Android puts its own, smaller one inside a text field.
-  box: { borderRadius: radius, borderWidth: 1, borderColor: color.line, backgroundColor: color.card, paddingHorizontal: 12 },
+  box: { borderRadius: radius, borderWidth: 1, borderColor: color.field, backgroundColor: color.card, paddingHorizontal: 12 },
   boxFocused: { borderColor: color.cobalt },
   input: { minHeight: touch, fontFamily: font.body, fontSize: 17, color: color.ink, outlineWidth: 0, outlineColor: "transparent" },
 });
