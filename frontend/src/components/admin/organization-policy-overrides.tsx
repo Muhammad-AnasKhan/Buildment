@@ -7,7 +7,7 @@ import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 
 const keys: Array<keyof OrganizationPolicySettings> = [
-  "joinMode", "instructorsCanCreateClasses", "learnersCanJoinClasses", "fullSeatBehavior", "reportsEnabled", "csvExportsEnabled",
+  "joinMode", "instructorsCanCreateClasses", "learnersCanJoinClasses", "fullSeatBehavior", "reportsEnabled", "csvExportsEnabled", "certificatesEnabled",
 ];
 
 export function OrganizationPolicyOverrides({ organizationId, initial }: { organizationId: string; initial: OrganizationPolicyView }) {
@@ -39,7 +39,7 @@ export function OrganizationPolicyOverrides({ organizationId, initial }: { organ
     finally { setBusy(false); }
   }
 
-  const booleanOverride = (key: "instructorsCanCreateClasses" | "learnersCanJoinClasses" | "reportsEnabled" | "csvExportsEnabled", label: string) => (
+  const booleanOverride = (key: "instructorsCanCreateClasses" | "learnersCanJoinClasses" | "reportsEnabled" | "csvExportsEnabled" | "certificatesEnabled", label: string) => (
     <div className="flex flex-wrap items-center gap-3 text-sm"><label className="flex items-center gap-2"><input type="checkbox" checked={enabled.has(key)} onChange={(event) => setActive(key, event.target.checked)} />Force {label}</label><select disabled={!enabled.has(key)} value={String(overrides[key] ?? initial.settings[key])} onChange={(event) => setOverrides({ ...overrides, [key]: event.target.value === "true" })} className="h-9 rounded-md border border-input bg-background px-2"><option value="true">Enabled</option><option value="false">Disabled</option></select></div>
   );
 
@@ -52,6 +52,7 @@ export function OrganizationPolicyOverrides({ organizationId, initial }: { organ
       <label className="flex flex-wrap items-center gap-3 text-sm"><input type="checkbox" checked={enabled.has("fullSeatBehavior")} onChange={(event) => setActive("fullSeatBehavior", event.target.checked)} />Force full-seat behavior<select disabled={!enabled.has("fullSeatBehavior")} value={overrides.fullSeatBehavior ?? initial.settings.fullSeatBehavior} onChange={(event) => setOverrides({ ...overrides, fullSeatBehavior: event.target.value as OrganizationPolicySettings["fullSeatBehavior"] })} className="h-9 rounded-md border border-input bg-background px-2"><option value="REJECT">Reject class join</option><option value="UNPAID_JOIN">Allow unfunded class join</option></select></label>
       {booleanOverride("reportsEnabled", "reports")}
       {booleanOverride("csvExportsEnabled", "CSV export")}
+      {booleanOverride("certificatesEnabled", "organization certificates")}
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}{message ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
       <Button type="button" variant="outline" loading={busy} disabled={busy} onClick={() => void save()}>Save platform overrides</Button>
     </section>

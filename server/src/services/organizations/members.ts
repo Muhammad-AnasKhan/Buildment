@@ -5,6 +5,7 @@ import {
   type MyOrganizationsView,
   type OrganizationDetail,
   type OrganizationInvitePreview,
+  type OrganizationClassOnlyStudentRow,
   type OrganizationInviteRow,
   type OrganizationInviteState,
   type OrganizationRole,
@@ -276,7 +277,7 @@ export async function loadOrganization(user: SessionUser, organizationId: string
   const classIds = organization.classes.map((item) => item.id);
   const [classMembers, classCourses] = classIds.length
     ? await Promise.all([
-        prisma.teachingClassMember.findMany({ where: { classId: { in: classIds } }, select: { classId: true, userId: true } }),
+        prisma.teachingClassMember.findMany({ where: { classId: { in: classIds } }, select: { classId: true, userId: true, joinedAt: true } }),
         prisma.teachingClassCourse.findMany({ where: { classId: { in: classIds } }, select: { courseId: true } }),
       ])
     : [[], []];
@@ -310,6 +311,41 @@ export async function loadOrganization(user: SessionUser, organizationId: string
 
   const classesByTeacher = new Map<string, number>();
   for (const item of organization.classes) classesByTeacher.set(item.teacherId, (classesByTeacher.get(item.teacherId) ?? 0) + 1);
+
+  // Class students who never joined the organisation. A mentor sees only the classes they teach.
+  const memberIds = new Set(organization.members.map((member) => member.userId));
+  const visibleClassIds = role === "ADMIN"
+    ? new Set(classIds)
+    : role === "MENTOR"
+      ? new Set(organization.classes.filter((item) => item.teacherId === user.id).map((item) => item.id))
+      : new Set<string>();
+  const classOnly = new Map<string, { classIds: string[]; joinedAt: Date }>();
+  for (const cm of classMembers) {
+    if (memberIds.has(cm.userId) || !visibleClassIds.has(cm.classId)) continue;
+    const row = classOnly.get(cm.userId);
+    if (!row) classOnly.set(cm.userId, { classIds: [cm.classId], joinedAt: cm.joinedAt });
+    else {
+      row.classIds.push(cm.classId);
+      if (cm.joinedAt < row.joinedAt) row.joinedAt = cm.joinedAt;
+    }
+  }
+  const classOnlyUsers = classOnly.size
+    ? await prisma.user.findMany({ where: { id: { in: [...classOnly.keys()] } }, select: { id: true, name: true, email: true, image: true } })
+    : [];
+  const showEmails = isAdmin || (role === "MENTOR" && policy.effective.reportsEnabled);
+  const classOnlyStudents: OrganizationClassOnlyStudentRow[] = classOnlyUsers
+    .map((person) => {
+      const row = classOnly.get(person.id)!;
+      return {
+        userId: person.id,
+        name: person.name ?? "Unnamed",
+        email: showEmails ? person.email : null,
+        image: person.image ?? null,
+        classIds: row.classIds,
+        joinedAt: row.joinedAt.toISOString(),
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   const invites: OrganizationInviteRow[] = (organization.invites || []).map((invite) => ({
     id: invite.id,
@@ -353,6 +389,7 @@ export async function loadOrganization(user: SessionUser, organizationId: string
       classCount: classesByTeacher.get(member.userId) ?? 0,
       classIds: role === "LEARNER" ? [] : Array.from(classesByUser.get(member.userId) ?? []),
     })),
+    classOnlyStudents,
     invites,
     pendingJoinRequests: pendingJoinRequests.map((request) => ({ id: request.id, userId: request.userId, name: request.user.name ?? "Unnamed", email: request.user.email, createdAt: request.createdAt.toISOString() })),
     classes: organization.classes.map((item) => ({

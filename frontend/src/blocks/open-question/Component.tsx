@@ -29,8 +29,10 @@ export async function OpenQuestionComponent({
   urlRequired?: boolean;
   urlHint?: string;
 }) {
-  // Direct prop authoring fallback
-  if (prompt) {
+  // Props written in the MDX are only for blocks with no id (the sample gallery). A lesson block always
+  // renders from the API below: that is where the saved answer and feedback live, and its config has no
+  // answers. Passing the props on would drop both and send the correct answers to the browser.
+  if (!id && prompt) {
     const clientConfig: SanitizedOpenQuestionConfig = {
       prompt,
       minWords,

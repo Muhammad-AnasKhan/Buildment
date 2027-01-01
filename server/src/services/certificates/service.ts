@@ -27,6 +27,7 @@ import { notifyCertificateIssued } from "../notifications/events.js";
 import { queueMilestoneKudos } from "../kudos/service.js";
 import { kudosForCourseFinished } from "../kudos/milestones.js";
 import { logger } from "../../utils/logger.js";
+import { getOrganizationPolicy } from "../organizations/policies.js";
 
 // Certificates are automatic on course completion once every capstone has an AI pass.
 // The platform template is stored in AppSetting; issued names and course titles are snapshots.
@@ -35,31 +36,64 @@ function courseCode(slug?: string): string {
   return (slug ?? "COURSE").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) || "COURSE";
 }
 
-function settingsFor(course: { certificate: Prisma.JsonValue | null; certificateTemplate?: string | null; title?: string; slug?: string; mentor?: { name: string | null } }, platform: PlatformCertificateSettings): ResolvedCertificateSettings | null {
+type IssuanceCertificateSettings = ResolvedCertificateSettings & { organizationId: string | null };
+
+/**
+ * The organisation's id and name when the course belongs to an organisation that issues its own
+ * certificates (its policy turns them on), or null.
+ */
+async function academyIssuer(organizationId: string | null | undefined): Promise<{ id: string; name: string } | null> {
+  if (!organizationId) return null;
+  const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { id: true, name: true } });
+  if (!organization) return null;
+  const policy = await getOrganizationPolicy(organizationId);
+  return policy.effective.certificatesEnabled ? organization : null;
+}
+
+function settingsFor(
+  course: { certificate: Prisma.JsonValue | null; certificateTemplate?: string | null; title?: string; slug?: string; mentor?: { name: string | null } },
+  platform: PlatformCertificateSettings,
+  academy: { id: string; name: string } | null = null,
+): IssuanceCertificateSettings | null {
   const parsed = course.certificate ? CertificateSettingsSchema.safeParse(course.certificate) : null;
   if (parsed?.success) return {
     ...parsed.data,
     title: parsed.data.title ?? course.title ?? "Course completion",
     code: parsed.data.code ?? courseCode(course.slug),
     template: certificateTemplateId(course.certificateTemplate ?? parsed.data.template),
-    organization: platform.organization,
+    organization: academy?.name ?? platform.organization,
+    organizationId: academy?.id ?? null,
     program: platform.program,
     issuer: { ...parsed.data.issuer, name: parsed.data.issuer.name ?? platform.issuerName },
     imageData: platform.imageData ?? parsed.data.imageData,
   };
+  // An academy issues certificates for its own courses even while the platform-wide default is off. It
+  // issues in its own name and the course's mentor signs (issuer name left empty).
+  if (academy) return { program: academy.name, title: course.title ?? "Course completion", code: courseCode(course.slug), template: certificateTemplateId(course.certificateTemplate), organization: academy.name, organizationId: academy.id, prefix: "ED", issuer: {}, skills: [], imageData: platform.imageData ?? undefined };
   if (!platform.enabled) return null;
-  return { program: platform.program, title: course.title ?? "Course completion", code: courseCode(course.slug), template: certificateTemplateId(course.certificateTemplate), organization: platform.organization, prefix: "ED", issuer: { name: platform.issuerName }, skills: [], imageData: platform.imageData ?? undefined };
+  return { program: platform.program, title: course.title ?? "Course completion", code: courseCode(course.slug), template: certificateTemplateId(course.certificateTemplate), organization: platform.organization, organizationId: null, prefix: "ED", issuer: { name: platform.issuerName }, skills: [], imageData: platform.imageData ?? undefined };
+}
+
+/**
+ * True when an organisation issued this certificate in its own name. Uses the id/name snapshot saved
+ * on the certificate at issuance so detaching or deleting the course's organisation later does not
+ * change the issuer shown on LinkedIn.
+ */
+function issuedByAcademy(certificate: Pick<Certificate, "organization" | "organizationId">): boolean {
+  return Boolean(certificate.organizationId && certificate.organization);
 }
 
 export function toCertificateView(certificate: Certificate, organization: string, imageData: string | null = null): CertificateView {
   const verifyUrl = `${env.APP_URL}/verify/${certificate.code}`;
+  const academy = issuedByAcademy(certificate);
   return {
     code: certificate.code,
     template: certificateTemplateId(certificate.template),
     recipientName: certificate.recipientName,
     title: certificate.title,
     program: certificate.program,
-    organization,
+    // The name saved when it was issued wins; older certificates show the current setting.
+    organization: certificate.organization ?? organization,
     issuerName: certificate.issuerName,
     issuerTitle: certificate.issuerTitle,
     skills: certificate.skills,
@@ -71,8 +105,10 @@ export function toCertificateView(certificate: Certificate, organization: string
     imageUrl: `${verifyUrl}/opengraph-image`,
     linkedInAddUrl: linkedInAddToProfileUrl({
       name: certificate.title,
-      organizationId: env.CERTIFICATE_LINKEDIN_ORG_ID,
-      organizationName: LINKEDIN_ISSUER_NAME,
+      // An academy's certificate names the academy on LinkedIn too, as free text: Edorax's company page
+      // would credit the wrong issuer.
+      organizationId: academy ? null : env.CERTIFICATE_LINKEDIN_ORG_ID,
+      organizationName: academy && certificate.organization ? certificate.organization : LINKEDIN_ISSUER_NAME,
       issuedAt: certificate.issuedAt,
       certUrl: verifyUrl,
       certId: certificate.code,
@@ -170,7 +206,7 @@ async function loadLearnerEnrollment(courseSlug: string, user: SessionUser | und
   if (!user) throw new UnauthorizedError();
   const course = await prisma.course.findUnique({
     where: { slug: courseSlug },
-    select: { id: true, slug: true, title: true, certificate: true, certificateTemplate: true, mentor: { select: { name: true } } },
+    select: { id: true, slug: true, title: true, certificate: true, certificateTemplate: true, organizationId: true, mentor: { select: { name: true } } },
   });
   if (!course) throw new NotFoundError("Course not found");
   const enrollment = await prisma.enrollment.findUnique({
@@ -179,7 +215,7 @@ async function loadLearnerEnrollment(courseSlug: string, user: SessionUser | und
   });
   if (!enrollment) throw new ForbiddenError("You are not enrolled in this course.");
   const platform = await getPlatformCertificateSettings();
-  return { course, enrollment, settings: settingsFor(course, platform), platform };
+  return { course, enrollment, settings: settingsFor(course, platform, await academyIssuer(course.organizationId)), platform };
 }
 
 export async function getMyCertificate(courseSlug: string, user: SessionUser | undefined): Promise<MyCertificateState> {
@@ -194,7 +230,9 @@ export async function getMyCertificate(courseSlug: string, user: SessionUser | u
   const learner = await prisma.user.findUnique({ where: { id: user!.id }, select: { name: true } });
   return {
     eligibility,
-    certificate: enrollment.certificate ? toCertificateView(enrollment.certificate, settings?.organization ?? platform.organization, settings?.imageData ?? platform.imageData) : null,
+    certificate: enrollment.certificate
+      ? toCertificateView(enrollment.certificate, settings?.organization ?? platform.organization, settings?.imageData ?? platform.imageData)
+      : null,
     suggestedName: learner?.name ?? null,
   };
 }
@@ -205,11 +243,11 @@ const NAME = /^[\p{L}\p{M}][\p{L}\p{M}' .-]{1,79}$/u;
 export async function issueCertificateAutomatically(enrollmentId: string): Promise<void> {
   const enrollment = await prisma.enrollment.findUnique({
     where: { id: enrollmentId },
-    include: { certificate: true, user: { select: { id: true, name: true, email: true } }, course: { select: { id: true, slug: true, title: true, certificate: true, certificateTemplate: true, mentor: { select: { name: true } } } } },
+    include: { certificate: true, user: { select: { id: true, name: true, email: true } }, course: { select: { id: true, slug: true, title: true, certificate: true, certificateTemplate: true, organizationId: true, mentor: { select: { name: true } } } } },
   });
   if (!enrollment?.user || enrollment.certificate || (!enrollment.completedAt && enrollment.percentComplete < 100)) return;
   const platform = await getPlatformCertificateSettings();
-  const settings = settingsFor(enrollment.course, platform);
+  const settings = settingsFor(enrollment.course, platform, await academyIssuer(enrollment.course.organizationId));
   if (!settings) return;
   const eligibility = await certificateEligibility(enrollment, settings);
   if (!eligibility.eligible) return;
@@ -221,7 +259,7 @@ export async function issueCertificateAutomatically(enrollmentId: string): Promi
         code: newCertificateCode(settings), userId: enrollment.user.id, courseId: enrollment.course.id,
         enrollmentId: enrollment.id, recipientName, program: settings.program, title: settings.title, template: settings.template,
         issuerName: settings.issuer.name ?? enrollment.course.mentor.name ?? platform.issuerName,
-        issuerTitle: settings.issuer.title ?? null, skills: settings.skills,
+        issuerTitle: settings.issuer.title ?? null, organization: settings.organization, organizationId: settings.organizationId, skills: settings.skills,
         evidence: eligibility.evidence as unknown as Prisma.InputJsonValue,
       } });
       // Email only a fresh completion. A certificate backfilled for a course finished long ago (the
@@ -268,6 +306,8 @@ export async function claimCertificate(courseSlug: string, user: SessionUser | u
           // The course's trainer signs unless course.yaml names someone else.
           issuerName: settings.issuer.name ?? course.mentor.name ?? platform.issuerName ?? LINKEDIN_ISSUER_NAME,
           issuerTitle: settings.issuer.title ?? null,
+          organization: settings.organization,
+          organizationId: settings.organizationId,
           skills: settings.skills,
           evidence: eligibility.evidence as unknown as Prisma.InputJsonValue,
         },
