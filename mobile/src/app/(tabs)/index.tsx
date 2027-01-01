@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { CarryOnListening } from "@/components/carry-on";
+import { CourseRow } from "@/components/course-row";
 import { Cover } from "@/components/cover";
 import { CourseGhost } from "@/components/ghosts";
 import { Icon } from "@/components/icon";
@@ -10,7 +11,7 @@ import { SavedCourses } from "@/components/saved-courses";
 import { Screen } from "@/components/screen";
 import { color, gutter } from "@/components/theme";
 import { Today } from "@/components/today";
-import { Button, Empty, Link, ProgressBar, Row, Rows, Section, Stale, T } from "@/components/ui";
+import { Button, Empty, Link, ProgressBar, Rows, Section, Stale, T } from "@/components/ui";
 import { Week } from "@/components/week";
 import { Wordmark } from "@/components/wordmark";
 import type { DashboardCourse } from "@/lib/api-types";
@@ -80,13 +81,13 @@ export default function LearnScreen() {
         <Section title={next ? "Your other courses" : "Your courses"}>
           <Rows>
             {others.map((course, index) => (
-              <Row
+              <CourseRow
                 key={course.id}
-                front={<Cover url={course.coverUrl} slug={course.slug} ratio={4 / 3} style={styles.thumb} />}
-                title={splitTitle(course.title).name}
+                title={course.title}
+                coverUrl={course.coverUrl}
+                slug={course.slug}
                 text={stateLabel(course)}
                 last={index === others.length - 1}
-                end={<Icon name="chevron-forward" size={18} color={color.muted} />}
                 onPress={() => router.push(hrefFor({ kind: "course", course: course.slug }))}
               />
             ))}
@@ -154,6 +155,5 @@ const styles = StyleSheet.create({
   bleed: { marginHorizontal: -gutter },
   name: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: -8 },
   progress: { flexDirection: "row", alignItems: "center", gap: 12 },
-  thumb: { width: 76 },
   marked: { gap: 8 },
 });
