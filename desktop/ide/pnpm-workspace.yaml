@@ -12,3 +12,25 @@ allowBuilds:
 overrides:
   '@vscode/windows-ca-certs': file:./vendor/windows-ca-certs
   drivelist: file:./vendor/drivelist
+  "@isaacs/nonrecursive-glob-match": ^1.1.15
+  "@tootallnate/once@1": 2.0.1
+  axios: 1.22.0
+  cross-spawn: 7.1.1
+  dompurify: 3.5.0
+  engine.io: 6.6.13
+  "glob@>=9 <15": 15.0.14
+  hono: 4.13.26
+  "js-yaml@4": 4.3.3
+  "semver@6": 6.3.2
+  "semver@7": ^7.8.6
+  serialize-javascript: ^7.1.4
+  tar: 8.2.1
+  unzipper: 0.12.5
+  "uuid@7 || 8": 11.1.1
+  ws: 8.23.4
+  zod: ^4.6.7
+  decompress: file:vendor/decompress-cjs
+  "minimatch@>=9 <11.0.25": 11.0.33
+minimumReleaseAgeExclude:
+  - "@isaacs/nonrecursive-glob-match@1.1.15"
+  - minimatch@11.0.33

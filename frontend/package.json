@@ -81,7 +81,7 @@
     "tailwindcss": "^4",
     "typescript": "^5",
     "unkernel": "0.2.0-261127-3b71fa5",
-    "vitest": "^4.1.10",
+    "vitest": "^4.1.12",
     "wrangler": "^4.172.0"
   }
 }
