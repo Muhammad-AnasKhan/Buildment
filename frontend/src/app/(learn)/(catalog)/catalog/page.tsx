@@ -10,9 +10,10 @@ import { withoutGuidedTracks } from "@/lib/guided-labs";
 import { CatalogCourseCard } from "@/components/learn/catalog-course-card";
 import { CatalogCategoryTiles } from "@/components/learn/catalog-category-tiles";
 import { CatalogFilterForm } from "@/components/learn/catalog-filters";
-import { CATALOG_TOPICS, filterCourses, parseCatalogFilters, sortCatalog, topicsForCourse } from "@/lib/catalog-filters";
+import { CATALOG_TOPICS, catalogCategoryAddress, categoryPreview, filterCourses, parseCatalogFilters, sortCatalog, topicsForCourse } from "@/lib/catalog-filters";
 import { courseAuthor, descriptionWithoutAuthor } from "@/lib/course-facts";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Dot } from "@/components/brand/dot";
@@ -117,7 +118,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   const counts = Object.fromEntries(COURSE_CATEGORIES.map((category) => [category, 0])) as Record<CourseCategory, number>;
   for (const course of matching) counts[course.category] += 1;
 
-  // "All" shows every category as its own section; filters narrow each section.
+  // "All" shows the first courses of every category; a category tab or a search shows them all.
   const sections = COURSE_CATEGORY_INFO.filter((category) => active === null || category.value === active)
     .map((category) => ({ ...category, courses: shown.filter((course) => course.category === category.value) }))
     .filter((section) => section.courses.length > 0);
@@ -127,7 +128,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   // With nothing to show, three courses to look at instead: from the chosen category when there is one.
   const suggestions = sortCatalog(courses.filter((course) => active === null || course.category === active), "recommended").slice(0, 3);
   const { category: _category, welcome: _welcome, occupation: _occupation, field: _field, ...kept } = params;
-  const everywhereHref = `/catalog?${new URLSearchParams(Object.entries(kept).filter((entry): entry is [string, string] => Boolean(entry[1])))}`;
+  const everywhereHref = catalogCategoryAddress(undefined, kept);
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
@@ -136,11 +137,11 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
         <p className="mt-2 max-w-2xl text-lg text-muted-foreground">
           {user ? "Explore the catalog and find the next course for your learning goals." : "Preview the first module of public courses free, with no account."}
         </p>
+        {courses.length > 0 ? <CatalogCategoryTiles counts={counts} total={matching.length} active={active} query={kept} /> : null}
         {courses.length > 0 ? (
           // The words are left out of the key: a new form after every search would lose the cursor while typing.
           <CatalogFilterForm key={JSON.stringify([params.category, { ...filters, query: null }])} category={params.category} filters={filters} topics={topics} levels={levels} clearHref={active && params.category ? `/catalog?category=${encodeURIComponent(params.category)}` : "/catalog"} />
         ) : null}
-        {courses.length > 0 ? <CatalogCategoryTiles counts={counts} total={matching.length} active={active} query={kept} /> : null}
         {filtering ? (
           <p role="status" className="mt-5 text-base font-bold">
             {shown.length === 1 ? "1 course matches" : `${shown.length} courses match`}
@@ -186,15 +187,33 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
           ) : null}
         </>
       ) : (
-        sections.map((section) => (
-          <section key={section.value} aria-labelledby={`catalog-${section.param}`} className="mt-10">
-            <h2 id={`catalog-${section.param}`} className="text-2xl tracking-[-0.02em]">
-              {section.label}
-            </h2>
-            <p className="mt-1 text-base text-muted-foreground">{section.description}</p>
-            <CourseGrid courses={section.courses} />
-          </section>
-        ))
+        sections.map((section) => {
+          const preview = categoryPreview(section.courses, { category: active !== null, filtering });
+          return (
+            <section key={section.value} aria-labelledby={`catalog-${section.param}`} className="mt-9">
+              <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
+                <div>
+                  {/* On a category tab the tab already says the name. */}
+                  <h2 id={`catalog-${section.param}`} className={active === null ? "text-2xl tracking-[-0.02em]" : "sr-only"}>
+                    {section.label}
+                  </h2>
+                  <p className="mt-1 text-base text-muted-foreground">{section.description}</p>
+                </div>
+                {preview.length < section.courses.length ? (
+                  <Link
+                    href={catalogCategoryAddress(section.param, kept)}
+                    className="inline-flex min-h-11 items-center gap-1.5 text-base font-bold text-primary outline-none hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  >
+                    See all {section.courses.length}
+                    <span className="sr-only"> {section.label} courses</span>
+                    <ArrowRight className="size-4" aria-hidden />
+                  </Link>
+                ) : null}
+              </div>
+              <CourseGrid courses={preview} />
+            </section>
+          );
+        })
       )}
     </div>
   );

@@ -128,3 +128,17 @@ export function sortCatalog<T extends Course>(courses: readonly T[], sort: Catal
   if (sort === "level") return list.sort((a, b) => byLevel(a, b) || byHours(a, b) || byTitle(a, b));
   return list.sort((a, b) => b.ratingCount - a.ratingCount || (b.ratingAverage ?? 0) - (a.ratingAverage ?? 0) || byLevel(a, b) || byTitle(a, b));
 }
+
+/** The catalog address of a category tab. The search and the other filters stay in it. */
+export function catalogCategoryAddress(category: string | undefined, query: Record<string, string | undefined>): string {
+  const params = new URLSearchParams(Object.entries({ ...(category ? { category } : {}), ...query }).filter((entry): entry is [string, string] => Boolean(entry[1])));
+  return params.size > 0 ? `/catalog?${params}` : "/catalog";
+}
+
+/** How many courses of each category the All tab shows before "See all". */
+const PREVIEW_SIZE = 3;
+
+/** The All tab shows a few courses per category. A category tab, or a search, shows them all. */
+export function categoryPreview<T>(courses: T[], { category, filtering }: { category: boolean; filtering: boolean }): T[] {
+  return category || filtering ? courses : courses.slice(0, PREVIEW_SIZE);
+}
