@@ -1,3 +1,5 @@
+import { practiceAreas } from "../../services/ai/interview/practice.js";
+import { listCatalog } from "../../services/catalog/catalog.js";
 import { getReport, latestReportAttemptId, requestReport } from "../../services/ai/interview/reports.js";
 import { Router } from "express";
 import { authenticate } from "../../middlewares/authenticate.js";
@@ -80,5 +82,14 @@ router.post("/attempts/:id/report", validateParams(attemptParams),
     const view = await requestReport(req.user!.id, String(req.params.id));
     ok(res, view, { status: view.status === "READY" ? 200 : 202 });
   });
+
+router.get("/attempts/:id/practice", validateParams(attemptParams), async (req, res) => {
+  const view = await getReport(req.user!.id, String(req.params.id));
+  if (view.status !== "READY" || !view.report.topics.some(t => t.weak && t.score !== null)) {
+    ok(res, []);
+    return;
+  }
+  ok(res, practiceAreas(view.report, await listCatalog(req.user!.id)));
+});
 
 export default router;

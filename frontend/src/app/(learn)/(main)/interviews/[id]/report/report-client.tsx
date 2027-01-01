@@ -1,5 +1,6 @@
 "use client";
 
+import { Practice } from "./practice";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -72,7 +73,10 @@ export function ReportClient({ id }: { id: string }) {
       {failure !== "unavailable" && <Button onClick={reload}>Check again</Button>}
     </section>
   );
-  if (view?.status === "READY") return <ReportView report={view.report} />;
+  if (view?.status === "READY") return <>
+    <ReportView report={view.report} />
+    {view.report.topics.some(t => t.weak && t.score !== null) && <Practice key={id} id={id} />}
+  </>;
   if (view?.status === "FAILED" || view?.status === "NOT_REQUESTED") {
     const reason = view.status === "FAILED" ? view.error : null;
     return (
