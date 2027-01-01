@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native";
 import { WebView } from "react-native-webview";
 import { WEB_URL } from "@/lib/config";
 import { decideLink, HANDOFF_PATH, type Frame, type LinkDecision } from "@/lib/links";
+import type { PageProblem } from "@/lib/page-problem";
 import { fromReader, pageScript, readReaderMessage } from "@/lib/reader-script";
 import { PageSkeleton } from "./page-skeleton";
 import { color } from "./theme";
@@ -15,7 +16,7 @@ export type LessonPageProps = {
   /** The lesson page moved to this address. */
   onPage: (href: string) => void;
   onSound: () => void;
-  onFailed: () => void;
+  onFailed: (why: PageProblem) => void;
   /** Whose account the page is signed in to; null for nobody. Activity pages only. */
   onAccount?: (id: string | null) => void;
   /** The website does not sign the app in to this kind of page yet. */
@@ -72,14 +73,15 @@ export function LessonPage({ url, title, frame = "lesson", onLeave, onPage, onSo
       mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
       startInLoadingState
       renderLoading={() => <PageSkeleton frame={frame} />}
-      onError={onFailed}
+      onError={() => onFailed("connection")}
       onHttpError={(event) => {
         const { statusCode, url: from } = event.nativeEvent;
         if (statusCode === 400 && from.includes(HANDOFF_PATH)) onHandoffRefused?.();
-        else if (statusCode >= 500) onFailed();
+        else if (statusCode >= 500) onFailed("server");
+        else if (statusCode === 404 || statusCode === 410) onFailed("missing");
       }}
       onContentProcessDidTerminate={() => view.current?.reload()}
-      onRenderProcessGone={onFailed}
+      onRenderProcessGone={() => onFailed("server")}
     />
   );
 }

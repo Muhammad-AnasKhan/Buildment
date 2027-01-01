@@ -18,6 +18,7 @@ import { lessonPage } from "@/lib/lesson-text";
 import { decideLink, handoffUrl, lessonPath, placeFor, type LinkDecision } from "@/lib/links";
 import { listenLength } from "@/lib/listening";
 import { hrefFor } from "@/lib/open";
+import { PROBLEM_WORDS, type PageProblem } from "@/lib/page-problem";
 import type { Book, PlayerState } from "@/lib/player-store";
 import { bookFor, courseFor } from "@/state/books";
 import { downloads } from "@/state/downloads";
@@ -66,11 +67,13 @@ export default function LessonScreen() {
   }, [course]);
 
   /** The website's page did not load. The phone's copy, if there is one, is better than an error. */
-  async function pageFailed() {
+  async function pageFailed(why: PageProblem) {
+    // A lesson that is gone is a clear answer, so an old copy does not hide it.
+    if (why === "missing") return setProblem(PROBLEM_WORDS.missing);
     const mine = turn.current;
     const saved = await downloads.lesson(course, chapter).catch(() => null);
     if (mine !== turn.current) return;
-    if (saved === null) return setProblem("Check your connection and try again.");
+    if (saved === null) return setProblem(PROBLEM_WORDS[why]);
     setPage(null);
     setCopy(saved);
   }
@@ -128,7 +131,7 @@ export default function LessonScreen() {
             const now = player.get();
             if (now.playing || now.waiting) player.toggle();
           }}
-          onFailed={() => void pageFailed()}
+          onFailed={(why) => void pageFailed(why)}
         />
       ) : copy !== null ? (
         <Saved
@@ -145,7 +148,10 @@ export default function LessonScreen() {
           }}
         />
       ) : (
-        <PageSkeleton frame="lesson" />
+        // It fills the box it is in, and would run under the clock without one of its own.
+        <View style={styles.grow}>
+          <PageSkeleton frame="lesson" />
+        </View>
       )}
       {typing ? (
         <View style={{ height: keyboard }} />

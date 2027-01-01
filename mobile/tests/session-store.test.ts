@@ -76,7 +76,7 @@ describe("signing in and out", () => {
     await store.restore();
     send.mockRejectedValue(new TypeError("offline"));
     await store.signOut();
-    expect(store.get()).toEqual({ status: "signed-out" });
+    expect(store.get()).toEqual({ status: "signed-out", reason: "left" });
     expect(box.size).toBe(0);
   });
 

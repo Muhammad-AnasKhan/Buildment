@@ -23,21 +23,23 @@ export default function RootLayout() {
   const [fontsLoaded, fontsFailed] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_700Bold, Unbounded_700Bold });
   const now = useSession();
   const { status } = now;
+  const left = now.status === "signed-out" && now.reason === "left";
   const userId = now.status === "signed-in" ? now.user.id : null;
   const ready = (fontsLoaded || fontsFailed) && status !== "loading";
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
-  // One learner's audio, downloads and saved pages never carry on for the next.
+  // One learner's audio, downloads and saved pages never carry on for the next. Downloads only go when the learner
+  // signs out: a session also ends by itself, and they take long to get back.
   useEffect(() => {
     if (status === "signed-out") {
       player.close();
       void lastSeen.clear();
     }
-    const change = userId ? downloads.open(userId) : status === "signed-out" ? downloads.clear() : null;
+    const change = userId ? downloads.open(userId) : left ? downloads.clear() : status === "signed-out" ? downloads.putAway() : null;
     change?.catch(() => undefined);
-  }, [status, userId]);
+  }, [status, userId, left]);
 
   if (!ready) return null;
   return (

@@ -13,6 +13,7 @@ import type { Game } from "@/lib/api-types";
 import { WEB_URL } from "@/lib/config";
 import { handoffUrl, placeFor, type LinkDecision } from "@/lib/links";
 import { hrefFor } from "@/lib/open";
+import { PROBLEM_WORDS } from "@/lib/page-problem";
 import { GAMES } from "@/lib/practice";
 import { player } from "@/state/player";
 import { api, useSession } from "@/state/session";
@@ -80,7 +81,7 @@ export default function ActivityScreen() {
             onLeave={leave}
             onPage={() => undefined}
             onSound={quiet}
-            onFailed={() => setProblem("Check your connection and try again.")}
+            onFailed={(why) => setProblem(PROBLEM_WORDS[why])}
             onAccount={(id) => {
               if (now.status === "signed-in" && id !== now.user.id) setProblem(NOT_SIGNED_IN);
             }}

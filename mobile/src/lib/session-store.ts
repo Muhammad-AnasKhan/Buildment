@@ -3,7 +3,9 @@ import type { AuthSession, SessionUser } from "./api-types";
 
 // Who is signed in, kept outside React so it can be tested and so every request reads the current token.
 
-export type SessionStatus = { status: "loading" } | { status: "signed-out"; reason?: "expired" } | { status: "signed-in"; user: SessionUser };
+/** "left": the learner chose to sign out. "expired": the session ended by itself. Neither: nobody was signed in. */
+export type SignedOutReason = "left" | "expired";
+export type SessionStatus = { status: "loading" } | { status: "signed-out"; reason?: SignedOutReason } | { status: "signed-in"; user: SessionUser };
 
 type Secrets = { get(key: string): Promise<string | null>; set(key: string, value: string): Promise<void>; remove(key: string): Promise<void> };
 type Saved = { token: string; expiresAt: string; user: SessionUser };
@@ -30,9 +32,9 @@ export function createSessionStore(options: { baseUrl: string; secrets: Secrets;
     listeners.forEach((listener) => listener());
   };
 
-  const forget = async (reason?: "expired") => {
+  const forget = async (reason: SignedOutReason) => {
     token = null;
-    change(reason ? { status: "signed-out", reason } : { status: "signed-out" });
+    change({ status: "signed-out", reason });
     await secrets.remove(KEY).catch(() => undefined);
   };
 
@@ -73,7 +75,7 @@ export function createSessionStore(options: { baseUrl: string; secrets: Secrets;
     /** Always signs this phone out, even offline. */
     async signOut() {
       if (token) await api.signOut().catch(() => undefined);
-      await forget();
+      await forget("left");
     },
   };
 }
