@@ -9,6 +9,7 @@ import {
   recordPresence,
   saveIntegritySnapshot,
   setIntegrityCamera,
+  startProctoredSitting,
 } from "../services/integrity/attempts.js";
 import {
   loadIntegrityAttemptDetail,
@@ -42,6 +43,7 @@ import type {
   SecureProofBody,
   SecureStartBody,
 } from "../validations/integrity.js";
+import { snapshotQuery } from "../validations/integrity.js";
 
 // POST /api/v1/chapters/:chapterId/integrity
 export async function openAttempt(req: Request, res: Response) {
@@ -70,7 +72,7 @@ export async function setCamera(req: Request, res: Response) {
   );
 }
 
-// POST /api/v1/integrity/attempts/:attemptId/snapshots (body: image/jpeg bytes)
+// POST /api/v1/integrity/attempts/:attemptId/snapshots ?kind=CAMERA|SCREEN (body: image/jpeg bytes)
 export async function uploadSnapshot(req: Request, res: Response) {
   if (!Buffer.isBuffer(req.body))
     throw new BadRequestError("Send one small JPEG image.", "INVALID_SNAPSHOT");
@@ -80,8 +82,14 @@ export async function uploadSnapshot(req: Request, res: Response) {
       req.user,
       req.params.attemptId as string,
       req.body,
+      snapshotQuery.parse(req.query).kind,
     ),
   );
+}
+
+// POST /api/v1/integrity/attempts/:attemptId/proctored/start
+export async function proctoredStart(req: Request, res: Response) {
+  ok(res, await startProctoredSitting(req.user, req.params.attemptId as string));
 }
 
 // GET /api/v1/teach/integrity/attempts/:attemptId

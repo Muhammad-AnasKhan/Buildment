@@ -1,4 +1,4 @@
-import { INTEGRITY_LIMITS, isIntegrityFlag, type IntegrityEventInput, type IntegrityEventType } from "../../shared/api/integrity";
+import { INTEGRITY_LEAVE_EVENTS, INTEGRITY_LIMITS, isIntegrityFlag, type IntegrityEventInput, type IntegrityEventType } from "../../shared/api/integrity";
 
 // Pure pieces of the quiz integrity hook, kept free of the DOM so they can be
 // unit tested: key combos, the reading-time check and the offline-safe queue.
@@ -84,6 +84,11 @@ export class IntegrityQueue {
 
   pendingFlags(attemptId: string): number {
     return this.items.filter((item) => item.attemptId === attemptId && isIntegrityFlag(item.type)).length;
+  }
+
+  /** Times the learner left that the server has not stored yet. */
+  pendingLeaves(attemptId: string): number {
+    return this.items.filter((item) => item.attemptId === attemptId && INTEGRITY_LEAVE_EVENTS.includes(item.type)).length;
   }
 
   add(attemptId: string, type: IntegrityEventType, extra: Pick<IntegrityEventInput, "blockId" | "meta"> = {}, at = new Date()): QueuedEvent {

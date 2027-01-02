@@ -167,7 +167,7 @@ export type CourseBuilderCourse = {
   pricingType: CoursePricingType;
   priceCents: number;
   currency: string;
-  integrityMode: "STANDARD" | "SECURE";
+  integrityMode: "STANDARD" | "PROCTORED" | "SECURE";
   enrollmentCount: number;
   modules: CourseBuilderModule[];
 };

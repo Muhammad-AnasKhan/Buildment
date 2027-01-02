@@ -64,6 +64,8 @@ export async function QuizChapterWizard({
       nextLocked={nextLocked}
       canMarkComplete={canMarkComplete}
       chapterComplete={chapterComplete}
+      proctored={integrityMode === "PROCTORED"}
+      learnerName={user.name || user.email || ""}
     >
       {state.steps.map((step) =>
         step.type === "OPEN_QUESTION" ? (

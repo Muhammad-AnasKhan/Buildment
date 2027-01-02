@@ -10,6 +10,7 @@ import type { QuizIntegrity } from "@/lib/integrity/use-quiz-integrity";
 import {
   INTEGRITY_LIMITS,
   INTEGRITY_NOTES_LINE,
+  INTEGRITY_PROCTORED_RULES,
   INTEGRITY_QUIZ_RULES,
 } from "@/shared/api/integrity";
 import { useTransientNotice } from "@/lib/integrity/use-transient-notice";
@@ -39,9 +40,11 @@ const CAMERA_HELP: Record<string, string> = {
 function IntegrityDialog({
   integrity,
   questionCount,
+  proctored,
 }: {
   integrity: QuizIntegrity;
   questionCount: number;
+  proctored: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const params = useParams<{ courseSlug?: string }>();
@@ -59,7 +62,21 @@ function IntegrityDialog({
 
   const retention =
     session?.camera.retentionDays ?? INTEGRITY_LIMITS.retentionDays;
-  const details = (
+  const details = proctored ? (
+    <>
+      <ul className="mt-3 grid gap-2 pl-5 text-base leading-6 text-foreground marker:text-muted-foreground">
+        {[...NOTED, ...INTEGRITY_PROCTORED_RULES].map((item) => (
+          <li key={item} className="list-disc">
+            {item}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-sm leading-5 text-muted-foreground">
+        There is no video or sound. Mentors of this course and admins can see
+        the pictures. They are deleted after {retention} days.
+      </p>
+    </>
+  ) : (
     <>
       <ul className="mt-3 grid gap-2 pl-5 text-base leading-6 text-foreground marker:text-muted-foreground">
         {NOTED.map((item) => (
@@ -250,7 +267,7 @@ function IntegrityDialog({
               </div>
             ) : (
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                {camera.enabled && camera.status === "ON" ? (
+                {proctored ? null : camera.enabled && camera.status === "ON" ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -302,7 +319,7 @@ function CameraPreview({
       playsInline
       aria-hidden
       className={cn(
-        "pointer-events-none fixed bottom-20 right-3 z-40 h-[54px] w-[72px] rounded-md border border-border bg-muted object-cover  sm:bottom-4",
+        "pointer-events-none fixed bottom-20 right-3 z-40 h-[54px] w-[72px] rounded-md border border-border bg-muted object-cover",
         !visible && "hidden",
       )}
     />
@@ -401,10 +418,13 @@ export function QuizIntegrityPanel({
   integrity,
   questionCount = 0,
   onExitQuiz,
+  proctored = false,
 }: {
   integrity: QuizIntegrity;
   questionCount?: number;
   onExitQuiz?: () => void;
+  /** The proctored gate explains, asks and covers, so the gentler reminders here stay away. */
+  proctored?: boolean;
 }) {
   const { camera } = integrity;
   const notice = useTransientNotice(integrity.notice);
@@ -452,7 +472,7 @@ export function QuizIntegrityPanel({
             {notice?.text ?? ""}
           </p>
 
-          {camera.enabled && camera.status === "UNAVAILABLE" ? (
+          {!proctored && camera.enabled && camera.status === "UNAVAILABLE" ? (
             <div
               role="status"
               className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2 text-sm"
@@ -476,8 +496,14 @@ export function QuizIntegrityPanel({
           ) : null}
         </div>
       ) : null}
-      <FullscreenExitOverlay integrity={integrity} onExitQuiz={onExitQuiz} />
-      <IntegrityDialog integrity={integrity} questionCount={questionCount} />
+      {proctored ? null : (
+        <FullscreenExitOverlay integrity={integrity} onExitQuiz={onExitQuiz} />
+      )}
+      <IntegrityDialog
+        integrity={integrity}
+        questionCount={questionCount}
+        proctored={proctored}
+      />
     </>
   );
 }

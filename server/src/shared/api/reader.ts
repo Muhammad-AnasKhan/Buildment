@@ -54,7 +54,7 @@ export type ChapterReaderView = {
     slug: string;
     title: string;
     projectGoal: string | null;
-    integrityMode: "STANDARD" | "SECURE";
+    integrityMode: "STANDARD" | "PROCTORED" | "SECURE";
   };
   chapter: {
     id: string;

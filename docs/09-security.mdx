@@ -60,6 +60,30 @@ status: draft v1
 - **Known limits:** magic link sign-in does not ask for the authenticator code or the device code.
   Google and SSO sign-in do not ask for the device code.
 
+## Proctored quizzes (browser)
+
+A course chooses how its quiz chapters are watched in Course settings, Quiz integrity: Standard,
+Proctored or Secure. Standard is the default. Proctored works in the browser and follows the same
+rules as Pathment's assessments.
+
+- **Setup first.** The learner turns on the camera (a black or frozen picture does not pass), shares
+  the entire screen (a tab or window is refused), and uses one screen. No question shows before that.
+- **Questions hide, the quiz never ends.** They are covered while the camera is off or black, the
+  screen is not shared, a second screen is connected, the page is not in full screen, or developer
+  tools are docked. They come back with a fix, and typed answers stay. Each time the learner leaves,
+  a warning says how long they were away and how many times they left. The count comes from the server.
+- **Pictures.** Camera and screen stills at random moments, about every 25 seconds, and one of the
+  screen just after the learner leaves. No video or sound. Private storage, deleted after 30 days
+  like the other stills.
+- **The server takes answers only from a sitting that passed the setup** and reported in during the
+  last 15 minutes (`PROCTORING_REQUIRED`). This covers the quiz submit and each open, code and
+  prediction answer in the chapter.
+- **Known limits.** The browser reports its own state, so a person who edits the page can fake it.
+  The pictures and the mentor's review are the real check. Chrome and Edge can tell when a second
+  screen is connected. Firefox and Safari cannot. A browser cannot stop a phone photo or every
+  screenshot tool. Phones cannot share a screen, so they cannot take these quizzes, and the desktop
+  app sends the learner to the website.
+
 ## Quiz integrity and Secure exams (desktop app)
 
 - **Signals, not verdicts.** Integrity notes (focus loss, blocked apps, faces, typing bursts) are flags

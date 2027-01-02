@@ -53,7 +53,7 @@ export async function moveModule(input: {
 export async function updateCourseIntegrity(input: {
   courseId: string;
   integritySnapshots?: boolean;
-  integrityMode?: "STANDARD" | "SECURE";
+  integrityMode?: "STANDARD" | "PROCTORED" | "SECURE";
 }): Promise<CourseBuilderActionResult> {
   const { courseId, ...settings } = input;
   return builderCall(

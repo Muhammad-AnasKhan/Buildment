@@ -12,7 +12,8 @@ import {
   type IntegrityMode,
 } from "@/shared/api/integrity";
 
-// Quiz integrity signals are always on in quiz chapters. Camera photos are opt-in per course.
+// Quiz integrity signals are always on in quiz chapters. Camera photos are opt-in per course,
+// except in Proctored mode, which always needs the camera and the screen.
 
 export function CourseIntegritySettings({
   courseId,
@@ -80,8 +81,8 @@ export function CourseIntegritySettings({
           Quiz integrity
         </h2>
         <p className="text-[13px] leading-relaxed text-muted-foreground">
-          Control browser lockdown rules and optional webcam checks during graded quizzes. Signals
-          are flagged for mentors and never fail a quiz automatically.
+          Choose how chapter assessments are watched. Notes go to mentors and never fail a quiz
+          automatically.
         </p>
         {courseSlug ? (
           <Link
@@ -123,6 +124,8 @@ export function CourseIntegritySettings({
                       <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
                         {option === "STANDARD"
                           ? "Quick quizzes in the browser: full screen, tab-switch notes, blocked copy and paste."
+                          : option === "PROCTORED"
+                            ? "Chapter assessments in the browser with the camera on, the entire screen shared and one monitor. Questions are hidden while any of these is missing. Learners need a computer with a camera and Chrome or Edge: phones cannot take these assessments."
                           : "Final exams in the Edorax desktop app: pre-check for restricted apps, extra screens and virtual machines, full lockdown, and a heartbeat. Browser answers are refused."}
                       </span>
                     </span>
@@ -132,6 +135,7 @@ export function CourseIntegritySettings({
             </div>
           </fieldset>
 
+          {mode === "PROCTORED" ? null : (
           <div className="flex items-start justify-between gap-4 px-5 py-4">
             <div className="min-w-0">
               <label
@@ -167,6 +171,7 @@ export function CourseIntegritySettings({
               />
             </button>
           </div>
+          )}
         </div>
 
         <p role="status" aria-live="polite" className="min-h-4 px-1 text-xs">

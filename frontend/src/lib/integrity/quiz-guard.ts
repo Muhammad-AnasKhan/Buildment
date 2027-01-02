@@ -48,10 +48,13 @@ export function useQuizGuard({
   enabled,
   attemptId,
   blockId,
+  reportLeaving = true,
 }: {
   enabled: boolean;
   attemptId: string | null;
   blockId: string | null;
+  /** Off in proctored mode, where the shared hook alone counts each leave, so one is never counted twice. */
+  reportLeaving?: boolean;
 }) {
   const [notice, setNotice] = useState<string | null>(null);
   const latest = useRef({ attemptId, blockId });
@@ -220,16 +223,16 @@ export function useQuizGuard({
         hiddenAt = Date.now();
         flushOnLeave();
       } else if (hiddenAt !== null) {
-        record("TAB_HIDDEN", { awayMs: Date.now() - hiddenAt });
+        if (reportLeaving) record("TAB_HIDDEN", { awayMs: Date.now() - hiddenAt });
         hiddenAt = null;
-        say("You left the quiz. Your mentor can see this.");
+        if (reportLeaving) say("You left the quiz. Your mentor can see this.");
       }
     };
     const onBlur = () => {
       blurredAt = Date.now();
     };
     const onFocus = () => {
-      if (blurredAt !== null && !document.hidden) {
+      if (reportLeaving && blurredAt !== null && !document.hidden) {
         record("WINDOW_BLUR", { awayMs: Date.now() - blurredAt });
         say("You left the quiz window. Your mentor can see this.");
       }
@@ -300,7 +303,7 @@ export function useQuizGuard({
       ).webkitUserSelect = before.webkitUserSelect;
       void flush();
     };
-  }, [enabled]);
+  }, [enabled, reportLeaving]);
 
   return { notice };
 }

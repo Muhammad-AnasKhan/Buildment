@@ -3,7 +3,7 @@ import * as integrity from "../../controllers/integrity.js";
 import { authenticate } from "../../middlewares/authenticate.js";
 import { userRateLimit } from "../../middlewares/rate-limit.js";
 import { validate, validateParams } from "../../middlewares/validate.js";
-import { INTEGRITY_LIMITS } from "../../shared/api/integrity.js";
+import { PROCTORED_LIMITS } from "../../shared/api/integrity.js";
 import {
   attemptParams,
   integrityCameraBody,
@@ -51,12 +51,25 @@ router.post(
   validateParams(attemptParams),
   userRateLimit({
     scope: "integrity-snapshot",
-    max: 6,
+    // Proctored mode sends a camera and a screen picture about every 25 seconds, plus one per leave.
+    max: 30,
     keyFrom: (req) => req.params.attemptId as string,
     message: "Snapshot skipped.",
   }),
-  raw({ type: "image/jpeg", limit: INTEGRITY_LIMITS.snapshotMaxBytes }),
+  raw({ type: "image/jpeg", limit: PROCTORED_LIMITS.screenMaxBytes }),
   integrity.uploadSnapshot,
+);
+
+// Proctored mode: the page calls this once the camera is on and the whole screen is shared.
+router.post(
+  "/attempts/:attemptId/proctored/start",
+  validateParams(attemptParams),
+  userRateLimit({
+    scope: "integrity-proctored-start",
+    max: 20,
+    keyFrom: (req) => req.params.attemptId as string,
+  }),
+  integrity.proctoredStart,
 );
 
 // Secure mode: the desktop app trades the website's one-time link for an attempt, then records

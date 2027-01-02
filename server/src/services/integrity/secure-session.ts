@@ -4,6 +4,7 @@ import { prisma } from "../../db/prisma.js";
 import {
   evaluateSecurePrecheck,
   INTEGRITY_INFO_EVENTS,
+  PROCTORED_LIMITS,
   SECURE_BLOCKED_APPS,
   SECURE_LIMITS,
   type IntegrityEventInput,
@@ -248,7 +249,8 @@ export async function finishSecureSession(
 
 /**
  * Secure courses take quiz answers only from a live desktop sitting. Browser-only learners
- * get a clear code (SECURE_REQUIRED) so the website can point them to the app.
+ * get a clear code (SECURE_REQUIRED) so the website can point them to the app. Proctored
+ * courses take them only from a sitting that went through the camera and screen setup.
  */
 export async function assertSecureSitting(
   userId: string,
@@ -263,12 +265,30 @@ export async function assertSecureSitting(
       course: { select: { integrityMode: true } },
     },
   });
-  if (
-    !chapter ||
-    chapter.readerMode !== "QUIZ" ||
-    chapter.course.integrityMode !== "SECURE"
-  )
+  if (!chapter || chapter.readerMode !== "QUIZ") return;
+  if (chapter.course.integrityMode === "PROCTORED") {
+    // Any attempt of this chapter will do: a graded written answer can open the next attempt
+    // while the learner is still on the same page.
+    const sitting = await prisma.integrityAttempt.findFirst({
+      where: {
+        chapterId,
+        mode: "PROCTORED",
+        proctoredAt: { not: null },
+        lastSeenAt: {
+          gt: new Date(Date.now() - PROCTORED_LIMITS.submitWindowSeconds * 1000),
+        },
+        enrollment: { userId, courseId: chapter.courseId },
+      },
+      select: { id: true },
+    });
+    if (!sitting)
+      throw new ForbiddenError(
+        "This assessment is proctored. Open it on the Edorax website in Chrome or Edge on a computer, then turn on your camera and share your screen.",
+        "PROCTORING_REQUIRED",
+      );
     return;
+  }
+  if (chapter.course.integrityMode !== "SECURE") return;
   const live = await prisma.secureExamSession.findFirst({
     where: {
       endedAt: null,
